@@ -2584,7 +2584,9 @@
     const railSettings = document.getElementById("rail-settings");
     const favToggleBtn = document.getElementById("btn-favorites-toggle");
     railVault?.addEventListener("click", () => {
+      const alreadyVault = activeWorkspace === "vault";
       setWorkspaceMode("vault");
+      if (alreadyVault) return;
       applyFilterAndSort(true);
       const visible = getFilteredAndSortedItems();
       if (visible.length > 0 && (!activeItem || !visible.some((i) => i.id === activeItem.id))) {
@@ -2597,17 +2599,21 @@
       }
     });
     railGenerator?.addEventListener("click", () => {
+      if (activeWorkspace === "generator") return;
       setWorkspaceMode("generator");
       showGeneratorView();
     });
     railSessions?.addEventListener("click", () => {
+      if (activeWorkspace === "sessions") return;
       setWorkspaceMode("sessions");
       showSessionsView();
     });
     railRetrieve?.addEventListener("click", () => {
+      if (activeWorkspace === "import") return;
       showImportExportView("import");
     });
     railSettings?.addEventListener("click", () => {
+      if (activeWorkspace === "settings") return;
       showSettingsView();
     });
     favToggleBtn?.addEventListener("click", () => {
@@ -5371,7 +5377,7 @@ ${notes}`;
       const code = document.getElementById("totp-code")?.textContent || "";
       copyToClipboard(code, e.currentTarget);
     });
-    document.getElementById("btn-toggle-favorite")?.addEventListener("click", async () => {
+    document.getElementById("btn-toggle-favorite")?.addEventListener("click", async (evt) => {
       item.favorite = !item.favorite;
       await saveVaultItemDirect(item);
       chrome.runtime.sendMessage({ type: "UPDATE_ITEM", item }, () => {
@@ -5380,8 +5386,33 @@ ${notes}`;
       if (idx !== -1) {
         allItems[idx].favorite = item.favorite;
       }
-      renderDetailPane(item);
-      applyFilterAndSort(true);
+      const favBtn = evt.currentTarget;
+      if (favBtn) {
+        favBtn.classList.toggle("active-fav", Boolean(item.favorite));
+        favBtn.title = item.favorite ? "Remove from Favorites" : "Add to Favorites";
+        const svg = favBtn.querySelector("svg");
+        if (svg) svg.style.fill = item.favorite ? "#F59E0B" : "currentColor";
+        const labelSpan = favBtn.querySelector("span");
+        if (labelSpan) labelSpan.textContent = item.favorite ? "Favorited" : "Favorite";
+      }
+      if (favoritesOnly) {
+        applyFilterAndSort(true);
+      } else {
+        const listRow = document.querySelector(`.list-item[data-item-id="${CSS.escape(item.id)}"]`);
+        const titleRow = listRow?.querySelector(".item-title");
+        if (titleRow) {
+          const existingStar = titleRow.querySelector(".list-fav-star");
+          if (item.favorite && !existingStar) {
+            const star = document.createElement("span");
+            star.className = "list-fav-star";
+            star.title = "Favorite";
+            star.textContent = "\u2605";
+            titleRow.appendChild(star);
+          } else if (!item.favorite && existingStar) {
+            existingStar.remove();
+          }
+        }
+      }
       showToast(item.favorite ? "\u2605 Added to Favorites" : "\u2606 Removed from Favorites");
     });
     document.getElementById("btn-autofill")?.addEventListener("click", async () => {
@@ -5896,132 +5927,143 @@ ${notes}`;
     activeItem = null;
     setWorkspaceMode("sessions");
     document.querySelectorAll(".list-item").forEach((el) => el.classList.remove("active"));
-    container.innerHTML = `<div style="padding: 18px; color: var(--text-muted); font-size: 12px;">Loading active website & web-app sessions...</div>`;
-    chrome.runtime.sendMessage({ type: "GET_SESSION_WATCH_STATUS" }, (res) => {
-      refreshSessionAlertDot();
-      const sessions = Array.isArray(res?.sessions) ? res.sessions : [];
-      const alerts = Array.isArray(res?.alerts) ? res.alerts : [];
-      const fmtLeft = (isoStr, status) => {
-        if (status === "revoked") return "Token Revoked \u2014 Sign In Required";
-        if (status === "expired") return "Expired \u2014 Sign Back In";
-        if (!isoStr) return "Active \u2014 monitoring session";
-        const sec = Math.max(0, Math.round((Date.parse(isoStr) - Date.now()) / 1e3));
-        if (sec <= 0) return "Expired \u2014 Sign Back In";
-        if (sec < 60) return `Expires in ${sec}s`;
-        const m = Math.floor(sec / 60);
-        if (m < 60) return `Expires in ${m}m`;
-        return `Expires in ${Math.floor(m / 60)}h ${m % 60}m`;
-      };
-      const alertsHtml = alerts.length > 0 ? `
-      <div class="card" style="border-color: rgba(244, 63, 94, 0.45); background: rgba(244, 63, 94, 0.08); padding: 12px; margin-bottom: 12px;">
-        <div style="font-size: 11px; font-weight: 700; color: #fb7185; margin-bottom: 8px; text-transform: uppercase;">Alerts (${alerts.length})</div>
-        ${alerts.map((a) => `
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,0.06);">
-            <div style="min-width: 0;">
-              <div style="font-size: 12px; font-weight: 700; color: #fff;">${escHtml(a.appTitle || a.domain)}</div>
-              <div style="font-size: 11px; color: var(--text-muted);">${escHtml(a.message)}</div>
-            </div>
-            <div style="display: flex; gap: 5px; flex-shrink: 0;">
-              ${a.canOAuthRefresh ? `<button class="btn-pill btn-sess-refresh" data-sid="${escHtml(a.sessionId)}" data-iid="${escHtml(a.itemId || "")}" data-dom="${escHtml(a.domain)}" style="background: #10B981; color: #fff; font-size: 11px;">Renew</button>` : ""}
-              <button class="btn-pill btn-sess-relogin" data-url="${escHtml(a.loginUrl)}" style="background: var(--accent); color: #fff; font-size: 11px;">Sign In</button>
-              <button class="btn-pill btn-sess-dismiss" data-aid="${escHtml(a.id)}" style="font-size: 11px;">\u2715</button>
-            </div>
-          </div>
-        `).join("")}
-      </div>
-    ` : "";
-      const sessionsHtml = sessions.length > 0 ? sessions.map((s) => {
-        const color = s.status === "expired" || s.status === "revoked" ? "#fb7185" : s.status === "expiring_soon" ? "#fbbf24" : "#34d399";
-        return `
-        <div class="card" style="padding: 11px; margin-bottom: 8px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-            <div style="min-width: 0;">
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <span style="width: 7px; height: 7px; border-radius: 50%; background: ${color}; flex-shrink: 0;"></span>
-                <span style="font-size: 13px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escHtml(s.appTitle || s.domain)}</span>
-                <span style="font-size: 10px; color: var(--text-muted);">${escHtml(s.domain)}</span>
-              </div>
-              <div style="font-size: 11px; color: ${color}; margin-top: 3px;">${fmtLeft(s.expiresAt, s.status)}</div>
-              <div style="font-size: 10px; color: var(--text-subtle); margin-top: 2px;">Mode: ${escHtml(s.reauthMode || "notify_only")} \xB7 Signal: ${escHtml(s.source || "cookie")}</div>
-            </div>
-            <div style="display: flex; gap: 5px; flex-shrink: 0;">
-              ${s.reauthMode === "auto_oauth_refresh" && s.itemId ? `<button class="btn-pill btn-sess-refresh" data-sid="${escHtml(s.id)}" data-iid="${escHtml(s.itemId)}" data-dom="${escHtml(s.domain)}" style="font-size: 11px;">\u21BB Renew</button>` : ""}
-              <button class="btn-pill btn-sess-relogin" data-url="${escHtml(s.url)}" style="font-size: 11px;">Open</button>
-              <button class="btn-pill btn-sess-remove" data-sid="${escHtml(s.id)}" title="Remove session" style="font-size: 11px;">\u2715</button>
-            </div>
-          </div>
-        </div>
-      `;
-      }).join("") : `
-      <div class="card" style="padding: 20px; text-align: center;">
-        <div style="font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 4px;">No active site sessions recorded yet</div>
-        <div style="font-size: 11px; color: var(--text-muted);">Sign in to a website in an open tab with Kloak active. Auth cookies, JWT tokens, and \`kloak:session\` hooks appear while the tab is open and clear automatically when closed.</div>
-      </div>
-    `;
-      container.innerHTML = `
+    container.innerHTML = `
+    <div class="sessions-workspace">
       <div class="creation-header">
         <div class="detail-title" style="font-size: 15px;">Session Expiration Watch</div>
         <div style="display: flex; gap: 6px;">
-          ${sessions.length > 0 ? `<button class="btn-pill" id="btn-sessions-clear-all" style="font-size: 11px;">Clear</button>` : ""}
+          <button class="btn-pill" id="btn-sessions-clear-all" style="font-size: 11px; display: none;">Clear</button>
           <button class="btn-pill" id="btn-sessions-refresh-list" style="font-size: 11px;">\u21BB Sync</button>
         </div>
       </div>
       <div style="font-size: 11px; color: #34d399; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.25); padding: 8px 10px; border-radius: 8px; margin-bottom: 12px;">
         \u{1F6E1} Guardrail Active: Passwords never auto-replay unattended. Silent refresh runs only for OAuth rotation grants within max lifetime limits.
       </div>
-      ${alertsHtml}
-      ${sessionsHtml}
-    `;
-      document.getElementById("btn-sessions-refresh-list")?.addEventListener("click", () => showSessionsView());
-      document.getElementById("btn-sessions-clear-all")?.addEventListener("click", () => {
-        chrome.runtime.sendMessage({ type: "CLEAR_ALL_SESSIONS" }, () => showSessionsView());
-      });
-      container.querySelectorAll(".btn-sess-remove").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const sid = btn.dataset.sid || "";
-          chrome.runtime.sendMessage({ type: "REMOVE_SESSION", sessionId: sid }, () => showSessionsView());
-        });
-      });
-      container.querySelectorAll(".btn-sess-relogin").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const u = btn.dataset.url || "";
-          chrome.runtime.sendMessage({ type: "OPEN_LOGIN_AND_REAUTH", loginUrl: u });
-        });
-      });
-      container.querySelectorAll(".btn-sess-refresh").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const el = btn;
-          chrome.runtime.sendMessage({
-            type: "REFRESH_SESSION_OAUTH",
-            sessionId: el.dataset.sid,
-            itemId: el.dataset.iid,
-            domain: el.dataset.dom
-          }, (r) => {
-            showToast(r?.success ? "\u{1F504} OAuth session refreshed!" : "\u{1F510} Interactive re-login required");
-            showSessionsView();
-          });
-        });
-      });
-      container.querySelectorAll(".btn-sess-dismiss").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const aid = btn.dataset.aid || "";
-          chrome.runtime.sendMessage({ type: "DISMISS_SESSION_ALERT", alertId: aid }, () => showSessionsView());
-        });
-      });
-      if (sessionsRefreshTimer !== null) {
-        clearInterval(sessionsRefreshTimer);
-      }
-      sessionsRefreshTimer = window.setInterval(() => {
-        if (!isSessionsViewOpen) {
-          if (sessionsRefreshTimer !== null) {
-            clearInterval(sessionsRefreshTimer);
-            sessionsRefreshTimer = null;
-          }
-          return;
+      <div id="sessions-content-body">
+        <div style="padding: 14px; color: var(--text-muted); font-size: 12px;">Loading active website & web-app sessions...</div>
+      </div>
+    </div>
+  `;
+    const bodyEl = document.getElementById("sessions-content-body");
+    const clearBtn = document.getElementById("btn-sessions-clear-all");
+    let lastRenderedMarkup = "";
+    const fmtLeft = (isoStr, status) => {
+      if (status === "revoked") return "Token Revoked \u2014 Sign In Required";
+      if (status === "expired") return "Expired \u2014 Sign Back In";
+      if (!isoStr) return "Active \u2014 monitoring session";
+      const sec = Math.max(0, Math.round((Date.parse(isoStr) - Date.now()) / 1e3));
+      if (sec <= 0) return "Expired \u2014 Sign Back In";
+      if (sec < 60) return `Expires in ${sec}s`;
+      const m = Math.floor(sec / 60);
+      if (m < 60) return `Expires in ${m}m`;
+      return `Expires in ${Math.floor(m / 60)}h ${m % 60}m`;
+    };
+    const syncSessionsList = () => {
+      if (!isSessionsViewOpen) return;
+      chrome.runtime.sendMessage({ type: "GET_SESSION_WATCH_STATUS" }, (res) => {
+        if (!isSessionsViewOpen || !bodyEl) return;
+        refreshSessionAlertDot();
+        const sessions = Array.isArray(res?.sessions) ? res.sessions : [];
+        const alerts = Array.isArray(res?.alerts) ? res.alerts : [];
+        if (clearBtn) {
+          clearBtn.style.display = sessions.length > 0 ? "" : "none";
         }
-        showSessionsView();
-      }, 3e3);
+        const alertsHtml = alerts.length > 0 ? `
+        <div class="card" style="border-color: rgba(244, 63, 94, 0.45); background: rgba(244, 63, 94, 0.08); padding: 12px; margin-bottom: 12px;">
+          <div style="font-size: 11px; font-weight: 700; color: #fb7185; margin-bottom: 8px; text-transform: uppercase;">Alerts (${alerts.length})</div>
+          ${alerts.map((a) => `
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,0.06);">
+              <div style="min-width: 0;">
+                <div style="font-size: 12px; font-weight: 700; color: #fff;">${escHtml(a.appTitle || a.domain)}</div>
+                <div style="font-size: 11px; color: var(--text-muted);">${escHtml(a.message)}</div>
+              </div>
+              <div style="display: flex; gap: 5px; flex-shrink: 0;">
+                ${a.canOAuthRefresh ? `<button class="btn-pill btn-sess-refresh" data-sid="${escHtml(a.sessionId)}" data-iid="${escHtml(a.itemId || "")}" data-dom="${escHtml(a.domain)}" style="background: #10B981; color: #fff; font-size: 11px;">Renew</button>` : ""}
+                <button class="btn-pill btn-sess-relogin" data-url="${escHtml(a.loginUrl)}" style="background: var(--accent); color: #fff; font-size: 11px;">Sign In</button>
+                <button class="btn-pill btn-sess-dismiss" data-aid="${escHtml(a.id)}" style="font-size: 11px;">\u2715</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      ` : "";
+        const sessionsHtml = sessions.length > 0 ? sessions.map((s) => {
+          const color = s.status === "expired" || s.status === "revoked" ? "#fb7185" : s.status === "expiring_soon" ? "#fbbf24" : "#34d399";
+          return `
+          <div class="card" style="padding: 11px; margin-bottom: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+              <div style="min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <span style="width: 7px; height: 7px; border-radius: 50%; background: ${color}; flex-shrink: 0;"></span>
+                  <span style="font-size: 13px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escHtml(s.appTitle || s.domain)}</span>
+                  <span style="font-size: 10px; color: var(--text-muted);">${escHtml(s.domain)}</span>
+                </div>
+                <div style="font-size: 11px; color: ${color}; margin-top: 3px;">${fmtLeft(s.expiresAt, s.status)}</div>
+                <div style="font-size: 10px; color: var(--text-subtle); margin-top: 2px;">Mode: ${escHtml(s.reauthMode || "notify_only")} \xB7 Signal: ${escHtml(s.source || "cookie")}</div>
+              </div>
+              <div style="display: flex; gap: 5px; flex-shrink: 0;">
+                ${s.reauthMode === "auto_oauth_refresh" && s.itemId ? `<button class="btn-pill btn-sess-refresh" data-sid="${escHtml(s.id)}" data-iid="${escHtml(s.itemId)}" data-dom="${escHtml(s.domain)}" style="font-size: 11px;">\u21BB Renew</button>` : ""}
+                <button class="btn-pill btn-sess-relogin" data-url="${escHtml(s.url)}" style="font-size: 11px;">Open</button>
+                <button class="btn-pill btn-sess-remove" data-sid="${escHtml(s.id)}" title="Remove session" style="font-size: 11px;">\u2715</button>
+              </div>
+            </div>
+          </div>
+        `;
+        }).join("") : `
+        <div class="card" style="padding: 20px; text-align: center;">
+          <div style="font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 4px;">No active site sessions recorded yet</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Sign in to a website in an open tab with Kloak active. Auth cookies, JWT tokens, and \`kloak:session\` hooks appear while the tab is open and clear automatically when closed.</div>
+        </div>
+      `;
+        const nextMarkup = alertsHtml + sessionsHtml;
+        if (nextMarkup !== lastRenderedMarkup) {
+          lastRenderedMarkup = nextMarkup;
+          bodyEl.innerHTML = nextMarkup;
+        }
+      });
+    };
+    document.getElementById("btn-sessions-refresh-list")?.addEventListener("click", syncSessionsList);
+    clearBtn?.addEventListener("click", () => {
+      chrome.runtime.sendMessage({ type: "CLEAR_ALL_SESSIONS" }, syncSessionsList);
     });
+    bodyEl?.addEventListener("click", (evt) => {
+      const target = evt.target;
+      const btn = target?.closest("button");
+      if (!btn) return;
+      if (btn.classList.contains("btn-sess-remove")) {
+        const sid = btn.dataset.sid || "";
+        chrome.runtime.sendMessage({ type: "REMOVE_SESSION", sessionId: sid }, syncSessionsList);
+      } else if (btn.classList.contains("btn-sess-relogin")) {
+        const u = btn.dataset.url || "";
+        chrome.runtime.sendMessage({ type: "OPEN_LOGIN_AND_REAUTH", loginUrl: u });
+      } else if (btn.classList.contains("btn-sess-refresh")) {
+        chrome.runtime.sendMessage({
+          type: "REFRESH_SESSION_OAUTH",
+          sessionId: btn.dataset.sid,
+          itemId: btn.dataset.iid,
+          domain: btn.dataset.dom
+        }, (r) => {
+          showToast(r?.success ? "\u{1F504} OAuth session refreshed!" : "\u{1F510} Interactive re-login required");
+          syncSessionsList();
+        });
+      } else if (btn.classList.contains("btn-sess-dismiss")) {
+        const aid = btn.dataset.aid || "";
+        chrome.runtime.sendMessage({ type: "DISMISS_SESSION_ALERT", alertId: aid }, syncSessionsList);
+      }
+    });
+    syncSessionsList();
+    if (sessionsRefreshTimer !== null) {
+      clearInterval(sessionsRefreshTimer);
+    }
+    sessionsRefreshTimer = window.setInterval(() => {
+      if (!isSessionsViewOpen) {
+        if (sessionsRefreshTimer !== null) {
+          clearInterval(sessionsRefreshTimer);
+          sessionsRefreshTimer = null;
+        }
+        return;
+      }
+      syncSessionsList();
+    }, 3e3);
   }
   function escHtml(str) {
     return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -6236,249 +6278,301 @@ ${notes}`;
     let activeMode = initialMode;
     let activeProviderId = "google";
     let lastMergeReport = null;
-    const render = () => {
-      const provider = IMPORT_PROVIDERS.find((p) => p.id === activeProviderId) || IMPORT_PROVIDERS[0];
-      const exportCount = allItems.filter((i) => !i.trashed).length;
-      container.innerHTML = `
-      <div class="io-workspace">
-        <div class="io-header">
-          <div class="io-title-wrap">
-            <div class="io-title-badge">
-              <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
-            </div>
-            <div>
-              <div class="io-heading">Import & Export Passwords</div>
-              <div class="io-subtitle">Retrieve browser accounts with Smart Auto-Merge or export your vault</div>
-            </div>
+    const exportCount = allItems.filter((i) => !i.trashed).length;
+    const initialProvider = IMPORT_PROVIDERS.find((p) => p.id === activeProviderId) || IMPORT_PROVIDERS[0];
+    container.innerHTML = `
+    <div class="io-workspace">
+      <div class="io-header">
+        <div class="io-title-wrap">
+          <div class="io-title-badge">
+            <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
           </div>
-
-          <div class="io-mode-switch">
-            <button type="button" class="io-mode-btn ${activeMode === "import" ? "active" : ""}" id="io-tab-import">
-              <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
-              Import
-            </button>
-            <button type="button" class="io-mode-btn ${activeMode === "export" ? "active" : ""}" id="io-tab-export">
-              <svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></svg>
-              Export
-            </button>
+          <div>
+            <div class="io-heading">Import & Export Passwords</div>
+            <div class="io-subtitle">Retrieve browser accounts with Smart Auto-Merge or export your vault</div>
           </div>
         </div>
 
-        ${activeMode === "import" ? lastMergeReport ? `
-            <div class="merge-report-panel" style="display: flex;">
-              <div class="report-header">
-                <span class="report-success-icon">\u2713</span>
-                <div class="report-title-box">
-                  <div class="report-title">Passwords Retrieved & Auto-Merged</div>
-                  <div class="report-subtitle">Deduplication, Cross-Type Combining & Risk Evaluation Complete</div>
-                </div>
-              </div>
-              <div class="report-stats-grid">
-                <div class="report-stat-card">
-                  <div class="report-stat-num" style="color: #6D4AFF;">${lastMergeReport.totalProcessed || (lastMergeReport.newItemsAdded || 0) + (lastMergeReport.exactDuplicatesMerged || 0) + (lastMergeReport.updatedPasswordsMerged || 0) + (lastMergeReport.crossTypeCombined || 0)}</div>
-                  <div class="report-stat-label">Total Accounts Processed</div>
-                </div>
-                <div class="report-stat-card">
-                  <div class="report-stat-num" style="color: #10B981;">${lastMergeReport.exactDuplicatesMerged || 0}</div>
-                  <div class="report-stat-label">Exact Duplicates Auto-Merged</div>
-                </div>
-                <div class="report-stat-card">
-                  <div class="report-stat-num" style="color: #00D2B4;">${lastMergeReport.updatedPasswordsMerged || 0}</div>
-                  <div class="report-stat-label">Updated Passwords Merged (History Kept)</div>
-                </div>
-                <div class="report-stat-card">
-                  <div class="report-stat-num" style="color: #34D399;">${lastMergeReport.crossTypeCombined || 0}</div>
-                  <div class="report-stat-label">Cross-Type Combines (2FA / Recovery)</div>
-                </div>
-                <div class="report-stat-card">
-                  <div class="report-stat-num" style="color: #FF884D;">${lastMergeReport.newItemsAdded || 0}</div>
-                  <div class="report-stat-label">New Accounts Added to Vault</div>
-                </div>
-                ${lastMergeReport.reusedPasswordGroups && lastMergeReport.reusedPasswordGroups.length > 0 ? `
-                  <div class="report-stat-card" style="grid-column: span 2; border-color: rgba(245, 74, 74, 0.4); background: rgba(245, 74, 74, 0.08);">
-                    <div class="report-stat-num" style="color: #EF4444; font-size: 13px;">
-                      \u26A0\uFE0F ${lastMergeReport.reusedPasswordGroups.length} Reused Password Groups Detected
-                    </div>
-                    <div class="report-stat-label" style="color: #FF9B9B;">
-                      Identical passwords used across different services. Consider updating with generated passwords.
-                    </div>
-                  </div>
-                ` : ""}
-              </div>
-              <div class="report-actions" style="gap: 8px;">
-                <button type="button" class="btn-provider-action" id="btn-io-import-another">Import Another File</button>
-                <button type="button" class="btn-report-done" id="btn-io-done-vault">Done & View Vault</button>
-              </div>
-            </div>
-          ` : `
-            <div class="io-provider-bar">
-              ${IMPORT_PROVIDERS.map((p) => `
-                <button type="button" class="io-provider-tab ${p.id === provider.id ? "active" : ""}" data-provider="${p.id}">
-                  <span class="io-brand-logo">${p.svg}</span>
-                  <span>${p.shortLabel}</span>
-                </button>
-              `).join("")}
-            </div>
-
-            <div class="io-provider-card">
-              <div class="io-provider-hero-logo">${provider.svg}</div>
-              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px;">
-                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                  <span style="font-size: 13px; font-weight: 700; color: #FFFFFF;">${provider.title}</span>
-                  <span class="provider-tag green">Smart Auto-Merge Active</span>
-                </div>
-                <p class="provider-desc" style="margin: 0;">${provider.description}</p>
-                ${provider.actionLabel && provider.actionUrl ? `
-                  <div class="provider-actions-row">
-                    <button type="button" class="btn-provider-action" id="btn-io-open-provider">\u2197 ${provider.actionLabel}</button>
-                  </div>
-                ` : ""}
-              </div>
-            </div>
-
-            <div class="io-drop-zone" id="io-drop-zone">
-              <input type="file" id="io-file-input" accept="${provider.accept}" style="display: none;">
-              <div class="io-drop-svg">
-                <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
-              </div>
-              <div class="drop-label">${provider.dropLabel}</div>
-              <div class="drop-sub">or <button type="button" class="btn-browse" id="btn-io-browse">Browse File</button></div>
-            </div>
-          ` : `
-          <div class="io-provider-card" style="align-items: center; border-color: rgba(245, 158, 11, 0.28); background: rgba(245, 158, 11, 0.06);">
-            <div style="flex: 1;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 13px; font-weight: 700; color: #FFFFFF;">Ready to export ${exportCount} active vault ${exportCount === 1 ? "item" : "items"}</span>
-                <span class="provider-tag" style="background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.35); color: #FBBF24;">Handle Exports Carefully</span>
-              </div>
-              <div class="provider-desc" style="margin-top: 4px;">
-                Exported JSON and CSV files contain plaintext credentials for portability across Kloak, browsers, and Bitwarden. Store securely and delete temporary files after importing elsewhere.
-              </div>
-            </div>
-          </div>
-
-          <div class="io-export-grid">
-            <div class="io-export-card">
-              <span class="io-export-ext">.JSON</span>
-              <div class="io-export-name">Kloak JSON</div>
-              <div class="io-export-desc">Full credential schema including URLs, 2FA secrets, recovery usage, and notes.</div>
-              <button type="button" class="btn-io-export" data-export-format="kloak-json">Export JSON</button>
-            </div>
-            <div class="io-export-card">
-              <span class="io-export-ext">.CSV</span>
-              <div class="io-export-name">Universal CSV</div>
-              <div class="io-export-desc">Spreadsheet & browser compatible CSV table with title, user, password, URL & TOTP.</div>
-              <button type="button" class="btn-io-export" data-export-format="kloak-csv">Export CSV</button>
-            </div>
-            <div class="io-export-card">
-              <span class="io-export-ext">BW .JSON</span>
-              <div class="io-export-name">Bitwarden JSON</div>
-              <div class="io-export-desc">Structured Bitwarden-compatible vault archive ready for portable migration.</div>
-              <button type="button" class="btn-io-export" data-export-format="bitwarden-json">Export Bitwarden</button>
-            </div>
-          </div>
-        `}
+        <div class="io-mode-switch">
+          <button type="button" class="io-mode-btn" id="io-tab-import">
+            <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+            Import
+          </button>
+          <button type="button" class="io-mode-btn" id="io-tab-export">
+            <svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></svg>
+            Export
+          </button>
+        </div>
       </div>
-    `;
-      document.getElementById("io-tab-import")?.addEventListener("click", () => {
-        activeMode = "import";
-        render();
-      });
-      document.getElementById("io-tab-export")?.addEventListener("click", () => {
-        activeMode = "export";
-        render();
-      });
-      container.querySelectorAll(".io-provider-tab[data-provider]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          activeProviderId = btn.dataset.provider || "google";
-          lastMergeReport = null;
-          render();
-        });
-      });
-      if (provider.actionUrl) {
-        document.getElementById("btn-io-open-provider")?.addEventListener("click", () => {
-          chrome.tabs?.create?.({ url: provider.actionUrl });
-        });
+
+      <div id="io-import-pane">
+        <div id="io-merge-report" class="merge-report-panel" style="display: none;">
+          <div class="report-header">
+            <span class="report-success-icon">\u2713</span>
+            <div class="report-title-box">
+              <div class="report-title">Passwords Retrieved & Auto-Merged</div>
+              <div class="report-subtitle">Deduplication, Cross-Type Combining & Risk Evaluation Complete</div>
+            </div>
+          </div>
+          <div class="report-stats-grid" id="io-report-stats-grid"></div>
+          <div class="report-actions" style="gap: 8px;">
+            <button type="button" class="btn-provider-action" id="btn-io-import-another">Import Another File</button>
+            <button type="button" class="btn-report-done" id="btn-io-done-vault">Done & View Vault</button>
+          </div>
+        </div>
+
+        <div id="io-import-setup" style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="io-provider-bar">
+            ${IMPORT_PROVIDERS.map((p) => `
+              <button type="button" class="io-provider-tab" data-provider="${p.id}">
+                <span class="io-brand-logo">${p.svg}</span>
+                <span>${p.shortLabel}</span>
+              </button>
+            `).join("")}
+          </div>
+
+          <div class="io-provider-card">
+            <div class="io-provider-hero-logo" id="io-provider-hero-logo">${initialProvider.svg}</div>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px;">
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <span style="font-size: 13px; font-weight: 700; color: #FFFFFF;" id="io-provider-title"></span>
+                <span class="provider-tag green">Smart Auto-Merge Active</span>
+              </div>
+              <p class="provider-desc" id="io-provider-desc" style="margin: 0;"></p>
+              <div class="provider-actions-row" id="io-provider-action-row" style="display: none;">
+                <button type="button" class="btn-provider-action" id="btn-io-open-provider"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="io-drop-zone" id="io-drop-zone">
+            <input type="file" id="io-file-input" style="display: none;">
+            <div class="io-drop-svg">
+              <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+            </div>
+            <div class="drop-label" id="io-drop-label"></div>
+            <div class="drop-sub">or <button type="button" class="btn-browse" id="btn-io-browse">Browse File</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="io-export-pane" style="display: none; flex-direction: column; gap: 14px;">
+        <div class="io-provider-card" style="align-items: center; border-color: rgba(245, 158, 11, 0.28); background: rgba(245, 158, 11, 0.06);">
+          <div style="flex: 1;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 13px; font-weight: 700; color: #FFFFFF;">Ready to export ${exportCount} active vault ${exportCount === 1 ? "item" : "items"}</span>
+              <span class="provider-tag" style="background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.35); color: #FBBF24;">Handle Exports Carefully</span>
+            </div>
+            <div class="provider-desc" style="margin-top: 4px;">
+              Exported JSON and CSV files contain plaintext credentials for portability across Kloak, browsers, and Bitwarden. Store securely and delete temporary files after importing elsewhere.
+            </div>
+          </div>
+        </div>
+
+        <div class="io-export-grid">
+          <div class="io-export-card">
+            <span class="io-export-ext">.JSON</span>
+            <div class="io-export-name">Kloak JSON</div>
+            <div class="io-export-desc">Full credential schema including URLs, 2FA secrets, recovery usage, and notes.</div>
+            <button type="button" class="btn-io-export" data-export-format="kloak-json">Export JSON</button>
+          </div>
+          <div class="io-export-card">
+            <span class="io-export-ext">.CSV</span>
+            <div class="io-export-name">Universal CSV</div>
+            <div class="io-export-desc">Spreadsheet & browser compatible CSV table with title, user, password, URL & TOTP.</div>
+            <button type="button" class="btn-io-export" data-export-format="kloak-csv">Export CSV</button>
+          </div>
+          <div class="io-export-card">
+            <span class="io-export-ext">BW .JSON</span>
+            <div class="io-export-name">Bitwarden JSON</div>
+            <div class="io-export-desc">Structured Bitwarden-compatible vault archive ready for portable migration.</div>
+            <button type="button" class="btn-io-export" data-export-format="bitwarden-json">Export Bitwarden</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+    const syncImportExportDom = () => {
+      const provider = IMPORT_PROVIDERS.find((p) => p.id === activeProviderId) || IMPORT_PROVIDERS[0];
+      document.getElementById("io-tab-import")?.classList.toggle("active", activeMode === "import");
+      document.getElementById("io-tab-export")?.classList.toggle("active", activeMode === "export");
+      const importPane = document.getElementById("io-import-pane");
+      const exportPane = document.getElementById("io-export-pane");
+      if (importPane) importPane.style.display = activeMode === "import" ? "" : "none";
+      if (exportPane) exportPane.style.display = activeMode === "export" ? "flex" : "none";
+      const reportEl = document.getElementById("io-merge-report");
+      const setupEl = document.getElementById("io-import-setup");
+      if (lastMergeReport && activeMode === "import") {
+        const totalProcessed = lastMergeReport.totalProcessed || (lastMergeReport.newItemsAdded || 0) + (lastMergeReport.exactDuplicatesMerged || 0) + (lastMergeReport.updatedPasswordsMerged || 0) + (lastMergeReport.crossTypeCombined || 0);
+        const statsGrid = document.getElementById("io-report-stats-grid");
+        if (statsGrid) {
+          statsGrid.innerHTML = `
+          <div class="report-stat-card">
+            <div class="report-stat-num" style="color: #6D4AFF;">${totalProcessed}</div>
+            <div class="report-stat-label">Total Accounts Processed</div>
+          </div>
+          <div class="report-stat-card">
+            <div class="report-stat-num" style="color: #10B981;">${lastMergeReport.exactDuplicatesMerged || 0}</div>
+            <div class="report-stat-label">Exact Duplicates Auto-Merged</div>
+          </div>
+          <div class="report-stat-card">
+            <div class="report-stat-num" style="color: #00D2B4;">${lastMergeReport.updatedPasswordsMerged || 0}</div>
+            <div class="report-stat-label">Updated Passwords Merged (History Kept)</div>
+          </div>
+          <div class="report-stat-card">
+            <div class="report-stat-num" style="color: #34D399;">${lastMergeReport.crossTypeCombined || 0}</div>
+            <div class="report-stat-label">Cross-Type Combines (2FA / Recovery)</div>
+          </div>
+          <div class="report-stat-card">
+            <div class="report-stat-num" style="color: #FF884D;">${lastMergeReport.newItemsAdded || 0}</div>
+            <div class="report-stat-label">New Accounts Added to Vault</div>
+          </div>
+          ${lastMergeReport.reusedPasswordGroups && lastMergeReport.reusedPasswordGroups.length > 0 ? `
+            <div class="report-stat-card" style="grid-column: span 2; border-color: rgba(245, 74, 74, 0.4); background: rgba(245, 74, 74, 0.08);">
+              <div class="report-stat-num" style="color: #EF4444; font-size: 13px;">
+                \u26A0\uFE0F ${lastMergeReport.reusedPasswordGroups.length} Reused Password Groups Detected
+              </div>
+              <div class="report-stat-label" style="color: #FF9B9B;">
+                Identical passwords used across different services. Consider updating with generated passwords.
+              </div>
+            </div>
+          ` : ""}
+        `;
+        }
+        if (reportEl) reportEl.style.display = "flex";
+        if (setupEl) setupEl.style.display = "none";
+      } else {
+        if (reportEl) reportEl.style.display = "none";
+        if (setupEl) setupEl.style.display = "flex";
       }
-      const dropZone = document.getElementById("io-drop-zone");
-      const fileInput = document.getElementById("io-file-input");
-      const browseBtn = document.getElementById("btn-io-browse");
-      const handleImportFile = (file) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const content = reader.result;
-          if (!content) return;
-          chrome.runtime.sendMessage(
-            {
-              type: "IMPORT_PASSWORDS",
-              content,
-              format: provider.format,
-              options: { autoMerge: true, filename: file.name }
-            },
-            (response) => {
-              if (response?.success && response.result?.mergeReport) {
-                lastMergeReport = response.result.mergeReport;
-                render();
-              } else if (response?.success) {
-                lastMergeReport = {
-                  totalProcessed: response.result?.imported || 1,
-                  exactDuplicatesMerged: 0,
-                  updatedPasswordsMerged: 0,
-                  crossTypeCombined: 0,
-                  newItemsAdded: response.result?.imported || 1,
-                  reusedPasswordGroups: []
-                };
-                render();
-              } else {
-                showToast("\u26A0 Import failed: " + (response?.error || "Failed to parse file"));
-              }
-            }
-          );
-        };
-        reader.readAsText(file);
-      };
-      browseBtn?.addEventListener("click", (e) => {
-        e.stopPropagation();
-        fileInput?.click();
+      container.querySelectorAll(".io-provider-tab[data-provider]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.provider === provider.id);
       });
-      dropZone?.addEventListener("click", () => fileInput?.click());
-      dropZone?.addEventListener("dragover", (e) => {
-        e.preventDefault();
-        dropZone.classList.add("dragover");
-      });
-      dropZone?.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
-      dropZone?.addEventListener("drop", (e) => {
-        e.preventDefault();
-        dropZone.classList.remove("dragover");
-        const file = e.dataTransfer?.files?.[0];
-        if (file) handleImportFile(file);
-      });
-      fileInput?.addEventListener("change", () => {
-        const file = fileInput.files?.[0];
-        if (file) handleImportFile(file);
-      });
-      document.getElementById("btn-io-import-another")?.addEventListener("click", () => {
-        lastMergeReport = null;
-        render();
-      });
-      document.getElementById("btn-io-done-vault")?.addEventListener("click", async () => {
-        setWorkspaceMode("vault");
-        await loadLogins();
-        const visible = getFilteredAndSortedItems();
-        if (visible.length > 0) selectItem(visible[0]);
-      });
-      container.querySelectorAll(".btn-io-export[data-export-format]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          if (allItems.length === 0) {
-            showToast("Unlock vault first to export credentials");
-            return;
-          }
-          const fmt = btn.dataset.exportFormat;
-          downloadVaultExport(fmt);
-        });
-      });
+      const heroLogo = document.getElementById("io-provider-hero-logo");
+      if (heroLogo) heroLogo.innerHTML = provider.svg;
+      const titleEl = document.getElementById("io-provider-title");
+      if (titleEl) titleEl.textContent = provider.title;
+      const descEl = document.getElementById("io-provider-desc");
+      if (descEl) descEl.textContent = provider.description;
+      const actionRow = document.getElementById("io-provider-action-row");
+      const actionBtn = document.getElementById("btn-io-open-provider");
+      if (actionRow && actionBtn) {
+        if (provider.actionLabel && provider.actionUrl) {
+          actionRow.style.display = "flex";
+          actionBtn.textContent = `\u2197 ${provider.actionLabel}`;
+        } else {
+          actionRow.style.display = "none";
+        }
+      }
+      const fileInput2 = document.getElementById("io-file-input");
+      if (fileInput2) fileInput2.accept = provider.accept;
+      const dropLabel = document.getElementById("io-drop-label");
+      if (dropLabel) dropLabel.textContent = provider.dropLabel;
     };
-    render();
+    syncImportExportDom();
+    document.getElementById("io-tab-import")?.addEventListener("click", () => {
+      if (activeMode === "import") return;
+      activeMode = "import";
+      syncImportExportDom();
+    });
+    document.getElementById("io-tab-export")?.addEventListener("click", () => {
+      if (activeMode === "export") return;
+      activeMode = "export";
+      syncImportExportDom();
+    });
+    container.querySelectorAll(".io-provider-tab[data-provider]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextId = btn.dataset.provider || "google";
+        if (nextId === activeProviderId && !lastMergeReport) return;
+        activeProviderId = nextId;
+        lastMergeReport = null;
+        syncImportExportDom();
+      });
+    });
+    document.getElementById("btn-io-open-provider")?.addEventListener("click", () => {
+      const provider = IMPORT_PROVIDERS.find((p) => p.id === activeProviderId);
+      if (provider?.actionUrl) {
+        chrome.tabs?.create?.({ url: provider.actionUrl });
+      }
+    });
+    const dropZone = document.getElementById("io-drop-zone");
+    const fileInput = document.getElementById("io-file-input");
+    const browseBtn = document.getElementById("btn-io-browse");
+    const handleImportFile = (file) => {
+      const provider = IMPORT_PROVIDERS.find((p) => p.id === activeProviderId) || IMPORT_PROVIDERS[0];
+      const reader = new FileReader();
+      reader.onload = () => {
+        const content = reader.result;
+        if (!content) return;
+        chrome.runtime.sendMessage(
+          {
+            type: "IMPORT_PASSWORDS",
+            content,
+            format: provider.format,
+            options: { autoMerge: true, filename: file.name }
+          },
+          (response) => {
+            if (response?.success && response.result?.mergeReport) {
+              lastMergeReport = response.result.mergeReport;
+              syncImportExportDom();
+            } else if (response?.success) {
+              lastMergeReport = {
+                totalProcessed: response.result?.imported || 1,
+                exactDuplicatesMerged: 0,
+                updatedPasswordsMerged: 0,
+                crossTypeCombined: 0,
+                newItemsAdded: response.result?.imported || 1,
+                reusedPasswordGroups: []
+              };
+              syncImportExportDom();
+            } else {
+              showToast("\u26A0 Import failed: " + (response?.error || "Failed to parse file"));
+            }
+          }
+        );
+      };
+      reader.readAsText(file);
+    };
+    browseBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      fileInput?.click();
+    });
+    dropZone?.addEventListener("click", () => fileInput?.click());
+    dropZone?.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+    dropZone?.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+    dropZone?.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleImportFile(file);
+    });
+    fileInput?.addEventListener("change", () => {
+      const file = fileInput.files?.[0];
+      if (file) handleImportFile(file);
+    });
+    document.getElementById("btn-io-import-another")?.addEventListener("click", () => {
+      lastMergeReport = null;
+      syncImportExportDom();
+    });
+    document.getElementById("btn-io-done-vault")?.addEventListener("click", async () => {
+      setWorkspaceMode("vault");
+      await loadLogins();
+      const visible = getFilteredAndSortedItems();
+      if (visible.length > 0) selectItem(visible[0]);
+    });
+    container.querySelectorAll(".btn-io-export[data-export-format]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (allItems.length === 0) {
+          showToast("Unlock vault first to export credentials");
+          return;
+        }
+        const fmt = btn.dataset.exportFormat;
+        downloadVaultExport(fmt);
+      });
+    });
   }
   function showSettingsView() {
     const container = document.getElementById("detail-pane");
@@ -6508,166 +6602,200 @@ ${notes}`;
       bridgeConnected: false,
       bridgeText: "Checking local Kloak bridge..."
     };
-    const renderSettings = () => {
-      container.innerHTML = `
-      <div class="settings-workspace">
-        <div class="io-header">
-          <div class="io-title-wrap">
-            <div class="io-title-badge">
-              <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-            </div>
-            <div>
-              <div class="io-heading">Extension Settings</div>
-              <div class="io-subtitle">Autofill behavior, session alerts, hardware keys & bridge status</div>
-            </div>
+    container.innerHTML = `
+    <div class="settings-workspace">
+      <div class="io-header">
+        <div class="io-title-wrap">
+          <div class="io-title-badge">
+            <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
           </div>
-
-          <span class="provider-tag ${state.bridgeConnected ? "green" : ""}" style="${state.bridgeConnected ? "" : "background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.35); color: #FBBF24;"}">
-            ${state.bridgeConnected ? "\u25CF Desktop Bridge Active" : "\u25CF App Standby"}
-          </span>
-        </div>
-
-        <div class="settings-section-title">Autofill & Browser Protection</div>
-        <div class="settings-card">
-          <div class="settings-row">
-            <div>
-              <div class="settings-row-title">Bento In-Page Autofill Popup</div>
-              <div class="settings-row-desc">Show compact tile popup inside login forms for 1-click filling</div>
-            </div>
-            <button type="button" class="settings-toggle-btn ${state.bentoAutofill ? "on" : ""}" id="set-toggle-bento">${state.bentoAutofill ? "Enabled" : "Disabled"}</button>
-          </div>
-          <div class="settings-row">
-            <div>
-              <div class="settings-row-title">Save & Update Password Prompts</div>
-              <div class="settings-row-desc">Offer to save newly entered credentials upon form submission</div>
-            </div>
-            <button type="button" class="settings-toggle-btn ${state.autoSave ? "on" : ""}" id="set-toggle-autosave">${state.autoSave ? "Active" : "Muted"}</button>
-          </div>
-          <div class="settings-row">
-            <div>
-              <div class="settings-row-title">Phishing & Lookalike Domain Shield</div>
-              <div class="settings-row-desc">Detect homograph URLs and warn before filling sensitive fields</div>
-            </div>
-            <button type="button" class="settings-toggle-btn ${state.phishingShield ? "on" : ""}" id="set-toggle-phishing">${state.phishingShield ? "Protected" : "Off"}</button>
-          </div>
-          <div class="settings-row">
-            <div>
-              <div class="settings-row-title">2FA TOTP Code Auto-Filler</div>
-              <div class="settings-row-desc">Automatically fill 6-digit verification codes on 2FA challenge inputs</div>
-            </div>
-            <button type="button" class="settings-toggle-btn ${state.totpAutofill ? "on" : ""}" id="set-toggle-totp">${state.totpAutofill ? "Auto-Fill" : "Manual"}</button>
+          <div>
+            <div class="io-heading">Extension Settings</div>
+            <div class="io-subtitle">Autofill behavior, session alerts, hardware keys & bridge status</div>
           </div>
         </div>
 
-        <div class="settings-section-title">Session Expiration & Auto-Reauth</div>
-        <div class="settings-card">
-          <div class="settings-row">
-            <div>
-              <div class="settings-row-title">Session Watch Monitor</div>
-              <div class="settings-row-desc">Monitor cookie/JWT expiry and notify before web sessions log out</div>
-            </div>
-            <button type="button" class="settings-toggle-btn ${state.sessionMonitor ? "on" : ""}" id="set-toggle-session-mon">${state.sessionMonitor ? "Active" : "Paused"}</button>
-          </div>
-          <div class="settings-row">
-            <div>
-              <div class="settings-row-title">Browser Expiry Alerts</div>
-              <div class="settings-row-desc">Raise extension alerts when tracked sessions approach expiration</div>
-            </div>
-            <button type="button" class="settings-toggle-btn ${state.sessionNotifications ? "on" : ""}" id="set-toggle-session-notif">${state.sessionNotifications ? "Alerts On" : "Muted"}</button>
-          </div>
-          <div class="settings-row">
-            <div>
-              <div class="settings-row-title">Silent OAuth Token Rotation</div>
-              <div class="settings-row-desc">Refresh active OAuth sessions automatically without replaying passwords</div>
-            </div>
-            <button type="button" class="settings-toggle-btn ${state.autoOAuthRefresh ? "on" : ""}" id="set-toggle-oauth-refresh">${state.autoOAuthRefresh ? "Enabled" : "Off"}</button>
-          </div>
-          <div class="settings-row">
-            <div>
-              <div class="settings-row-title">Warning Lead Time</div>
-              <div class="settings-row-desc">Minutes before expiration to warn</div>
-            </div>
-            <div class="settings-pill-group">
-              ${[1, 3, 5, 10, 15].map((m) => `<button type="button" class="settings-pill-btn ${state.sessionWarnMinutes === m ? "active" : ""}" data-warn-min="${m}">${m}m</button>`).join("")}
-            </div>
-          </div>
-        </div>
+        <span class="provider-tag" id="settings-bridge-tag">\u25CF App Standby</span>
+      </div>
 
-        <div class="settings-section-title">Vault Security & Hardware Key</div>
-        <div class="settings-card">
-          <div class="settings-row">
-            <div>
-              <div class="settings-row-title">Auto-Lock Inactivity Timer</div>
-              <div class="settings-row-desc">Lock vault automatically after browser inactivity</div>
-            </div>
-            <div class="settings-pill-group">
-              ${[{ l: "1m", v: 1 }, { l: "5m", v: 5 }, { l: "15m", v: 15 }, { l: "30m", v: 30 }, { l: "1h", v: 60 }, { l: "Never", v: 0 }].map((o) => `<button type="button" class="settings-pill-btn ${state.autoLockMinutes === o.v ? "active" : ""}" data-autolock-min="${o.v}">${o.l}</button>`).join("")}
-            </div>
+      <div class="settings-section-title">Autofill & Browser Protection</div>
+      <div class="settings-card">
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-title">Bento In-Page Autofill Popup</div>
+            <div class="settings-row-desc">Show compact tile popup inside login forms for 1-click filling</div>
           </div>
-          <div class="settings-row">
-            <div>
-              <div class="settings-row-title">Hardware Security Key (FIDO2 / YubiKey)</div>
-              <div class="settings-row-desc">${state.hwConfigured ? "Enrolled for hardware unlock" : "Enroll a USB/NFC key for hardware-backed unlock"}</div>
-            </div>
-            <button type="button" class="btn-provider-action" id="btn-settings-hw-key">${state.hwConfigured ? "Manage Key" : "Configure Key"}</button>
+          <button type="button" class="settings-toggle-btn" id="set-toggle-bento"></button>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-title">Save & Update Password Prompts</div>
+            <div class="settings-row-desc">Offer to save newly entered credentials upon form submission</div>
+          </div>
+          <button type="button" class="settings-toggle-btn" id="set-toggle-autosave"></button>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-title">Phishing & Lookalike Domain Shield</div>
+            <div class="settings-row-desc">Detect homograph URLs and warn before filling sensitive fields</div>
+          </div>
+          <button type="button" class="settings-toggle-btn" id="set-toggle-phishing"></button>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-title">2FA TOTP Code Auto-Filler</div>
+            <div class="settings-row-desc">Automatically fill 6-digit verification codes on 2FA challenge inputs</div>
+          </div>
+          <button type="button" class="settings-toggle-btn" id="set-toggle-totp"></button>
+        </div>
+      </div>
+
+      <div class="settings-section-title">Session Expiration & Auto-Reauth</div>
+      <div class="settings-card">
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-title">Session Watch Monitor</div>
+            <div class="settings-row-desc">Monitor cookie/JWT expiry and notify before web sessions log out</div>
+          </div>
+          <button type="button" class="settings-toggle-btn" id="set-toggle-session-mon"></button>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-title">Browser Expiry Alerts</div>
+            <div class="settings-row-desc">Raise extension alerts when tracked sessions approach expiration</div>
+          </div>
+          <button type="button" class="settings-toggle-btn" id="set-toggle-session-notif"></button>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-title">Silent OAuth Token Rotation</div>
+            <div class="settings-row-desc">Refresh active OAuth sessions automatically without replaying passwords</div>
+          </div>
+          <button type="button" class="settings-toggle-btn" id="set-toggle-oauth-refresh"></button>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-title">Warning Lead Time</div>
+            <div class="settings-row-desc">Minutes before expiration to warn</div>
+          </div>
+          <div class="settings-pill-group">
+            ${[1, 3, 5, 10, 15].map((m) => `<button type="button" class="settings-pill-btn" data-warn-min="${m}">${m}m</button>`).join("")}
           </div>
         </div>
       </div>
-    `;
-      document.getElementById("set-toggle-bento")?.addEventListener("click", () => {
-        state.bentoAutofill = !state.bentoAutofill;
-        chrome.storage?.local?.set({ kloak_bento_autofill: state.bentoAutofill });
-        renderSettings();
-      });
-      document.getElementById("set-toggle-autosave")?.addEventListener("click", () => {
-        state.autoSave = !state.autoSave;
-        chrome.storage?.local?.set({ kloak_auto_save: state.autoSave });
-        renderSettings();
-      });
-      document.getElementById("set-toggle-phishing")?.addEventListener("click", () => {
-        state.phishingShield = !state.phishingShield;
-        chrome.storage?.local?.set({ kloak_phishing_shield: state.phishingShield });
-        renderSettings();
-      });
-      document.getElementById("set-toggle-totp")?.addEventListener("click", () => {
-        state.totpAutofill = !state.totpAutofill;
-        chrome.storage?.local?.set({ kloak_totp_autofill: state.totpAutofill });
-        renderSettings();
-      });
-      document.getElementById("set-toggle-session-mon")?.addEventListener("click", () => {
-        state.sessionMonitor = !state.sessionMonitor;
-        chrome.runtime?.sendMessage?.({ type: "UPDATE_SESSION_SETTINGS", settings: { enabled: state.sessionMonitor } });
-        renderSettings();
-      });
-      document.getElementById("set-toggle-session-notif")?.addEventListener("click", () => {
-        state.sessionNotifications = !state.sessionNotifications;
-        chrome.runtime?.sendMessage?.({ type: "UPDATE_SESSION_SETTINGS", settings: { desktopNotifications: state.sessionNotifications } });
-        renderSettings();
-      });
-      document.getElementById("set-toggle-oauth-refresh")?.addEventListener("click", () => {
-        state.autoOAuthRefresh = !state.autoOAuthRefresh;
-        chrome.runtime?.sendMessage?.({ type: "UPDATE_SESSION_SETTINGS", settings: { autoOAuthRefresh: state.autoOAuthRefresh } });
-        renderSettings();
-      });
+
+      <div class="settings-section-title">Vault Security & Hardware Key</div>
+      <div class="settings-card">
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-title">Auto-Lock Inactivity Timer</div>
+            <div class="settings-row-desc">Lock vault automatically after browser inactivity</div>
+          </div>
+          <div class="settings-pill-group">
+            ${[{ l: "1m", v: 1 }, { l: "5m", v: 5 }, { l: "15m", v: 15 }, { l: "30m", v: 30 }, { l: "1h", v: 60 }, { l: "Never", v: 0 }].map((o) => `<button type="button" class="settings-pill-btn" data-autolock-min="${o.v}">${o.l}</button>`).join("")}
+          </div>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-title">Hardware Security Key (FIDO2 / YubiKey)</div>
+            <div class="settings-row-desc" id="settings-hw-desc"></div>
+          </div>
+          <button type="button" class="btn-provider-action" id="btn-settings-hw-key"></button>
+        </div>
+      </div>
+    </div>
+  `;
+    const syncSettingsDom = () => {
+      const toggleConfigs = [
+        ["set-toggle-bento", state.bentoAutofill, "Enabled", "Disabled"],
+        ["set-toggle-autosave", state.autoSave, "Active", "Muted"],
+        ["set-toggle-phishing", state.phishingShield, "Protected", "Off"],
+        ["set-toggle-totp", state.totpAutofill, "Auto-Fill", "Manual"],
+        ["set-toggle-session-mon", state.sessionMonitor, "Active", "Paused"],
+        ["set-toggle-session-notif", state.sessionNotifications, "Alerts On", "Muted"],
+        ["set-toggle-oauth-refresh", state.autoOAuthRefresh, "Enabled", "Off"]
+      ];
+      for (const [id, active, onLabel, offLabel] of toggleConfigs) {
+        const btn = document.getElementById(id);
+        if (!btn) continue;
+        btn.classList.toggle("on", active);
+        btn.textContent = active ? onLabel : offLabel;
+      }
       container.querySelectorAll("[data-warn-min]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.sessionWarnMinutes = parseInt(btn.dataset.warnMin || "5", 10);
-          chrome.runtime?.sendMessage?.({ type: "UPDATE_SESSION_SETTINGS", settings: { warnMinutes: state.sessionWarnMinutes } });
-          renderSettings();
-        });
+        btn.classList.toggle("active", parseInt(btn.dataset.warnMin || "5", 10) === state.sessionWarnMinutes);
       });
       container.querySelectorAll("[data-autolock-min]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.autoLockMinutes = parseInt(btn.dataset.autolockMin || "15", 10);
-          chrome.storage?.local?.set({ kloak_autolock: state.autoLockMinutes });
-          renderSettings();
-        });
+        btn.classList.toggle("active", parseInt(btn.dataset.autolockMin || "15", 10) === state.autoLockMinutes);
       });
-      document.getElementById("btn-settings-hw-key")?.addEventListener("click", () => {
-        document.dispatchEvent(new CustomEvent("kloak-open-hw-modal"));
+      const bridgeTag = document.getElementById("settings-bridge-tag");
+      if (bridgeTag) {
+        bridgeTag.classList.toggle("green", state.bridgeConnected);
+        bridgeTag.style.background = state.bridgeConnected ? "" : "rgba(245,158,11,0.16)";
+        bridgeTag.style.borderColor = state.bridgeConnected ? "" : "rgba(245,158,11,0.35)";
+        bridgeTag.style.color = state.bridgeConnected ? "" : "#FBBF24";
+        bridgeTag.textContent = state.bridgeConnected ? "\u25CF Desktop Bridge Active" : "\u25CF App Standby";
+      }
+      const hwDesc = document.getElementById("settings-hw-desc");
+      if (hwDesc) {
+        hwDesc.textContent = state.hwConfigured ? "Enrolled for hardware unlock" : "Enroll a USB/NFC key for hardware-backed unlock";
+      }
+      const hwBtn = document.getElementById("btn-settings-hw-key");
+      if (hwBtn) {
+        hwBtn.textContent = state.hwConfigured ? "Manage Key" : "Configure Key";
+      }
+    };
+    syncSettingsDom();
+    const bindToggle = (id, onToggle) => {
+      document.getElementById(id)?.addEventListener("click", () => {
+        onToggle();
+        syncSettingsDom();
       });
     };
-    renderSettings();
+    bindToggle("set-toggle-bento", () => {
+      state.bentoAutofill = !state.bentoAutofill;
+      chrome.storage?.local?.set({ kloak_bento_autofill: state.bentoAutofill });
+    });
+    bindToggle("set-toggle-autosave", () => {
+      state.autoSave = !state.autoSave;
+      chrome.storage?.local?.set({ kloak_auto_save: state.autoSave });
+    });
+    bindToggle("set-toggle-phishing", () => {
+      state.phishingShield = !state.phishingShield;
+      chrome.storage?.local?.set({ kloak_phishing_shield: state.phishingShield });
+    });
+    bindToggle("set-toggle-totp", () => {
+      state.totpAutofill = !state.totpAutofill;
+      chrome.storage?.local?.set({ kloak_totp_autofill: state.totpAutofill });
+    });
+    bindToggle("set-toggle-session-mon", () => {
+      state.sessionMonitor = !state.sessionMonitor;
+      chrome.runtime?.sendMessage?.({ type: "UPDATE_SESSION_SETTINGS", settings: { enabled: state.sessionMonitor } });
+    });
+    bindToggle("set-toggle-session-notif", () => {
+      state.sessionNotifications = !state.sessionNotifications;
+      chrome.runtime?.sendMessage?.({ type: "UPDATE_SESSION_SETTINGS", settings: { desktopNotifications: state.sessionNotifications } });
+    });
+    bindToggle("set-toggle-oauth-refresh", () => {
+      state.autoOAuthRefresh = !state.autoOAuthRefresh;
+      chrome.runtime?.sendMessage?.({ type: "UPDATE_SESSION_SETTINGS", settings: { autoOAuthRefresh: state.autoOAuthRefresh } });
+    });
+    container.querySelectorAll("[data-warn-min]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.sessionWarnMinutes = parseInt(btn.dataset.warnMin || "5", 10);
+        chrome.runtime?.sendMessage?.({ type: "UPDATE_SESSION_SETTINGS", settings: { warnMinutes: state.sessionWarnMinutes } });
+        syncSettingsDom();
+      });
+    });
+    container.querySelectorAll("[data-autolock-min]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.autoLockMinutes = parseInt(btn.dataset.autolockMin || "15", 10);
+        chrome.storage?.local?.set({ kloak_autolock: state.autoLockMinutes });
+        syncSettingsDom();
+      });
+    });
+    document.getElementById("btn-settings-hw-key")?.addEventListener("click", () => {
+      document.dispatchEvent(new CustomEvent("kloak-open-hw-modal"));
+    });
     try {
       chrome.storage?.local?.get([
         "kloak_phishing_shield",
@@ -6691,12 +6819,12 @@ ${notes}`;
         if (items.kloak_auto_oauth_refresh !== void 0) state.autoOAuthRefresh = Boolean(items.kloak_auto_oauth_refresh);
         if (typeof items.kloak_session_warn_minutes === "number") state.sessionWarnMinutes = items.kloak_session_warn_minutes;
         state.hwConfigured = Boolean(items.kloak_hardware_key);
-        if (isSettingsViewOpen) renderSettings();
+        if (isSettingsViewOpen) syncSettingsDom();
       });
       chrome.runtime?.sendMessage?.({ type: "PING" }, (resp) => {
         state.bridgeConnected = !(chrome.runtime.lastError || !resp);
         state.bridgeText = state.bridgeConnected ? "Connected to Kloak Desktop App" : "Desktop Standby";
-        if (isSettingsViewOpen) renderSettings();
+        if (isSettingsViewOpen) syncSettingsDom();
       });
     } catch {
     }

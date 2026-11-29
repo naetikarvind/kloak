@@ -179,4 +179,17 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
         assert.ok(contentSource.includes("ensureShadowStyle(root, 'kloak-save-bar-style', SAVE_BAR_STYLES)"));
         assert.ok(contentSource.includes("ensureShadowStyle(root, 'kloak-session-bar-style', SESSION_BAR_STYLES)"));
     });
+    (0, node_test_1.it)('updates popup settings, import/export, sessions, and favorites in place without full-screen resets', () => {
+        const popupHtmlPath = path.resolve(__dirname, '../../browser-extension/popup/popup.html');
+        const popupHtml = fs.readFileSync(popupHtmlPath, 'utf-8');
+        assert.strictEqual(popupHtml.includes('.detail-pane > *'), false);
+        assert.doesNotMatch(popupHtml, /\.generator-view\s*\{[^}]*animation:\s*paneSlideIn/s);
+        assert.doesNotMatch(popupHtml, /\.creation-header\s*\{[^}]*animation:\s*paneSlideIn/s);
+        const popupTsPath = path.resolve(__dirname, '../../browser-extension/src/popup.ts');
+        const popupTs = fs.readFileSync(popupTsPath, 'utf-8');
+        assert.ok(popupTs.includes('syncSettingsDom'));
+        assert.ok(popupTs.includes('syncImportExportDom'));
+        assert.ok(popupTs.includes('syncSessionsList'));
+        assert.strictEqual(popupTs.includes('function renderSettings'), false);
+    });
 });
