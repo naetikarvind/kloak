@@ -6,7 +6,7 @@
 
 import { renderFavicon } from './favicon-service';
 import { evaluateCredentialRisk, renderCircumferenceSvg } from './risk-assessment';
-import { extractDomainHost, isLoginPageUrl, shouldSuppressSessionAlert, tryExtractJwtExpMs } from './session-guardian';
+import { extractDomainHost, isLoginPageUrl, isLogoutPageUrl, shouldSuppressSessionAlert, tryExtractJwtExpMs } from './session-guardian';
 
 interface FormContext {
   form: HTMLFormElement | null;
@@ -3429,6 +3429,31 @@ function initWebAppSessionMonitor() {
   setInterval(() => {
     promotePendingSignInIfAuthenticated();
   }, 2500);
+
+  // Sync session state across browser Back/Forward cache (bfcache) transitions and tab closures
+  window.addEventListener('pageshow', () => {
+    if (!window.location.protocol.startsWith('http')) return;
+    const domain = extractDomainHost(window.location.href);
+    if (isLogoutPageUrl(window.location.href)) {
+      try {
+        sessionStorage.removeItem(`kloak_site_authed_${domain}`);
+        sessionStorage.removeItem(`kloak_login_pending_${domain}`);
+      } catch {}
+      dismissSessionAlertBar();
+      chrome.runtime.sendMessage({ type: 'SESSION_ENDED', domain, url: window.location.href }, () => {});
+      return;
+    }
+    promotePendingSignInIfAuthenticated();
+    if (isCurrentlySigningIn()) {
+      dismissSessionAlertBar();
+    }
+    chrome.runtime.sendMessage({ type: 'TAB_PAGE_SHOWN', url: window.location.href }, () => {});
+  });
+
+  window.addEventListener('pagehide', () => {
+    if (!window.location.protocol.startsWith('http')) return;
+    chrome.runtime.sendMessage({ type: 'TAB_PAGE_HIDDEN', url: window.location.href }, () => {});
+  });
 }
 
 initWebAppSessionMonitor();

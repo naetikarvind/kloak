@@ -2036,12 +2036,21 @@
   // src/session-guardian.ts
   var LOGIN_PAGE_PATH_PATTERN = /\/(login|signin|sign-in|log-in|auth\/login|auth\/signin|sso\/login|register|signup|sign-up|forgot-password|reset-password)(\/|$|\?|#)/i;
   var LOGIN_SUBDOMAIN_PATTERN = /^(login|signin|sign-in|log-in|sso)\./i;
+  var LOGOUT_PAGE_PATH_PATTERN = /\/(logout|signout|sign-out|log-out|session\/destroy|endsession)(\/|$|\?|#)/i;
   function isLoginPageUrl(urlStr) {
     try {
       const parsed = new URL(urlStr);
       return LOGIN_PAGE_PATH_PATTERN.test(parsed.pathname) || LOGIN_SUBDOMAIN_PATTERN.test(parsed.hostname);
     } catch {
       return LOGIN_PAGE_PATH_PATTERN.test(urlStr);
+    }
+  }
+  function isLogoutPageUrl(urlStr) {
+    try {
+      const parsed = new URL(urlStr);
+      return LOGOUT_PAGE_PATH_PATTERN.test(parsed.pathname);
+    } catch {
+      return LOGOUT_PAGE_PATH_PATTERN.test(urlStr);
     }
   }
   function shouldSuppressSessionAlert(params) {
@@ -5121,6 +5130,32 @@
     setInterval(() => {
       promotePendingSignInIfAuthenticated();
     }, 2500);
+    window.addEventListener("pageshow", () => {
+      if (!window.location.protocol.startsWith("http")) return;
+      const domain = extractDomainHost(window.location.href);
+      if (isLogoutPageUrl(window.location.href)) {
+        try {
+          sessionStorage.removeItem(`kloak_site_authed_${domain}`);
+          sessionStorage.removeItem(`kloak_login_pending_${domain}`);
+        } catch {
+        }
+        dismissSessionAlertBar();
+        chrome.runtime.sendMessage({ type: "SESSION_ENDED", domain, url: window.location.href }, () => {
+        });
+        return;
+      }
+      promotePendingSignInIfAuthenticated();
+      if (isCurrentlySigningIn()) {
+        dismissSessionAlertBar();
+      }
+      chrome.runtime.sendMessage({ type: "TAB_PAGE_SHOWN", url: window.location.href }, () => {
+      });
+    });
+    window.addEventListener("pagehide", () => {
+      if (!window.location.protocol.startsWith("http")) return;
+      chrome.runtime.sendMessage({ type: "TAB_PAGE_HIDDEN", url: window.location.href }, () => {
+      });
+    });
   }
   initWebAppSessionMonitor();
   checkThreatShield();

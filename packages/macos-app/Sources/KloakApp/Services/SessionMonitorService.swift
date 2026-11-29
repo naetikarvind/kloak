@@ -440,15 +440,17 @@ public final class SessionMonitorService: ObservableObject {
 
     @discardableResult
     public func syncActiveTabs(activeDomains: [String]) -> Int {
-        let normalizedDomains = activeDomains
-            .map { Self.normalizeDomainHost($0) }
-            .filter { !$0.isEmpty }
+        let normalizedDomains = Set(
+            activeDomains
+                .map { Self.normalizeDomainHost($0) }
+                .filter { !$0.isEmpty }
+        )
 
         let before = trackedSessions.count
         trackedSessions.removeAll { session in
             let host = Self.normalizeDomainHost(session.domain)
             guard !host.isEmpty else { return true }
-            return !normalizedDomains.contains { Self.domainsMatch(host, $0) }
+            return !normalizedDomains.contains(host)
         }
 
         let remainingIds = Set(trackedSessions.map(\.id))

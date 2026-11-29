@@ -109,6 +109,9 @@ const LOGIN_PAGE_PATH_PATTERN =
 
 const LOGIN_SUBDOMAIN_PATTERN = /^(login|signin|sign-in|log-in|sso)\./i;
 
+const LOGOUT_PAGE_PATH_PATTERN =
+  /\/(logout|signout|sign-out|log-out|session\/destroy|endsession)(\/|$|\?|#)/i;
+
 export function isAuthSessionCookie(cookieName: string): boolean {
   if (!cookieName || IGNORED_COOKIE_PATTERN.test(cookieName)) return false;
   return AUTH_COOKIE_PATTERN.test(cookieName);
@@ -121,6 +124,25 @@ export function isLoginPageUrl(urlStr: string): boolean {
   } catch {
     return LOGIN_PAGE_PATH_PATTERN.test(urlStr);
   }
+}
+
+export function isLogoutPageUrl(urlStr: string): boolean {
+  try {
+    const parsed = new URL(urlStr);
+    return LOGOUT_PAGE_PATH_PATTERN.test(parsed.pathname);
+  } catch {
+    return LOGOUT_PAGE_PATH_PATTERN.test(urlStr);
+  }
+}
+
+export function normalizeDomainHost(domain: string): string {
+  return (domain || '').trim().toLowerCase().replace(/^www\./, '');
+}
+
+export function isExactHostMatch(domainA: string, domainB: string): boolean {
+  const a = normalizeDomainHost(domainA);
+  const b = normalizeDomainHost(domainB);
+  return Boolean(a && b && a === b);
 }
 
 export function shouldSuppressSessionAlert(params: {
@@ -137,8 +159,8 @@ export function shouldSuppressSessionAlert(params: {
 }
 
 export function domainsMatch(domainA: string, domainB: string): boolean {
-  const a = (domainA || '').toLowerCase().replace(/^www\./, '');
-  const b = (domainB || '').toLowerCase().replace(/^www\./, '');
+  const a = normalizeDomainHost(domainA);
+  const b = normalizeDomainHost(domainB);
   if (!a || !b) return false;
   return a === b || a.endsWith('.' + b) || b.endsWith('.' + a);
 }

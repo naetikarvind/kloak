@@ -391,19 +391,19 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
 
     assert.strictEqual(coordinator.getStatus().sessions.length, 3);
 
-    const removed = coordinator.syncActiveTabs(['app.github.com', 'google.com']);
-    assert.strictEqual(removed.removed, 1);
+    const removed = coordinator.syncActiveTabs(['www.github.com', 'google.com']);
+    assert.strictEqual(removed.removed, 2);
 
     const status = coordinator.getStatus();
-    assert.strictEqual(status.sessions.length, 2);
+    assert.strictEqual(status.sessions.length, 1);
     assert.ok(!status.sessions.some((s) => s.domain === 'linear.app'));
+    assert.ok(!status.sessions.some((s) => s.domain === 'mail.google.com'));
     assert.ok(!status.alerts.some((a) => a.domain === 'linear.app'));
     assert.ok(status.sessions.some((s) => s.domain === 'github.com'));
-    assert.ok(status.sessions.some((s) => s.domain === 'mail.google.com'));
 
     assert.strictEqual(coordinator.removeSession('github.com:gh-1'), true);
     assert.strictEqual(coordinator.removeSession('github.com:gh-1'), false);
-    assert.strictEqual(coordinator.getStatus().sessions.length, 1);
+    assert.strictEqual(coordinator.getStatus().sessions.length, 0);
 
     coordinator.clearSessions();
     assert.strictEqual(coordinator.getStatus().sessions.length, 0);
@@ -439,7 +439,7 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
       Object,
     });
 
-    const { isAuthSessionCookie, isLoginPageUrl, domainsMatch, shouldSuppressSessionAlert } = mod.exports;
+    const { isAuthSessionCookie, isLoginPageUrl, isLogoutPageUrl, isExactHostMatch, domainsMatch, shouldSuppressSessionAlert } = mod.exports;
 
     // Non-auth noise cookies must NOT create sessions
     assert.strictEqual(isAuthSessionCookie('__Secure-ENID'), false);
@@ -490,19 +490,26 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
       false
     );
 
-    // Subdomain matching for tab reconciliation
+    // Subdomain vs exact-host matching for open-tab presence
     assert.strictEqual(domainsMatch('mail.google.com', 'google.com'), true);
+    assert.strictEqual(isExactHostMatch('www.google.com', 'google.com'), true);
+    assert.strictEqual(isExactHostMatch('www.google.com', 'mail.google.com'), false);
+    assert.strictEqual(isLogoutPageUrl('https://github.com/logout'), true);
+    assert.strictEqual(isLogoutPageUrl('https://accounts.google.com/Logout'), true);
     assert.strictEqual(domainsMatch('github.com', 'gitlab.com'), false);
 
-    // Verify background worker & content script wire sign-in suppression and tab removal hooks
+    // Verify background worker & content script wire sign-in suppression, cookie removal, bfcache & tab hooks
     const backgroundPath = path.resolve(__dirname, '../../browser-extension/src/background.ts');
     const backgroundSrc = fs.readFileSync(backgroundPath, 'utf8');
     assert.ok(backgroundSrc.includes('chrome.tabs.onRemoved.addListener'));
+    assert.ok(backgroundSrc.includes('chrome.cookies?.onChanged?.addListener'));
+    assert.ok(backgroundSrc.includes('ensureSessionStorageLoaded'));
     assert.ok(backgroundSrc.includes('reconcileSessionsWithOpenTabs'));
     assert.ok(backgroundSrc.includes("case 'SIGNIN_IN_PROGRESS'"));
     const contentPath = path.resolve(__dirname, '../../browser-extension/src/content.ts');
     const contentSrc = fs.readFileSync(contentPath, 'utf8');
     assert.ok(contentSrc.includes('markSignInAttemptStarted'));
     assert.ok(contentSrc.includes('shouldSuppressSessionAlert'));
+    assert.ok(contentSrc.includes("'pageshow'"));
   });
 });

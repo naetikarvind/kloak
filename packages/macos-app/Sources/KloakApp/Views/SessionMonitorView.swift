@@ -393,7 +393,7 @@ public struct SessionMonitorView: View {
                 if sec <= 0 { return "Expired" }
                 return "Expires in \(relativeIntervalString(until: d))"
             }
-            return "Active (watching redirects / 401s)"
+            return "Active — monitoring session"
         }
     }
 

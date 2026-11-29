@@ -2475,12 +2475,17 @@
       updateActiveCategoryButton(document.getElementById("filter-all"));
     }
   }
+  var sessionsRefreshTimer = null;
   function setWorkspaceMode(mode) {
     activeWorkspace = mode;
     isGeneratorOpen = mode === "generator";
     isSessionsViewOpen = mode === "sessions";
     isImportViewOpen = mode === "import";
     isSettingsViewOpen = mode === "settings";
+    if (!isSessionsViewOpen && sessionsRefreshTimer !== null) {
+      clearInterval(sessionsRefreshTimer);
+      sessionsRefreshTimer = null;
+    }
     const mainView = document.getElementById("main-view");
     if (mainView) {
       mainView.classList.toggle("workspace-tool-mode", mode !== "vault");
@@ -5899,7 +5904,7 @@ ${notes}`;
       const fmtLeft = (isoStr, status) => {
         if (status === "revoked") return "Token Revoked \u2014 Sign In Required";
         if (status === "expired") return "Expired \u2014 Sign Back In";
-        if (!isoStr) return "Active (watching cookies, redirects & 401s)";
+        if (!isoStr) return "Active \u2014 monitoring session";
         const sec = Math.max(0, Math.round((Date.parse(isoStr) - Date.now()) / 1e3));
         if (sec <= 0) return "Expired \u2014 Sign Back In";
         if (sec < 60) return `Expires in ${sec}s`;
@@ -6003,6 +6008,19 @@ ${notes}`;
           chrome.runtime.sendMessage({ type: "DISMISS_SESSION_ALERT", alertId: aid }, () => showSessionsView());
         });
       });
+      if (sessionsRefreshTimer !== null) {
+        clearInterval(sessionsRefreshTimer);
+      }
+      sessionsRefreshTimer = window.setInterval(() => {
+        if (!isSessionsViewOpen) {
+          if (sessionsRefreshTimer !== null) {
+            clearInterval(sessionsRefreshTimer);
+            sessionsRefreshTimer = null;
+          }
+          return;
+        }
+        showSessionsView();
+      }, 3e3);
     });
   }
   function escHtml(str) {

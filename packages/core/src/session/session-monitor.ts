@@ -376,12 +376,14 @@ export class SessionCoordinator {
   }
 
   public syncActiveTabs(activeDomains: string[]): { removed: number } {
-    const normalized = activeDomains
-      .map(d => (d || '').toLowerCase().replace(/^www\./, '').trim())
-      .filter(Boolean);
+    const normalized = new Set(
+      activeDomains
+        .map(d => (d || '').toLowerCase().replace(/^www\./, '').trim())
+        .filter(Boolean)
+    );
     const hasMatch = (sessionDomain: string) => {
-      const sd = (sessionDomain || '').toLowerCase().replace(/^www\./, '');
-      return normalized.some(od => od === sd || od.endsWith('.' + sd) || sd.endsWith('.' + od));
+      const sd = (sessionDomain || '').toLowerCase().replace(/^www\./, '').trim();
+      return Boolean(sd && normalized.has(sd));
     };
 
     let removed = 0;
