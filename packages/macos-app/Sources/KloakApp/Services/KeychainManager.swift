@@ -10,7 +10,16 @@ public struct KeychainSyncResult: Sendable {
 public final class KeychainManager: @unchecked Sendable {
     public static let shared = KeychainManager()
     private let service = "app.kloak.vault"
-    private let account = "master_key_envelope"
+    private var account: String {
+        #if KLOAK_HELPER
+        return "helper_master_key_envelope"
+        #else
+        if Bundle.main.bundleIdentifier == "com.kloak.helper" {
+            return "helper_master_key_envelope"
+        }
+        return "master_key_envelope"
+        #endif
+    }
 
     // MARK: - Master Key Secure Enclave / Keychain Storage
 

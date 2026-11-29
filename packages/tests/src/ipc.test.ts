@@ -5,6 +5,11 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { VaultManager } from '@kloak/core';
 import { IpcSocketServer } from '../../daemon/dist/ipc/socket-server.js';
+import {
+  generateMacOSLaunchAgentPlist,
+  generateLinuxSystemdService,
+  getHelperServicePaths
+} from '../../daemon/dist/platform.js';
 
 describe('Kloak IPC Daemon Protocol', () => {
   const tempDir = path.join(os.tmpdir(), `kloak-ipc-test-${Date.now()}`);
@@ -141,6 +146,30 @@ describe('Kloak IPC Daemon Protocol', () => {
     });
     assert.ok(Array.isArray(itemsRes.result));
     assert.ok(itemsRes.result.some((i: any) => i.title === 'Slack'));
+  });
+
+  it('generates valid system startup LaunchAgent and systemd configs for Core helper', () => {
+    const plist = generateMacOSLaunchAgentPlist(
+      '/Users/tester/Library/Application Support/Kloak/KloakHelper.app/Contents/MacOS/KloakHelper',
+      '/Users/tester/.kloak/logs',
+      '/Users/tester/.kloak',
+      true
+    );
+    assert.ok(plist.includes('<string>com.kloak.helper</string>'));
+    assert.ok(plist.includes('<key>RunAtLoad</key>\n\t<true/>'));
+    assert.ok(plist.includes('<key>KeepAlive</key>\n\t<true/>'));
+    assert.ok(plist.includes('<string>Aqua</string>'));
+
+    const systemd = generateLinuxSystemdService(
+      '/usr/local/bin/node',
+      '/opt/kloak/daemon/dist/index.js',
+      '/home/tester/.kloak'
+    );
+    assert.ok(systemd.includes('ExecStart="/usr/local/bin/node" "/opt/kloak/daemon/dist/index.js"'));
+    assert.ok(systemd.includes('WantedBy=default.target'));
+
+    const paths = getHelperServicePaths('/Users/tester');
+    assert.ok(paths.socketPath.endsWith('kloak.sock'));
   });
 });
 

@@ -55,12 +55,45 @@ const ICON_PATH = path.join(__dirname, '..', 'public', 'icon.ico');
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let daemonProcess: childProcess.ChildProcess | null = null;
+let startedOwnedDaemon = false;
 
 /**
  * Becomes true once the daemon has signalled that it is listening.
  * Used to gate the "daemon ready" push to the renderer.
  */
 let isDaemonReady = false;
+
+function isExistingDaemonRunning(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const client = net.createConnection({ host: '127.0.0.1', port: 53152 });
+    let resolved = false;
+    client.setTimeout(500);
+    client.on('connect', () => {
+      client.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'daemon.ping', params: {} }) + '\n');
+    });
+    client.on('data', () => {
+      if (!resolved) {
+        resolved = true;
+        client.destroy();
+        resolve(true);
+      }
+    });
+    client.on('error', () => {
+      if (!resolved) {
+        resolved = true;
+        client.destroy();
+        resolve(false);
+      }
+    });
+    client.on('timeout', () => {
+      if (!resolved) {
+        resolved = true;
+        client.destroy();
+        resolve(false);
+      }
+    });
+  });
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Single-instance lock
@@ -98,52 +131,65 @@ app.on('second-instance', () => {
  * already-running daemon still work.
  */
 function startDaemon(): void {
-  const daemonEntry = IS_DEV
-    ? path.join(__dirname, '..', '..', 'daemon', 'dist', 'index.js')
-    : path.join(process.resourcesPath, 'daemon', 'dist', 'index.js');
-
-  if (!fs.existsSync(daemonEntry)) {
-    console.warn(
-      '[Main] Daemon entry not found at',
-      daemonEntry,
-      '— skipping daemon spawn (will connect to an existing daemon via TCP)'
-    );
-    isDaemonReady = true;
-    return;
-  }
-
-  daemonProcess = childProcess.fork(daemonEntry, [], {
-    // stdio tuple: stdin=ignore, stdout=pipe, stderr=pipe, ipc channel
-    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-    env: { ...process.env, KLOAK_VAULT_DIR: VAULT_DIR }
-  });
-
-  daemonProcess.stdout?.on('data', (data: Buffer) => {
-    const msg = data.toString().trim();
-    console.log('[Daemon]', msg);
-    // The daemon logs "listening" once the TCP server is bound.
-    if (msg.includes('listening')) {
+  isExistingDaemonRunning().then((alreadyUp) => {
+    if (alreadyUp) {
+      console.log('[Main] Connected to existing Kloak Core Helper on 127.0.0.1:53152');
+      startedOwnedDaemon = false;
       isDaemonReady = true;
       mainWindow?.webContents.send('daemon:ready');
+      return;
     }
-  });
 
-  daemonProcess.stderr?.on('data', (data: Buffer) => {
-    console.error('[Daemon ERR]', data.toString().trim());
-  });
+    const daemonEntry = IS_DEV
+      ? path.join(__dirname, '..', '..', 'daemon', 'dist', 'index.js')
+      : path.join(process.resourcesPath, 'daemon', 'dist', 'index.js');
 
-  daemonProcess.on('exit', (code) => {
-    console.log('[Main] Daemon exited with code', code);
-    isDaemonReady = false;
-    daemonProcess = null;
+    if (!fs.existsSync(daemonEntry)) {
+      console.warn(
+        '[Main] Daemon entry not found at',
+        daemonEntry,
+        '— skipping daemon spawn (will connect to an existing daemon via TCP)'
+      );
+      isDaemonReady = true;
+      return;
+    }
+
+    startedOwnedDaemon = true;
+    daemonProcess = childProcess.fork(daemonEntry, [], {
+      // stdio tuple: stdin=ignore, stdout=pipe, stderr=pipe, ipc channel
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+      env: { ...process.env, KLOAK_VAULT_DIR: VAULT_DIR }
+    });
+
+    daemonProcess.stdout?.on('data', (data: Buffer) => {
+      const msg = data.toString().trim();
+      console.log('[Daemon]', msg);
+      // The daemon logs "listening" once the TCP server is bound.
+      if (msg.includes('listening')) {
+        isDaemonReady = true;
+        mainWindow?.webContents.send('daemon:ready');
+      }
+    });
+
+    daemonProcess.stderr?.on('data', (data: Buffer) => {
+      console.error('[Daemon ERR]', data.toString().trim());
+    });
+
+    daemonProcess.on('exit', (code) => {
+      console.log('[Main] Daemon exited with code', code);
+      isDaemonReady = false;
+      daemonProcess = null;
+      startedOwnedDaemon = false;
+    });
   });
 }
 
-/** Gracefully terminates the daemon child process. */
+/** Gracefully terminates the daemon child process ONLY if this app spawned a private fallback. */
 function stopDaemon(): void {
-  if (daemonProcess) {
+  if (startedOwnedDaemon && daemonProcess) {
     daemonProcess.kill('SIGTERM');
     daemonProcess = null;
+    startedOwnedDaemon = false;
   }
 }
 

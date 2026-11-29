@@ -30,13 +30,29 @@ public struct SessionRefreshOutcome: Sendable {
     public let reason: String
 }
 
-public struct SessionAuditEntry: Identifiable, Sendable {
-    public let id = UUID().uuidString
+public struct SessionAuditEntry: Codable, Identifiable, Hashable, Sendable {
+    public var id: String
     public let timestamp: Date
     public let appTitle: String
     public let domain: String
     public let event: String
     public let detail: String
+
+    public init(
+        id: String = UUID().uuidString,
+        timestamp: Date,
+        appTitle: String,
+        domain: String,
+        event: String,
+        detail: String
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.appTitle = appTitle
+        self.domain = domain
+        self.event = event
+        self.detail = detail
+    }
 }
 
 @MainActor
@@ -58,6 +74,7 @@ public final class SessionMonitorService: ObservableObject {
     // MARK: - Lifecycle
 
     public func startMonitoring() {
+        if VaultStore.shared.isClientMode { return }
         guard monitorTimer == nil else { return }
         isMonitoring = true
         requestNotificationAuthorizationIfBundled()
@@ -81,6 +98,13 @@ public final class SessionMonitorService: ObservableObject {
     }
 
     public func syncWithVault() {
+        if VaultStore.shared.isClientMode {
+            Task.detached {
+                _ = await HelperClient.shared.callAsync(method: "session.syncWithVault")
+                await VaultStore.shared.refreshSnapshotFromHelper()
+            }
+            return
+        }
         guard VaultStore.shared.isUnlocked else {
             stopMonitoring()
             return
@@ -395,9 +419,30 @@ public final class SessionMonitorService: ObservableObject {
     }
 
     public func dismissAlert(id: String) {
+        if VaultStore.shared.isClientMode {
+            if let idx = activeAlerts.firstIndex(where: { $0.id == id }) {
+                activeAlerts[idx].dismissed = true
+            }
+            Task.detached {
+                _ = await HelperClient.shared.callAsync(method: "session.dismissAlert", params: ["alertId": .string(id)])
+            }
+            return
+        }
         if let idx = activeAlerts.firstIndex(where: { $0.id == id }) {
             activeAlerts[idx].dismissed = true
         }
+    }
+
+    public func applyRemoteSnapshot(
+        sessions: [TrackedSession],
+        alerts: [SessionExpiryAlert],
+        auditLog: [SessionAuditEntry],
+        isMonitoring: Bool
+    ) {
+        self.trackedSessions = sessions
+        self.activeAlerts = alerts
+        self.auditLog = auditLog
+        self.isMonitoring = isMonitoring
     }
 
     public func evaluateAllSessions() {
@@ -484,6 +529,31 @@ public final class SessionMonitorService: ObservableObject {
 
     public func refreshOAuthSession(sessionId: String, item: VaultItem? = nil) async -> SessionRefreshOutcome {
         let store = VaultStore.shared
+        if store.isClientMode {
+            let res = await HelperClient.shared.callAsync(
+                method: "session.refresh",
+                params: [
+                    "sessionId": .string(sessionId),
+                    "itemId": item.map { .string($0.id) } ?? .null
+                ],
+                timeoutSeconds: 20.0
+            )
+            await store.refreshSnapshotFromHelper()
+            switch res {
+            case .success(let val):
+                let d = val.dictionaryValue ?? [:]
+                return SessionRefreshOutcome(
+                    ok: d["ok"]?.boolValue ?? false,
+                    rotated: d["rotated"]?.boolValue ?? false,
+                    newExpiresAt: d["newExpiresAt"]?.stringValue,
+                    reuseDetected: d["reuseDetected"]?.boolValue ?? false,
+                    requiresPrompt: d["requiresPrompt"]?.boolValue ?? true,
+                    reason: d["reason"]?.stringValue ?? "Session refresh completed"
+                )
+            case .failure(let err):
+                return SessionRefreshOutcome(ok: false, rotated: false, newExpiresAt: nil, reuseDetected: false, requiresPrompt: true, reason: err.message)
+            }
+        }
         guard store.isUnlocked else {
             return SessionRefreshOutcome(ok: false, rotated: false, newExpiresAt: nil, reuseDetected: false, requiresPrompt: true, reason: "Vault is locked")
         }

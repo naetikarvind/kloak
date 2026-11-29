@@ -15,6 +15,10 @@ public final class VaultStore: ObservableObject {
     @Published public var settings: VaultSettings = .default
     @Published public var lastError: String? = nil
     @Published public var ignoredHealthIssueIds: Set<String> = []
+    @Published public var isClientMode: Bool = false
+    @Published public var isHelperConnected: Bool = false
+    public var lastSyncedRevision: UInt64 = 0
+    private var lastTouchSentAt: Date = .distantPast
 
     public var ignoredReusedGroupIds: Set<String> {
         get { ignoredHealthIssueIds }
@@ -22,6 +26,10 @@ public final class VaultStore: ObservableObject {
     }
 
     public func ignoreHealthIssue(id: String) {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.ignoreHealthIssue", params: ["id": .string(id)])
+            return
+        }
         ignoredHealthIssueIds.insert(id)
         settings.ignoredHealthIssueIds = Array(ignoredHealthIssueIds)
         UserDefaults.standard.set(Array(ignoredHealthIssueIds), forKey: "kloak.ignoredHealthIssueIds")
@@ -32,6 +40,10 @@ public final class VaultStore: ObservableObject {
     }
 
     public func unignoreHealthIssue(id: String) {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.unignoreHealthIssue", params: ["id": .string(id)])
+            return
+        }
         ignoredHealthIssueIds.remove(id)
         settings.ignoredHealthIssueIds = Array(ignoredHealthIssueIds)
         UserDefaults.standard.set(Array(ignoredHealthIssueIds), forKey: "kloak.ignoredHealthIssueIds")
@@ -94,6 +106,10 @@ public final class VaultStore: ObservableObject {
     // MARK: - Vault Existence Check
 
     public func checkVaultExistence() {
+        if isClientMode {
+            refreshSnapshotFromHelperSync()
+            return
+        }
         let fm = FileManager.default
         if fm.fileExists(atPath: Self.vaultFileURL.path) {
             self.hasVault = true
@@ -126,6 +142,28 @@ public final class VaultStore: ObservableObject {
         hardwareKeyUnlockMode: String = "hardware_only",
         hardwareKeyEnrolledDate: String? = nil
     ) async throws {
+        if isClientMode {
+            let paramsPayload = HelperCreateVaultParams(
+                masterPassword: masterPassword,
+                enableBiometrics: enableBiometrics,
+                seedSampleData: seedSampleData,
+                importedItems: importedItems,
+                connectedAccounts: connectedAccounts,
+                keychainSyncEnabled: keychainSyncEnabled,
+                accessibilityAutofillEnabled: accessibilityAutofillEnabled,
+                hardwareKeyEnabled: hardwareKeyEnabled,
+                hardwareKeyName: hardwareKeyName,
+                hardwareKeyUnlockMode: hardwareKeyUnlockMode,
+                hardwareKeyEnrolledDate: hardwareKeyEnrolledDate
+            )
+            let paramsDict = AnyCodableValue.encodeValue(paramsPayload)?.dictionaryValue ?? [:]
+            let result = await performHelperRpcAsync(method: "vault.create", params: paramsDict, timeoutSeconds: 45.0)
+            if case .failure(let err) = result {
+                throw NSError(domain: "KloakVault", code: err.code, userInfo: [NSLocalizedDescriptionKey: err.message])
+            }
+            return
+        }
+
         guard !masterPassword.isEmpty else {
             throw NSError(domain: "KloakVault", code: 1, userInfo: [NSLocalizedDescriptionKey: "Master password cannot be empty."])
         }
@@ -164,11 +202,14 @@ public final class VaultStore: ObservableObject {
         initialSettings.hardwareKeyName = hardwareKeyName
         initialSettings.hardwareKeyUnlockMode = hardwareKeyUnlockMode
         initialSettings.hardwareKeyEnrolledDate = hardwareKeyEnrolledDate
+        #if !KLOAK_HELPER
         AccessibilityAutofillService.shared.updateHotkeyConfig(
             keyCode: initialSettings.autofillHotkeyKeyCode,
             modifiers: initialSettings.autofillHotkeyModifiers,
             enabled: accessibilityAutofillEnabled
         )
+        #endif
+        UserDefaults.standard.set(enableBiometrics || keychainSyncEnabled, forKey: "kloak.biometricUnlockAllowed")
 
         if let firstConnected = connectedAccounts.first(where: { $0.isConnected }) {
             initialSettings.connectedAccountProvider = firstConnected.provider.rawValue
@@ -272,6 +313,18 @@ public final class VaultStore: ObservableObject {
 
     public func unlock(password: String) async -> Bool {
         guard !password.isEmpty else { return false }
+        if isClientMode {
+            let res = await performHelperRpcAsync(
+                method: "vault.unlock",
+                params: ["masterPassword": .string(password)],
+                timeoutSeconds: 15.0
+            )
+            if case .failure(let err) = res {
+                self.lastError = err.message
+                return false
+            }
+            return self.isUnlocked
+        }
         guard FileManager.default.fileExists(atPath: Self.vaultFileURL.path) else {
             self.lastError = "Vault file not found."
             return false
@@ -351,11 +404,13 @@ public final class VaultStore: ObservableObject {
             self.settings = payload.settings
             self.syncIgnoredIssuesFromLoadedSettings()
             LogoService.shared.prefetchLogos(for: sanitizedItems)
+            #if !KLOAK_HELPER
             AccessibilityAutofillService.shared.updateHotkeyConfig(
                 keyCode: payload.settings.autofillHotkeyKeyCode,
                 modifiers: payload.settings.autofillHotkeyModifiers,
                 enabled: payload.settings.accessibilityAutofillEnabled
             )
+            #endif
             self.isUnlocked = true
             self.lastError = nil
 
@@ -364,7 +419,9 @@ public final class VaultStore: ObservableObject {
             }
 
             // Store in Keychain for biometric unlock across sessions if biometrics or keychain sync enabled
-            if self.settings.keychainSyncEnabled || self.settings.biometricsEnabled {
+            let allowBiometric = self.settings.keychainSyncEnabled || self.settings.biometricsEnabled
+            UserDefaults.standard.set(allowBiometric, forKey: "kloak.biometricUnlockAllowed")
+            if allowBiometric {
                 let keyData = CryptoEngine.shared.keyToData(unwrappedVaultKey)
                 _ = KeychainManager.shared.storeKey(keyData: keyData)
             } else {
@@ -384,19 +441,38 @@ public final class VaultStore: ObservableObject {
     // MARK: - Unlock with Biometrics (Touch ID)
 
     public var hasBiometricSession: Bool {
+        if isClientMode {
+            return true
+        }
         if sessionVaultKey != nil {
             return true
         }
-        if settings.keychainSyncEnabled || settings.biometricsEnabled {
+        let cachedAllowed = UserDefaults.standard.object(forKey: "kloak.biometricUnlockAllowed") as? Bool
+        let isAllowed = settings.keychainSyncEnabled || settings.biometricsEnabled || (cachedAllowed ?? false)
+        if isAllowed {
             return KeychainManager.shared.retrieveKey() != nil
         }
         return false
     }
 
     public func unlockWithBiometrics() async -> Bool {
+        if isClientMode {
+            let res = await performHelperRpcAsync(
+                method: "vault.unlockWithBiometrics",
+                params: nil,
+                timeoutSeconds: 60.0
+            )
+            if case .failure(let err) = res {
+                self.lastError = err.message
+                return false
+            }
+            return self.isUnlocked
+        }
         let candidateKey: SymmetricKey? = {
             if let key = sessionVaultKey { return key }
-            if (settings.keychainSyncEnabled || settings.biometricsEnabled), let data = KeychainManager.shared.retrieveKey() {
+            let cachedAllowed = UserDefaults.standard.object(forKey: "kloak.biometricUnlockAllowed") as? Bool
+            let isAllowed = settings.keychainSyncEnabled || settings.biometricsEnabled || (cachedAllowed ?? true)
+            if isAllowed, let data = KeychainManager.shared.retrieveKey() {
                 return CryptoEngine.shared.keyFromData(data)
             }
             return nil
@@ -472,11 +548,13 @@ public final class VaultStore: ObservableObject {
                         self.settings = payload.settings
             self.syncIgnoredIssuesFromLoadedSettings()
                         LogoService.shared.prefetchLogos(for: sanitizedItems)
+                        #if !KLOAK_HELPER
                         AccessibilityAutofillService.shared.updateHotkeyConfig(
                             keyCode: payload.settings.autofillHotkeyKeyCode,
                             modifiers: payload.settings.autofillHotkeyModifiers,
                             enabled: payload.settings.accessibilityAutofillEnabled
                         )
+                        #endif
                         self.isUnlocked = true
                         self.lastError = nil
 
@@ -500,6 +578,10 @@ public final class VaultStore: ObservableObject {
     // MARK: - Lock Vault
 
     public func lock() {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.lock")
+            return
+        }
         self.vaultKey = nil
         self.isUnlocked = false
         stopAutoLockTimer()
@@ -510,6 +592,7 @@ public final class VaultStore: ObservableObject {
     // MARK: - Persistence (Save Vault)
 
     public func saveVault() {
+        guard !isClientMode else { return }
         guard let currentVaultKey = vaultKey else { return }
 
         Task {
@@ -551,6 +634,13 @@ public final class VaultStore: ObservableObject {
     // MARK: - Reload from Disk on Remote Sync
     @discardableResult
     public func reloadFromDiskIfUnlocked() async -> Bool {
+        if isClientMode {
+            let res = await performHelperRpcAsync(method: "vault.reloadFromDisk", timeoutSeconds: 8.0)
+            if case .success(let val) = res {
+                return val.dictionaryValue?["success"]?.boolValue ?? true
+            }
+            return false
+        }
         guard isUnlocked, let currentVaultKey = vaultKey else { return false }
         let targetURL = Self.vaultFileURL.resolvingSymlinksInPath()
         guard FileManager.default.fileExists(atPath: targetURL.path) else { return false }
@@ -580,6 +670,12 @@ public final class VaultStore: ObservableObject {
     // MARK: - CRUD Helpers
 
     public func saveItem(_ item: VaultItem) {
+        if isClientMode {
+            if let encoded = AnyCodableValue.encodeValue(item) {
+                _ = performHelperRpcSync(method: "vault.saveItem", params: ["item": encoded])
+            }
+            return
+        }
         var cleaned = item
         cleaned.title = KeychainManager.cleanTitle(item.title)
         if let idx = items.firstIndex(where: { $0.id == cleaned.id }) {
@@ -594,6 +690,10 @@ public final class VaultStore: ObservableObject {
     }
 
     public func deleteItem(id: String, permanent: Bool = false) {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.deleteItem", params: ["id": .string(id), "permanent": .bool(permanent)])
+            return
+        }
         if let idx = items.firstIndex(where: { $0.id == id }) {
             if permanent || items[idx].trashed {
                 items.remove(at: idx)
@@ -607,6 +707,10 @@ public final class VaultStore: ObservableObject {
     }
 
     public func moveToTrash(id: String) {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.moveToTrash", params: ["id": .string(id)])
+            return
+        }
         if let idx = items.firstIndex(where: { $0.id == id }) {
             items[idx].trashed = true
             items[idx].updatedAt = ISO8601DateFormatter().string(from: Date())
@@ -616,6 +720,10 @@ public final class VaultStore: ObservableObject {
     }
 
     public func restoreItem(id: String) {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.restoreItem", params: ["id": .string(id)])
+            return
+        }
         if let idx = items.firstIndex(where: { $0.id == id }) {
             items[idx].trashed = false
             items[idx].updatedAt = ISO8601DateFormatter().string(from: Date())
@@ -625,6 +733,10 @@ public final class VaultStore: ObservableObject {
     }
 
     public func emptyTrash() {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.emptyTrash")
+            return
+        }
         items.removeAll { $0.trashed }
         recordUserActivity()
         saveVault()
@@ -632,6 +744,10 @@ public final class VaultStore: ObservableObject {
     }
 
     public func deletePermanently(id: String) {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.deletePermanently", params: ["id": .string(id)])
+            return
+        }
         items.removeAll { $0.id == id }
         recordUserActivity()
         saveVault()
@@ -639,6 +755,13 @@ public final class VaultStore: ObservableObject {
     }
 
     public func createFolder(name: String) -> VaultFolder {
+        if isClientMode {
+            let res = performHelperRpcSync(method: "vault.createFolder", params: ["name": .string(name)])
+            if case .success(let val) = res, let folder = val.decodeValue(VaultFolder.self) {
+                return folder
+            }
+            return VaultFolder(id: UUID().uuidString, name: name)
+        }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return VaultFolder(id: UUID().uuidString, name: "") }
         let id = "f_" + UUID().uuidString.prefix(8).lowercased()
@@ -650,6 +773,10 @@ public final class VaultStore: ObservableObject {
     }
 
     public func deleteFolder(id: String) {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.deleteFolder", params: ["id": .string(id)])
+            return
+        }
         self.folders.removeAll { $0.id == id }
         recordUserActivity()
         saveVault()
@@ -657,13 +784,24 @@ public final class VaultStore: ObservableObject {
     }
 
     public func updateSettings(_ newSettings: VaultSettings) {
+        if isClientMode {
+            self.settings = newSettings
+            if let encoded = AnyCodableValue.encodeValue(newSettings) {
+                _ = performHelperRpcSync(method: "vault.updateSettings", params: ["settings": encoded])
+            }
+            return
+        }
         self.settings = newSettings
+        #if !KLOAK_HELPER
         AccessibilityAutofillService.shared.updateHotkeyConfig(
             keyCode: newSettings.autofillHotkeyKeyCode,
             modifiers: newSettings.autofillHotkeyModifiers,
             enabled: newSettings.accessibilityAutofillEnabled
         )
-        if (newSettings.biometricsEnabled || newSettings.keychainSyncEnabled) {
+        #endif
+        let allowBiometric = newSettings.biometricsEnabled || newSettings.keychainSyncEnabled
+        UserDefaults.standard.set(allowBiometric, forKey: "kloak.biometricUnlockAllowed")
+        if allowBiometric {
             if let key = vaultKey {
                 _ = KeychainManager.shared.storeKey(keyData: CryptoEngine.shared.keyToData(key))
             }
@@ -676,6 +814,16 @@ public final class VaultStore: ObservableObject {
     }
 
     public func bulkImport(_ importedItems: [VaultItem]) -> (Int, [String]) {
+        if isClientMode {
+            let encoded = AnyCodableValue.encodeValue(importedItems) ?? .array([])
+            let res = performHelperRpcSync(method: "vault.bulkImport", params: ["items": encoded], timeoutSeconds: 15.0)
+            if case .success(let val) = res, let d = val.dictionaryValue {
+                let count = d["processed"]?.intValue ?? 0
+                let descriptions = d["descriptions"]?.arrayValue?.compactMap { $0.stringValue } ?? []
+                return (count, descriptions)
+            }
+            return (0, [])
+        }
         var cleanedItems: [VaultItem] = []
         for var item in importedItems {
             if KeychainManager.isSystemOrDeveloperItem(
@@ -738,6 +886,10 @@ public final class VaultStore: ObservableObject {
     }
 
     public func toggleRecoveryCodeUsed(itemId: String, index: Int) {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.toggleRecoveryCodeUsed", params: ["itemId": .string(itemId), "index": .int(index)])
+            return
+        }
         guard let idx = items.firstIndex(where: { $0.id == itemId }) else { return }
         var item = items[idx]
         if item.usedRecoveryCodes.contains(index) {
@@ -752,6 +904,10 @@ public final class VaultStore: ObservableObject {
     // MARK: - Title Sanitization & Brand Canonicalization
 
     public func sanitizeAllItemTitles() {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.sanitizeAllItemTitles")
+            return
+        }
         var didModify = false
         for i in 0..<self.items.count {
             let clean = BrandTitleService.cleanTitle(self.items[i].title, url: self.items[i].urls.first)
@@ -780,6 +936,12 @@ public final class VaultStore: ObservableObject {
     // MARK: - Duplicate Management & Resolution
 
     public func mergeDuplicateGroup(_ group: DuplicateAccountGroup) {
+        if isClientMode {
+            if let encoded = AnyCodableValue.encodeValue(group) {
+                _ = performHelperRpcSync(method: "vault.mergeDuplicateGroup", params: ["group": encoded])
+            }
+            return
+        }
         let (merged, trashedIds) = DuplicateDetectorService.shared.smartMerge(items: group.items)
         
         if let idx = items.firstIndex(where: { $0.id == merged.id }) {
@@ -823,6 +985,19 @@ public final class VaultStore: ObservableObject {
 
     @discardableResult
     public func combineSelectedCredentials(primaryId: String, items: [VaultItem], customTitle: String? = nil, archiveOthersToTrash: Bool = true) -> VaultItem {
+        if isClientMode {
+            var params: [String: AnyCodableValue] = [
+                "primaryId": .string(primaryId),
+                "items": AnyCodableValue.encodeValue(items) ?? .array([]),
+                "archiveOthersToTrash": .bool(archiveOthersToTrash)
+            ]
+            if let ct = customTitle { params["customTitle"] = .string(ct) }
+            let res = performHelperRpcSync(method: "vault.combineSelectedCredentials", params: params)
+            if case .success(let val) = res, let combined = val.decodeValue(VaultItem.self) {
+                return combined
+            }
+            return items.first(where: { $0.id == primaryId }) ?? VaultItem(title: customTitle ?? "Credential")
+        }
         let result = CredentialCombinerService.shared.combineSelectedItems(
             primaryId: primaryId,
             items: items,
@@ -837,6 +1012,13 @@ public final class VaultStore: ObservableObject {
 
     @discardableResult
     public func combineAllCredentialGroups() -> Int {
+        if isClientMode {
+            let res = performHelperRpcSync(method: "vault.combineAllCredentialGroups")
+            if case .success(let val) = res {
+                return val.dictionaryValue?["combinedCount"]?.intValue ?? 0
+            }
+            return 0
+        }
         let groups = CredentialCombinerService.shared.findCombinableGroups(in: items)
         guard !groups.isEmpty else { return 0 }
         let count = CredentialCombinerService.shared.combineAll(groups: groups, in: &items)
@@ -847,6 +1029,17 @@ public final class VaultStore: ObservableObject {
 
     @discardableResult
     public func bulkImportWithResolution(toAdd: [VaultItem], toUpdate: [VaultItem]) -> Int {
+        if isClientMode {
+            let params: [String: AnyCodableValue] = [
+                "toAdd": AnyCodableValue.encodeValue(toAdd) ?? .array([]),
+                "toUpdate": AnyCodableValue.encodeValue(toUpdate) ?? .array([])
+            ]
+            let res = performHelperRpcSync(method: "vault.bulkImportWithResolution", params: params, timeoutSeconds: 15.0)
+            if case .success(let val) = res {
+                return val.dictionaryValue?["added"]?.intValue ?? 0
+            }
+            return 0
+        }
         var modifiedCount = 0
 
         for updatedItem in toUpdate {
@@ -870,6 +1063,18 @@ public final class VaultStore: ObservableObject {
     // MARK: - Master Password Change
 
     public func changeMasterPassword(oldPassword: String, newPassword: String) async -> Bool {
+        if isClientMode {
+            let res = await performHelperRpcAsync(
+                method: "vault.changeMasterPassword",
+                params: ["oldPassword": .string(oldPassword), "newPassword": .string(newPassword)],
+                timeoutSeconds: 20.0
+            )
+            if case .failure(let err) = res {
+                self.lastError = err.message
+                return false
+            }
+            return true
+        }
         guard !newPassword.isEmpty else { return false }
         guard let currentVaultKey = vaultKey else { return false }
 
@@ -916,6 +1121,15 @@ public final class VaultStore: ObservableObject {
     // MARK: - Export
 
     public func exportVault(format: String, password: String?) -> String {
+        if isClientMode {
+            var params: [String: AnyCodableValue] = ["format": .string(format)]
+            if let pw = password { params["password"] = .string(pw) }
+            let res = performHelperRpcSync(method: "vault.export", params: params)
+            if case .success(let val) = res {
+                return val.dictionaryValue?["data"]?.stringValue ?? ""
+            }
+            return ""
+        }
         let exportableItems = items.filter { !$0.trashed }
 
         if format == "csv" {
@@ -959,9 +1173,16 @@ public final class VaultStore: ObservableObject {
     public func recordUserActivity() {
         guard isUnlocked else { return }
         self.lastActivityTime = Date()
+        if isClientMode && Date().timeIntervalSince(lastTouchSentAt) >= 5.0 {
+            lastTouchSentAt = Date()
+            Task.detached {
+                _ = await HelperClient.shared.callAsync(method: "vault.touchActivity", timeoutSeconds: 2.0)
+            }
+        }
     }
 
     private func startAutoLockTimer() {
+        guard !isClientMode else { return }
         stopAutoLockTimer()
         self.lastActivityTime = Date()
 
@@ -980,6 +1201,10 @@ public final class VaultStore: ObservableObject {
         }
     }
 
+    internal func stopAutoLockTimerPublic() {
+        stopAutoLockTimer()
+    }
+
     private func stopAutoLockTimer() {
         autoLockTimer?.invalidate()
         autoLockTimer = nil
@@ -992,6 +1217,10 @@ public final class VaultStore: ObservableObject {
     // MARK: - Vault Reset / Delete
 
     public func resetVault() {
+        if isClientMode {
+            _ = performHelperRpcSync(method: "vault.reset")
+            return
+        }
         stopAutoLockTimer()
         SessionMonitorService.shared.stopMonitoring()
         self.isUnlocked = false
@@ -1006,6 +1235,7 @@ public final class VaultStore: ObservableObject {
         try? FileManager.default.removeItem(at: Self.vaultFileURL)
         try? FileManager.default.removeItem(at: Self.vaultDirectoryURL)
         KeychainManager.shared.clearKey()
+        UserDefaults.standard.removeObject(forKey: "kloak.biometricUnlockAllowed")
         checkVaultExistence()
     }
 }

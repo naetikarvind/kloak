@@ -34,6 +34,8 @@ public struct SettingsView: View {
     @State private var hotkeyFeedback: String? = nil
     @ObservedObject private var autofillService = AccessibilityAutofillService.shared
     @ObservedObject private var iCloudService = ICloudSyncService.shared
+    @ObservedObject private var helperInstaller = HelperInstaller.shared
+    @ObservedObject private var vaultStore = VaultStore.shared
 
     // MARK: - Organized Settings Tabs
     public enum SettingsTab: String, CaseIterable, Identifiable {
@@ -106,9 +108,11 @@ public struct SettingsView: View {
         }
         .onAppear {
             autofillService.checkAccessibilityPermission()
+            helperInstaller.refreshStatus()
         }
         .onReceive(Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()) { _ in
             autofillService.checkAccessibilityPermission()
+            helperInstaller.refreshStatus()
         }
         .onAppear {
             selectedTab = settings.connectedAccountProvider ?? "google"
@@ -1041,31 +1045,81 @@ public struct SettingsView: View {
     @ViewBuilder
     private var ipcSection: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("Browser & Extension Integration", systemImage: "puzzlepiece.extension.fill")
-                .font(.system(size: 14, weight: .bold))
+            HStack {
+                Label("Core Background Helper & Extensions", systemImage: "cpu.fill")
+                    .font(.system(size: 14, weight: .bold))
+                Spacer()
+                Text(helperInstaller.isHelperRunning ? "RUNNING" : "OFFLINE")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(helperInstaller.isHelperRunning ? LiquidGlassTheme.emeraldAccent : LiquidGlassTheme.amberAccent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background((helperInstaller.isHelperRunning ? LiquidGlassTheme.emeraldAccent : LiquidGlassTheme.amberAccent).opacity(0.14))
+                    .clipShape(Capsule())
+            }
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
                     Circle()
-                        .fill(IPCServer.shared.isRunning ? LiquidGlassTheme.emeraldAccent : LiquidGlassTheme.amberAccent)
+                        .fill(helperInstaller.isHelperRunning ? LiquidGlassTheme.emeraldAccent : LiquidGlassTheme.amberAccent)
                         .frame(width: 10, height: 10)
 
-                    Text(IPCServer.shared.isRunning ? "Local Extension Bridge: Connected & Active" : "Local Extension Bridge: Standby")
-                        .font(.system(size: 12, weight: .medium))
+                    VStack(alignment: .leading, spacing: 2) {
+                        let pidLabel = helperInstaller.helperPid.map { "PID \($0)" } ?? "Starting..."
+                        Text(helperInstaller.isHelperRunning
+                             ? "Kloak Core Helper: Active (\(pidLabel))"
+                             : "Kloak Core Helper: Stopped")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("Socket: ~/.kloak/kloak.sock · Bridge: 127.0.0.1:\(IPCServer.defaultPort)")
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundColor(.secondary)
+                    }
+
+                    Spacer()
+
+                    Button(action: {
+                        Task {
+                            _ = helperInstaller.restartHelper()
+                            await vaultStore.refreshSnapshotFromHelper()
+                        }
+                    }) {
+                        HStack(spacing: 5) {
+                            Image(systemName: helperInstaller.isHelperRunning ? "arrow.clockwise" : "play.fill")
+                                .font(.system(size: 10))
+                            Text(helperInstaller.isHelperRunning ? "Restart Helper" : "Start Helper")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                    }
+                    .buttonStyle(GlassCapsuleButton(isPrimary: !helperInstaller.isHelperRunning))
                 }
+
+                Toggle(
+                    "Launch Core Helper Automatically at System Startup",
+                    isOn: Binding(
+                        get: { helperInstaller.isAutoStartEnabled },
+                        set: { enabled in
+                            Task {
+                                _ = helperInstaller.setAutoStartOnLogin(enabled)
+                                await vaultStore.refreshSnapshotFromHelper()
+                            }
+                        }
+                    )
+                )
+
+                Text("Runs Kloak's zero-knowledge Core, Touch ID unlock, Session Monitor, and Extension IPC continuously via LaunchAgent so Browser Extensions, Raycast, and the CLI work independently even when Kloak.app is closed.")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+
+                Divider().opacity(0.15)
 
                 HStack(spacing: 12) {
                     Circle()
                         .fill(LiquidGlassTheme.emeraldAccent)
                         .frame(width: 10, height: 10)
 
-                    Text("Chrome Native Messaging Host: app.kloak.native (Active)")
+                    Text("Browser Native Messaging Host: app.kloak.native (Active)")
                         .font(.system(size: 12, weight: .medium))
                 }
-
-                Text("Enables autofill, search, 2FA generation, and quick-access directly inside Chrome, Arc, Brave, and Raycast without any cloud dependencies.")
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
 
                 Divider().opacity(0.15)
 

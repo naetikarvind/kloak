@@ -2239,7 +2239,7 @@ function showUnlockView(statusMessage?: string) {
 
   const statusEl = document.getElementById('unlock-daemon-status');
   if (statusEl) {
-    statusEl.textContent = statusMessage || 'Connected to local Kloak daemon';
+    statusEl.textContent = statusMessage || 'Connected to Kloak Core Helper';
   }
 
   updateHardwareKeyVisibility();

@@ -49,7 +49,9 @@ public final class DevModeManager: ObservableObject {
         showSheet = false
         
         // Resize window to setup onboarding dimensions
+        #if !KLOAK_HELPER
         WindowSizeManager.shared.resize(to: .setup)
+        #endif
     }
 
     // MARK: - Diagnostics

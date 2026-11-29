@@ -806,7 +806,7 @@ public struct VaultPayload: Codable, Sendable {
 
 // MARK: - Duplicate & Reused Detection Models
 
-public struct DuplicateAccountGroup: Identifiable, Hashable, Sendable {
+public struct DuplicateAccountGroup: Codable, Identifiable, Hashable, Sendable {
     public var id: String // Unique account key, e.g. "normalizedDomain_normalizedUser"
     public var title: String
     public var username: String

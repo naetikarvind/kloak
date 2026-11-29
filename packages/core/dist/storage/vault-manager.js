@@ -486,17 +486,31 @@ class VaultManager {
             this.vaultFile = null;
         }
     }
+    static resolveTargetVaultPath(vaultPath) {
+        try {
+            if (fs.existsSync(vaultPath) && fs.lstatSync(vaultPath).isSymbolicLink()) {
+                return fs.realpathSync(vaultPath);
+            }
+        }
+        catch {
+            // Fall back to direct path if symlink target cannot be stat'd yet
+        }
+        return vaultPath;
+    }
     writeVaultFileToDisk() {
         if (!this.vaultFile)
             return;
-        const dir = path.dirname(this.vaultPath);
+        const targetPath = VaultManager.resolveTargetVaultPath(this.vaultPath);
+        const dir = path.dirname(targetPath);
         if (!fs.existsSync(dir)) {
             fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
         }
-        fs.writeFileSync(this.vaultPath, JSON.stringify(this.vaultFile, null, 2), {
+        const tempPath = `${targetPath}.tmp.${process.pid}`;
+        fs.writeFileSync(tempPath, JSON.stringify(this.vaultFile, null, 2), {
             encoding: 'utf-8',
             mode: 0o600
         });
+        fs.renameSync(tempPath, targetPath);
     }
     touchActivity() {
         this.lastActivityTime = Date.now();

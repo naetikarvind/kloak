@@ -2,7 +2,20 @@
  * Kloak Core — Vault Data Models
  * Local-first password manager schema.
  */
-export type ItemType = 'login' | 'secure_note' | 'card' | 'identity' | 'oauth';
+export type ItemType = 'login' | 'secure_note' | 'card' | 'identity' | 'oauth' | 'email_alias' | 'authenticator';
+export interface AliasDetails {
+    aliasEmail?: string;
+    forwardTo?: string;
+    provider?: string;
+}
+export interface AuthenticatorDetails {
+    issuer?: string;
+    type?: 'totp' | 'hotp';
+    algorithm?: string;
+    digits?: number;
+    period?: number;
+    counter?: number;
+}
 export interface CustomField {
     id: string;
     name: string;
@@ -116,6 +129,8 @@ export interface VaultItem {
     card?: CardDetails;
     identity?: IdentityDetails;
     oauth?: OAuthDetails;
+    alias?: AliasDetails;
+    authenticatorDetails?: AuthenticatorDetails;
     sessionPolicy?: SessionPolicy;
     customFields?: CustomField[];
     folderId?: string;

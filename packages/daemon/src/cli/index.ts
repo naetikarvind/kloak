@@ -17,6 +17,13 @@ import {
 } from '@kloak/core';
 import { IpcSocketServer, SOCKET_PATH, TCP_PORT, TCP_HOST } from '../ipc/socket-server.js';
 import { NativeMessagingHost } from '../native-messaging/host.js';
+import {
+  installHelperAutoStart,
+  uninstallHelperAutoStart,
+  getHelperStatus,
+  IS_MACOS,
+  IS_LINUX
+} from '../platform.js';
 
 function promptPassword(promptText: string): Promise<string> {
   return new Promise((resolve) => {
@@ -167,6 +174,43 @@ async function main() {
       const server = new IpcSocketServer(vault);
       await server.start();
       console.log('✅ Kloak Daemon is running in foreground. Press Ctrl+C to stop.');
+      break;
+    }
+
+    case 'helper': {
+      const sub = args[1] || 'status';
+      const daemonEntry = path.resolve(__dirname, '../index.js');
+      if (sub === 'install' || sub === 'enable' || sub === 'start') {
+        console.log('⚙️  Installing & starting Kloak Core Background Helper (auto-run on login)...');
+        const st = await installHelperAutoStart(daemonEntry);
+        console.log(`- Platform:     ${st.platform}`);
+        console.log(`- Installed:    ${st.isInstalled ? '✅ Yes' : '❌ No'}`);
+        console.log(`- Auto-Start:   ${st.isAutoStartEnabled ? '✅ Enabled' : '❌ Disabled'}`);
+        console.log(`- Running:      ${st.isRunning ? '✅ Running' : '⚠️ Starting/Offline'}`);
+        console.log(`- Service File: ${st.serviceFilePath}`);
+        console.log(`- IPC Socket:   ${st.socketPath} (TCP 127.0.0.1:${st.tcpPort})`);
+      } else if (sub === 'uninstall' || sub === 'disable') {
+        await uninstallHelperAutoStart();
+        console.log('✅ Uninstalled Kloak Core Background Helper startup service.');
+      } else if (sub === 'stop') {
+        if (IS_MACOS) {
+          const uid = typeof process.getuid === 'function' ? process.getuid() : '';
+          require('node:child_process').execSync(`launchctl bootout gui/${uid}/com.kloak.helper 2>/dev/null || pkill -f "Contents/MacOS/KloakHelper" 2>/dev/null || true`, { stdio: 'ignore' });
+        } else if (IS_LINUX) {
+          require('node:child_process').execSync('systemctl --user stop kloak-helper.service 2>/dev/null || true', { stdio: 'ignore' });
+        }
+        console.log('🛑 Stopped Kloak Core Background Helper.');
+      } else {
+        const st = await getHelperStatus(undefined, daemonEntry);
+        console.log('\n🛡️  Kloak Core Background Helper Status');
+        console.log(`- Platform:     ${st.platform}`);
+        console.log(`- Installed:    ${st.isInstalled ? '✅ Yes' : '❌ No'}`);
+        console.log(`- Auto-Start:   ${st.isAutoStartEnabled ? '✅ Enabled' : '❌ Disabled'}`);
+        console.log(`- Running:      ${st.isRunning ? '✅ Running' : '❌ Offline'}`);
+        console.log(`- Service File: ${st.serviceFilePath}`);
+        console.log(`- Binary:       ${st.helperBinaryPath || 'Node Daemon'}`);
+        console.log(`- IPC Socket:   ${st.socketPath} (TCP 127.0.0.1:${st.tcpPort})\n`);
+      }
       break;
     }
 
@@ -452,6 +496,7 @@ async function main() {
 
 Usage:
   kloak status                  Check vault status & daemon connection
+  kloak helper <cmd>            Manage Core background helper (status|install|start|stop|uninstall)
   kloak init                    Create and initialize a new encrypted vault
   kloak daemon                  Start the local IPC socket server daemon
   kloak unlock                  Unlock the vault with master password

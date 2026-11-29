@@ -18,6 +18,28 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // Start system-wide accessibility autofill service & hotkey monitor
         AccessibilityAutofillService.shared.start()
 
+        // Relay remote autofill requests triggered by external clients through KloakHelper
+        DistributedNotificationCenter.default().addObserver(
+            forName: IPCServer.distributedAutofillNotification,
+            object: nil,
+            queue: .main
+        ) { notification in
+            let itemId = notification.userInfo?["itemId"] as? String ?? ""
+            let modeStr = notification.userInfo?["mode"] as? String ?? "all"
+            Task { @MainActor in
+                let store = VaultStore.shared
+                guard store.isUnlocked, let item = store.items.first(where: { $0.id == itemId }) else { return }
+                let mode: AutofillMode
+                switch modeStr {
+                case "usernameOnly": mode = .usernameOnly
+                case "passwordOnly": mode = .passwordOnly
+                case "totpOnly": mode = .totpOnly
+                default: mode = .all
+                }
+                AccessibilityAutofillService.shared.performAutofill(item: item, mode: mode)
+            }
+        }
+
         // Monitor user activity across mouse clicks, keyboard presses, and scrolling to ensure
         // auto-lock only activates after true inactivity, never while using the app
         userActivityEventMonitor = NSEvent.addLocalMonitorForEvents(
@@ -89,6 +111,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    public func applicationWillTerminate(_ notification: Notification) {
+        // Disconnect UI subscription only; KloakHelper remains running for Browser Extension & CLI.
+        HelperClient.shared.stopSubscription()
+    }
+
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag {
             if let window = sender.windows.first(where: { $0.canBecomeKey }) ?? sender.windows.first {
@@ -108,8 +135,7 @@ public struct KloakApp: App {
 
     public init() {
         NSWindow.allowsAutomaticWindowTabbing = false
-        IPCServer.shared.start()
-        IPCServer.installNativeMessagingManifests()
+        VaultStore.shared.enableHelperClientMode()
     }
 
     public var body: some Scene {

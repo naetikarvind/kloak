@@ -9,6 +9,7 @@ export declare class NativeMessagingHost {
     private getFallbackServer;
     run(): void;
     private handleMessage;
+    private tryConnectTransport;
     private tryForwardToDaemon;
     private spawnBackgroundDaemon;
     private sendMessage;

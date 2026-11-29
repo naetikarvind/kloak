@@ -126,4 +126,30 @@ const core_1 = require("@kloak/core");
         const phishMatch = manager.matchByUrl('https://github.com.evil-phishing-site.net/login');
         assert.strictEqual(phishMatch.length, 0);
     });
+    (0, node_test_1.it)('preserves symlinked vault files (e.g. iCloud sync) on save', () => {
+        const cloudDir = path.join(tempDir, 'cloud-target');
+        fs.mkdirSync(cloudDir, { recursive: true });
+        const realTarget = path.join(cloudDir, 'vault.kloak');
+        const symlinkPath = path.join(tempDir, 'symlink-vault.kloak');
+        const initialMgr = new core_1.VaultManager(realTarget);
+        initialMgr.createVault(masterPassword);
+        fs.symlinkSync(realTarget, symlinkPath);
+        assert.strictEqual(fs.lstatSync(symlinkPath).isSymbolicLink(), true);
+        const symMgr = new core_1.VaultManager(symlinkPath);
+        symMgr.unlock(masterPassword);
+        symMgr.addItem({
+            type: 'login',
+            title: 'SymlinkCheck',
+            username: 'user@kloak.app',
+            password: 'Password!99',
+            urls: ['https://kloak.app'],
+            tags: [],
+            favorite: false,
+            trashed: false
+        });
+        assert.strictEqual(fs.lstatSync(symlinkPath).isSymbolicLink(), true);
+        const reloaded = new core_1.VaultManager(realTarget);
+        reloaded.unlock(masterPassword);
+        assert.strictEqual(reloaded.getItems().some(i => i.title === 'SymlinkCheck'), true);
+    });
 });

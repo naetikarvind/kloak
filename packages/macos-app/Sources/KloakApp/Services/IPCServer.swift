@@ -1,6 +1,10 @@
 import Foundation
 import Network
 import Combine
+import Darwin
+
+@_silgen_name("flock")
+private func c_flock(_ fd: Int32, _ operation: Int32) -> Int32
 
 // MARK: - Notification Names
 extension Notification.Name {
@@ -109,6 +113,66 @@ public enum AnyCodableValue: Codable, Sendable {
         if case .array(let a) = self { return a }
         return nil
     }
+
+    public static func encodeValue<T: Encodable>(_ value: T) -> AnyCodableValue? {
+        guard let data = try? JSONEncoder().encode(value) else { return nil }
+        return try? JSONDecoder().decode(AnyCodableValue.self, from: data)
+    }
+
+    public func decodeValue<T: Decodable>(_ type: T.Type) -> T? {
+        guard let data = try? JSONEncoder().encode(self) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+}
+
+public struct HelperVaultSnapshot: Codable, Sendable {
+    public var stateRevision: UInt64
+    public var isInitialized: Bool
+    public var isUnlocked: Bool
+    public var settings: VaultSettings
+    public var items: [VaultItem]
+    public var folders: [VaultFolder]
+    public var ignoredHealthIssueIds: [String]
+    public var activeBrowserUrl: String
+    public var sessions: [TrackedSession]
+    public var alerts: [SessionExpiryAlert]
+    public var auditLog: [SessionAuditEntry]
+    public var isMonitoringSessions: Bool
+    public var lastError: String?
+    public var biometricsAvailable: Bool
+    public var iCloudSyncEnabled: Bool
+    public var iCloudAvailable: Bool
+    public var iCloudStatusText: String
+    public var helperPid: Int32
+    public var helperVersion: String
+}
+
+public struct HelperCreateVaultParams: Codable, Sendable {
+    public var masterPassword: String
+    public var enableBiometrics: Bool?
+    public var seedSampleData: Bool?
+    public var importedItems: [VaultItem]?
+    public var connectedAccounts: [OnboardingAccountConnection]?
+    public var keychainSyncEnabled: Bool?
+    public var accessibilityAutofillEnabled: Bool?
+    public var hardwareKeyEnabled: Bool?
+    public var hardwareKeyName: String?
+    public var hardwareKeyUnlockMode: String?
+    public var hardwareKeyEnrolledDate: String?
+}
+
+private enum RpcTransport: @unchecked Sendable {
+    case nw(connection: NWConnection, isHttp: Bool)
+    case unix(fd: Int32, writeLock: NSLock)
+}
+
+private final class UnixSubscriber: @unchecked Sendable {
+    let fd: Int32
+    let lock: NSLock
+    init(fd: Int32, lock: NSLock) {
+        self.fd = fd
+        self.lock = lock
+    }
 }
 
 @MainActor
@@ -116,9 +180,38 @@ public final class IPCServer: ObservableObject {
     public static let shared = IPCServer()
 
     nonisolated public static let defaultPort: UInt16 = 53152
+    nonisolated public static let appVersion: String = "1.2.1"
+    nonisolated public static let distributedAutofillNotification = Notification.Name("com.kloak.helper.autofillRequested")
+
+    nonisolated public static var socketURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".kloak", isDirectory: true)
+            .appendingPathComponent("kloak.sock", isDirectory: false)
+    }
+
+    nonisolated public static var socketPath: String { socketURL.path }
+
+    nonisolated public static var lockFileURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".kloak", isDirectory: true)
+            .appendingPathComponent("helper.lock", isDirectory: false)
+    }
+
     private var tcpListener: NWListener?
+    private var unixSocketFD: Int32 = -1
+    private var lockFileFD: Int32 = -1
+    private let unixAcceptQueue = DispatchQueue(label: "com.kloak.ipc.unix.accept", qos: .userInitiated)
+    private let unixClientQueue = DispatchQueue(label: "com.kloak.ipc.unix.client", qos: .userInitiated, attributes: .concurrent)
+
+    private var tcpSubscribers: [ObjectIdentifier: NWConnection] = [:]
+    private var unixSubscribers: [Int32: UnixSubscriber] = [:]
+    private var cancellables: Set<AnyCancellable> = []
+    private var pendingBroadcastScheduled: Bool = false
+
     @Published public var isRunning: Bool = false
     @Published public var connectedClientsCount: Int = 0
+    @Published public private(set) var activeBrowserUrl: String = ""
+    @Published public private(set) var stateRevision: UInt64 = 1
 
     public init() {}
 
@@ -130,12 +223,169 @@ public final class IPCServer: ObservableObject {
         task.waitUntilExit()
     }
 
+    private func acquireHelperLock() -> Bool {
+        let kloakDir = Self.lockFileURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: kloakDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let fd = Darwin.open(Self.lockFileURL.path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
+        guard fd >= 0 else { return false }
+        if c_flock(fd, LOCK_EX | LOCK_NB) != 0 {
+            Darwin.close(fd)
+            return false
+        }
+        let pidStr = "\(getpid())\n"
+        _ = Darwin.ftruncate(fd, 0)
+        _ = pidStr.withCString { ptr in
+            Darwin.write(fd, ptr, strlen(ptr))
+        }
+        lockFileFD = fd
+        return true
+    }
+
+    private func releaseHelperLock() {
+        if lockFileFD >= 0 {
+            _ = c_flock(lockFileFD, LOCK_UN)
+            Darwin.close(lockFileFD)
+            lockFileFD = -1
+        }
+    }
+
+    private func setupChangeObservers() {
+        guard cancellables.isEmpty else { return }
+        VaultStore.shared.objectWillChange
+            .sink { [weak self] _ in
+                self?.scheduleStateBroadcast(eventType: "stateChanged")
+            }
+            .store(in: &cancellables)
+
+        SessionMonitorService.shared.objectWillChange
+            .sink { [weak self] _ in
+                self?.scheduleStateBroadcast(eventType: "sessionChanged")
+            }
+            .store(in: &cancellables)
+    }
+
+    private func scheduleStateBroadcast(eventType: String) {
+        guard !pendingBroadcastScheduled else { return }
+        pendingBroadcastScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.pendingBroadcastScheduled = false
+            self.broadcastEvent(type: eventType)
+        }
+    }
+
+    public func broadcastEvent(type: String, extra: [String: AnyCodableValue] = [:]) {
+        stateRevision &+= 1
+        var eventParams: [String: AnyCodableValue] = [
+            "type": .string(type),
+            "revision": .int(Int(stateRevision)),
+            "isUnlocked": .bool(VaultStore.shared.isUnlocked),
+            "isInitialized": .bool(VaultStore.shared.hasVault),
+            "activeBrowserUrl": .string(activeBrowserUrl)
+        ]
+        for (k, v) in extra { eventParams[k] = v }
+
+        let payloadDict: [String: AnyCodableValue] = [
+            "jsonrpc": .string("2.0"),
+            "method": .string("vault.event"),
+            "params": .dictionary(eventParams)
+        ]
+        guard var data = try? JSONEncoder().encode(payloadDict) else { return }
+        data.append(UInt8(ascii: "\n"))
+
+        let currentTcp = Array(tcpSubscribers)
+        let currentUnix = Array(unixSubscribers)
+
+        for (oid, conn) in currentTcp {
+            if conn.state == .cancelled {
+                tcpSubscribers.removeValue(forKey: oid)
+                continue
+            }
+            conn.send(content: data, completion: .contentProcessed({ [weak self] err in
+                if err != nil {
+                    Task { @MainActor [weak self] in
+                        self?.tcpSubscribers.removeValue(forKey: oid)
+                    }
+                }
+            }))
+        }
+
+        for (fd, sub) in currentUnix {
+            unixClientQueue.async { [weak self] in
+                let ok = Self.writeAll(to: sub.fd, data: data, lock: sub.lock)
+                if !ok {
+                    Task { @MainActor [weak self] in
+                        self?.unixSubscribers.removeValue(forKey: fd)
+                    }
+                }
+            }
+        }
+    }
+
     public func start(port: UInt16 = IPCServer.defaultPort) {
-        guard tcpListener == nil else { return }
+        guard tcpListener == nil && unixSocketFD < 0 else { return }
 
-        // Clean up any rogue/orphaned node daemons holding port 53152 on macOS
+        Darwin.signal(SIGPIPE, SIG_IGN)
+        setupChangeObservers()
+
+        guard acquireHelperLock() else {
+            print("[Kloak IPC] Another helper instance already holds ~/.kloak/helper.lock — skipping duplicate start.")
+            return
+        }
+
+        // Clean up any rogue/orphaned node daemons holding port 53152 or kloak.sock on macOS
         terminateOrphanedDaemons()
+        usleep(120_000)
 
+        startUnixSocketServer()
+
+        do {
+            let nwPort = NWEndpoint.Port(rawValue: port) ?? NWEndpoint.Port(integerLiteral: IPCServer.defaultPort)
+            let params = NWParameters.tcp
+            params.allowLocalEndpointReuse = true
+
+            let listener = try NWListener(using: params, on: nwPort)
+            self.tcpListener = listener
+
+            listener.stateUpdateHandler = { [weak self] (state: NWListener.State) in
+                Task { @MainActor [weak self] in
+                    guard let self = self else { return }
+                    switch state {
+                    case .ready:
+                        self.isRunning = true
+                        print("[Kloak IPC] Core Server listening on UDS \(Self.socketPath) & TCP 127.0.0.1:\(port)")
+                    case .failed(let err):
+                        self.isRunning = self.unixSocketFD >= 0
+                        print("[Kloak IPC] TCP Server failed: \(err). Retrying in 2 seconds...")
+                        self.tcpListener?.cancel()
+                        self.tcpListener = nil
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                            guard let self = self, self.tcpListener == nil else { return }
+                            self.startTcpListener(port: port)
+                        }
+                    case .cancelled:
+                        self.isRunning = self.unixSocketFD >= 0
+                    default:
+                        break
+                    }
+                }
+            }
+
+            listener.newConnectionHandler = { [weak self] connection in
+                Task { @MainActor [weak self] in
+                    self?.handleConnection(connection)
+                }
+            }
+
+            listener.start(queue: DispatchQueue.main)
+        } catch {
+            print("[Kloak IPC] Failed to start IPC TCP server: \(error)")
+            self.isRunning = self.unixSocketFD >= 0
+        }
+    }
+
+    private func startTcpListener(port: UInt16) {
+        guard tcpListener == nil else { return }
         do {
             let nwPort = NWEndpoint.Port(rawValue: port) ?? NWEndpoint.Port(integerLiteral: IPCServer.defaultPort)
             let params = NWParameters.tcp
@@ -152,15 +402,12 @@ public final class IPCServer: ObservableObject {
                         self.isRunning = true
                         print("[Kloak IPC] TCP Server listening on 127.0.0.1:\(port)")
                     case .failed(let err):
-                        self.isRunning = false
-                        print("[Kloak IPC] TCP Server failed: \(err). Retrying in 2 seconds...")
+                        self.isRunning = self.unixSocketFD >= 0
+                        print("[Kloak IPC] TCP Server retry failed: \(err)")
                         self.tcpListener?.cancel()
                         self.tcpListener = nil
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
-                            self?.start(port: port)
-                        }
                     case .cancelled:
-                        self.isRunning = false
+                        self.isRunning = self.unixSocketFD >= 0
                     default:
                         break
                     }
@@ -175,13 +422,166 @@ public final class IPCServer: ObservableObject {
 
             listener.start(queue: DispatchQueue.main)
         } catch {
-            print("[Kloak IPC] Failed to start IPC TCP server: \(error)")
+            print("[Kloak IPC] Failed to restart IPC TCP server: \(error)")
+        }
+    }
+
+    private func startUnixSocketServer() {
+        let sockPath = Self.socketPath
+        let kloakDir = Self.socketURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: kloakDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+
+        let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else {
+            print("[Kloak IPC] Failed to create AF_UNIX socket: \(errno)")
+            return
+        }
+
+        Darwin.unlink(sockPath)
+
+        var addr = sockaddr_un()
+        addr.sun_family = sa_family_t(AF_UNIX)
+        let pathBytes = Array(sockPath.utf8)
+        let maxLen = MemoryLayout.size(ofValue: addr.sun_path)
+        guard pathBytes.count < maxLen else {
+            print("[Kloak IPC] Unix socket path exceeds sun_path limit")
+            Darwin.close(fd)
+            return
+        }
+        withUnsafeMutablePointer(to: &addr.sun_path) { ptr in
+            ptr.withMemoryRebound(to: CChar.self, capacity: maxLen) { cPtr in
+                for (idx, byte) in pathBytes.enumerated() {
+                    cPtr[idx] = CChar(bitPattern: byte)
+                }
+                cPtr[pathBytes.count] = 0
+            }
+        }
+
+        let bindResult = withUnsafePointer(to: &addr) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                Darwin.bind(fd, sockPtr, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        guard bindResult == 0 else {
+            print("[Kloak IPC] Failed to bind AF_UNIX socket \(sockPath): \(errno)")
+            Darwin.close(fd)
+            return
+        }
+
+        Darwin.chmod(sockPath, 0o600)
+
+        guard Darwin.listen(fd, 64) == 0 else {
+            print("[Kloak IPC] Failed to listen on AF_UNIX socket: \(errno)")
+            Darwin.close(fd)
+            return
+        }
+
+        self.unixSocketFD = fd
+        self.isRunning = true
+
+        unixAcceptQueue.async { [weak self] in
+            self?.acceptUnixClientsLoop(serverFD: fd)
+        }
+    }
+
+    nonisolated private func acceptUnixClientsLoop(serverFD: Int32) {
+        while true {
+            var clientAddr = sockaddr_un()
+            var addrLen = socklen_t(MemoryLayout<sockaddr_un>.size)
+            let clientFD = withUnsafeMutablePointer(to: &clientAddr) { ptr in
+                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                    Darwin.accept(serverFD, sockPtr, &addrLen)
+                }
+            }
+            if clientFD < 0 {
+                if errno == EINTR { continue }
+                break
+            }
+
+            var noSigPipe: Int32 = 1
+            Darwin.setsockopt(clientFD, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
+
+            Task { @MainActor [weak self] in
+                self?.connectedClientsCount += 1
+            }
+
+            unixClientQueue.async { [weak self] in
+                self?.serveUnixClient(fd: clientFD)
+            }
+        }
+    }
+
+    nonisolated private func serveUnixClient(fd: Int32) {
+        let writeLock = NSLock()
+        var buffer = Data()
+        var readChunk = [UInt8](repeating: 0, count: 65536)
+
+        while true {
+            let n = Darwin.read(fd, &readChunk, readChunk.count)
+            if n > 0 {
+                buffer.append(contentsOf: readChunk[0..<n])
+                while let newlineIndex = buffer.firstIndex(of: UInt8(ascii: "\n")) {
+                    let msgData = buffer.subdata(in: 0..<newlineIndex)
+                    buffer.removeSubrange(0...newlineIndex)
+                    if !msgData.isEmpty {
+                        processTransportRequest(msgData, transport: .unix(fd: fd, writeLock: writeLock))
+                    }
+                }
+            } else if n == 0 {
+                if !buffer.isEmpty {
+                    processTransportRequest(buffer, transport: .unix(fd: fd, writeLock: writeLock))
+                    buffer.removeAll()
+                }
+                break
+            } else {
+                if errno == EINTR { continue }
+                break
+            }
+        }
+
+        Task { @MainActor [weak self] in
+            guard let self = self else {
+                Darwin.close(fd)
+                return
+            }
+            self.unixSubscribers.removeValue(forKey: fd)
+            self.connectedClientsCount = max(0, self.connectedClientsCount - 1)
+            Darwin.close(fd)
+        }
+    }
+
+    nonisolated private static func writeAll(to fd: Int32, data: Data, lock: NSLock) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return data.withUnsafeBytes { rawBuf -> Bool in
+            guard let base = rawBuf.baseAddress else { return true }
+            var totalSent = 0
+            while totalSent < data.count {
+                let sent = Darwin.write(fd, base.advanced(by: totalSent), data.count - totalSent)
+                if sent > 0 {
+                    totalSent += sent
+                } else if sent < 0 && errno == EINTR {
+                    continue
+                } else {
+                    return false
+                }
+            }
+            return true
         }
     }
 
     public func stop() {
         tcpListener?.cancel()
         tcpListener = nil
+        if unixSocketFD >= 0 {
+            Darwin.close(unixSocketFD)
+            unixSocketFD = -1
+            Darwin.unlink(Self.socketPath)
+        }
+        tcpSubscribers.removeAll()
+        unixSubscribers.removeAll()
+        cancellables.removeAll()
+        releaseHelperLock()
         isRunning = false
     }
 
@@ -192,6 +592,17 @@ public final class IPCServer: ObservableObject {
         receiveNextMessage(on: connection, buffer: Data())
     }
 
+    private func extractHttpContentLength(headerData: Data) -> Int {
+        guard let headerStr = String(data: headerData, encoding: .utf8) else { return 0 }
+        for line in headerStr.components(separatedBy: "\r\n") {
+            let parts = line.split(separator: ":", maxSplits: 1)
+            if parts.count == 2 && parts[0].trimmingCharacters(in: .whitespaces).lowercased() == "content-length" {
+                return Int(parts[1].trimmingCharacters(in: .whitespaces)) ?? 0
+            }
+        }
+        return 0
+    }
+
     private func receiveNextMessage(on connection: NWConnection, buffer: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, context, isComplete, error in
             Task { @MainActor [weak self] in
@@ -199,6 +610,7 @@ public final class IPCServer: ObservableObject {
 
                 if let error = error {
                     print("[Kloak IPC] Connection error: \(error)")
+                    self.tcpSubscribers.removeValue(forKey: ObjectIdentifier(connection))
                     connection.cancel()
                     self.connectedClientsCount = max(0, self.connectedClientsCount - 1)
                     return
@@ -217,9 +629,15 @@ public final class IPCServer: ObservableObject {
                             connection.send(content: respData, completion: .contentProcessed({ _ in }))
                         }
                         currentBuffer = Data()
-                    } else if currentBuffer.range(of: "\r\n\r\n".data(using: .utf8)!) != nil {
-                        self.processRequest(currentBuffer, on: connection, isHttp: true)
-                        currentBuffer = Data()
+                    } else if let separatorRange = currentBuffer.range(of: "\r\n\r\n".data(using: .utf8)!) {
+                        let headerBytes = currentBuffer.subdata(in: 0..<separatorRange.lowerBound)
+                        let contentLength = self.extractHttpContentLength(headerData: headerBytes)
+                        let totalExpected = separatorRange.upperBound + max(0, contentLength)
+                        if currentBuffer.count >= totalExpected {
+                            let requestChunk = currentBuffer.subdata(in: 0..<totalExpected)
+                            currentBuffer.removeSubrange(0..<totalExpected)
+                            self.processTransportRequest(requestChunk, transport: .nw(connection: connection, isHttp: true))
+                        }
                     }
                 } else {
                     // Process newline-delimited messages
@@ -228,12 +646,13 @@ public final class IPCServer: ObservableObject {
                         currentBuffer.removeSubrange(0...newlineIndex)
 
                         if !messageData.isEmpty {
-                            self.processRequest(messageData, on: connection, isHttp: false)
+                            self.processTransportRequest(messageData, transport: .nw(connection: connection, isHttp: false))
                         }
                     }
                 }
 
                 if isComplete {
+                    self.tcpSubscribers.removeValue(forKey: ObjectIdentifier(connection))
                     connection.cancel()
                     self.connectedClientsCount = max(0, self.connectedClientsCount - 1)
                 } else {
@@ -243,11 +662,11 @@ public final class IPCServer: ObservableObject {
         }
     }
 
-    private func processRequest(_ data: Data, on connection: NWConnection, isHttp: Bool = false) {
+    nonisolated private func processTransportRequest(_ data: Data, transport: RpcTransport) {
         guard !data.isEmpty else { return }
 
         var payloadData = data
-        if isHttp {
+        if case .nw(_, let isHttp) = transport, isHttp {
             if let separatorRange = data.range(of: "\r\n\r\n".data(using: .utf8)!) {
                 payloadData = data.subdata(in: separatorRange.upperBound..<data.count)
             }
@@ -257,7 +676,11 @@ public final class IPCServer: ObservableObject {
         let method: String
         let params: [String: AnyCodableValue]?
 
-        if let req = try? JSONDecoder().decode(JsonRpcRequest.self, from: payloadData) {
+        if payloadData.isEmpty, case .nw(_, let isHttp) = transport, isHttp {
+            reqId = nil
+            method = "daemon.ping"
+            params = nil
+        } else if let req = try? JSONDecoder().decode(JsonRpcRequest.self, from: payloadData) {
             reqId = req.id
             method = req.method
             params = req.params
@@ -266,45 +689,164 @@ public final class IPCServer: ObservableObject {
             params = nil
             reqId = nil
         } else {
-            sendError(on: connection, id: nil, code: -32700, message: "Invalid JSON-RPC request", isHttp: isHttp)
+            Task { @MainActor in
+                self.sendError(on: transport, id: nil, code: -32700, message: "Invalid JSON-RPC request")
+            }
             return
         }
 
         Task { @MainActor in
-            self.handleMainActorRequest(method: method, reqId: reqId, params: params, on: connection, isHttp: isHttp)
+            self.handleMainActorRequest(method: method, reqId: reqId, params: params, transport: transport)
         }
     }
 
+    private func buildSnapshot() -> HelperVaultSnapshot {
+        let store = VaultStore.shared
+        let monitor = SessionMonitorService.shared
+        let icloud = ICloudSyncService.shared
+        let statusText: String = {
+            switch icloud.status {
+            case .disabled: return "Disabled"
+            case .syncing: return "Syncing..."
+            case .synced: return "Synced"
+            case .error(let msg): return "Error: \(msg)"
+            }
+        }()
+        return HelperVaultSnapshot(
+            stateRevision: stateRevision,
+            isInitialized: store.hasVault,
+            isUnlocked: store.isUnlocked,
+            settings: store.settings,
+            items: store.isUnlocked ? store.items : [],
+            folders: store.isUnlocked ? store.folders : [],
+            ignoredHealthIssueIds: Array(store.ignoredHealthIssueIds),
+            activeBrowserUrl: activeBrowserUrl,
+            sessions: store.isUnlocked ? monitor.trackedSessions : [],
+            alerts: store.isUnlocked ? monitor.activeAlerts : [],
+            auditLog: store.isUnlocked ? monitor.auditLog : [],
+            isMonitoringSessions: monitor.isMonitoring,
+            lastError: store.lastError,
+            biometricsAvailable: BiometricAuth.shared.canAuthenticateWithBiometrics(),
+            iCloudSyncEnabled: icloud.isSyncEnabled,
+            iCloudAvailable: icloud.isAvailable,
+            iCloudStatusText: statusText,
+            helperPid: Int32(getpid()),
+            helperVersion: Self.appVersion
+        )
+    }
+
     @MainActor
-    private func handleMainActorRequest(method: String, reqId: AnyCodableValue?, params: [String: AnyCodableValue]?, on connection: NWConnection, isHttp: Bool = false) {
+    private func handleMainActorRequest(method: String, reqId: AnyCodableValue?, params: [String: AnyCodableValue]?, transport: RpcTransport) {
         let store = VaultStore.shared
 
         func reply(_ result: AnyCodableValue) {
-            self.sendResult(on: connection, id: reqId, result: result, isHttp: isHttp)
+            self.sendResult(on: transport, id: reqId, result: result)
         }
 
         func replyError(_ code: Int, _ message: String) {
-            self.sendError(on: connection, id: reqId, code: code, message: message, isHttp: isHttp)
+            self.sendError(on: transport, id: reqId, code: code, message: message)
         }
 
         switch method {
-        case "daemon.ping":
+        case "daemon.ping", "helper.getInfo":
             reply(.dictionary([
                 "pong": .bool(true),
-                "version": .string("1.0.0"),
-                "app": .string("Kloak macOS App"),
+                "status": .string("ok"),
+                "version": .string(Self.appVersion),
+                "app": .string("Kloak Core Helper"),
+                "mode": .string("helper"),
+                "pid": .int(Int(getpid())),
+                "socketPath": .string(Self.socketPath),
+                "port": .int(Int(Self.defaultPort)),
+                "stateRevision": .int(Int(stateRevision)),
+                "isInitialized": .bool(store.hasVault),
                 "isUnlocked": .bool(store.isUnlocked),
                 "biometricsAvailable": .bool(BiometricAuth.shared.canAuthenticateWithBiometrics())
             ]))
+
+        case "vault.subscribe":
+            switch transport {
+            case .nw(let conn, let isHttp):
+                if !isHttp {
+                    tcpSubscribers[ObjectIdentifier(conn)] = conn
+                }
+            case .unix(let fd, let lock):
+                unixSubscribers[fd] = UnixSubscriber(fd: fd, lock: lock)
+            }
+            reply(.dictionary([
+                "subscribed": .bool(true),
+                "revision": .int(Int(stateRevision))
+            ]))
+
+        case "vault.getSnapshot":
+            reply(AnyCodableValue.encodeValue(buildSnapshot()) ?? .dictionary([:]))
 
         case "vault.status":
             reply(.dictionary([
                 "isInitialized": .bool(store.hasVault),
                 "isUnlocked": .bool(store.isUnlocked),
                 "itemCount": .int(store.items.filter { !$0.trashed }.count),
+                "folderCount": .int(store.folders.count),
+                "trashCount": .int(store.items.filter { $0.trashed }.count),
+                "vaultPath": .string(VaultStore.vaultFileURL.path),
                 "autoLockMinutes": .int(store.settings.autoLockMinutes),
-                "biometricsAvailable": .bool(BiometricAuth.shared.canAuthenticateWithBiometrics())
+                "biometricsAvailable": .bool(BiometricAuth.shared.canAuthenticateWithBiometrics()),
+                "keychainSyncEnabled": .bool(store.settings.keychainSyncEnabled),
+                "iCloudSyncEnabled": .bool(ICloudSyncService.shared.isSyncEnabled),
+                "iCloudAvailable": .bool(ICloudSyncService.shared.isAvailable),
+                "hardwareKeyEnabled": .bool(store.settings.hardwareKeyEnabled),
+                "activeBrowserUrl": .string(activeBrowserUrl),
+                "stateRevision": .int(Int(stateRevision))
             ]))
+
+        case "vault.create":
+            guard let createDict = params else {
+                replyError(-32602, "Invalid create parameters")
+                return
+            }
+            if let decoded = AnyCodableValue.dictionary(createDict).decodeValue(HelperCreateVaultParams.self) {
+                Task { @MainActor in
+                    do {
+                        try await store.createVault(
+                            masterPassword: decoded.masterPassword,
+                            enableBiometrics: decoded.enableBiometrics ?? true,
+                            seedSampleData: decoded.seedSampleData ?? true,
+                            importedItems: decoded.importedItems ?? [],
+                            connectedAccounts: decoded.connectedAccounts ?? [],
+                            keychainSyncEnabled: decoded.keychainSyncEnabled ?? false,
+                            accessibilityAutofillEnabled: decoded.accessibilityAutofillEnabled ?? true,
+                            hardwareKeyEnabled: decoded.hardwareKeyEnabled ?? false,
+                            hardwareKeyName: decoded.hardwareKeyName,
+                            hardwareKeyUnlockMode: decoded.hardwareKeyUnlockMode ?? "hardware_only",
+                            hardwareKeyEnrolledDate: decoded.hardwareKeyEnrolledDate
+                        )
+                        reply(AnyCodableValue.encodeValue(self.buildSnapshot()) ?? .dictionary(["success": .bool(true)]))
+                    } catch {
+                        replyError(-32000, error.localizedDescription)
+                    }
+                }
+            } else if let mp = params?["masterPassword"]?.stringValue, !mp.isEmpty {
+                Task { @MainActor in
+                    do {
+                        try await store.createVault(masterPassword: mp)
+                        reply(AnyCodableValue.encodeValue(self.buildSnapshot()) ?? .dictionary(["success": .bool(true)]))
+                    } catch {
+                        replyError(-32000, error.localizedDescription)
+                    }
+                }
+            } else {
+                replyError(-32602, "masterPassword is required")
+            }
+
+        case "vault.reloadFromDisk":
+            Task { @MainActor in
+                let reloaded = await store.reloadFromDiskIfUnlocked()
+                reply(.dictionary(["success": .bool(reloaded)]))
+            }
+
+        case "vault.reset":
+            store.resetVault()
+            reply(.dictionary(["success": .bool(true)]))
 
         case "vault.touch", "vault.touchActivity":
             store.recordUserActivity()
@@ -316,7 +858,8 @@ public final class IPCServer: ObservableObject {
                 return
             }
             store.recordUserActivity()
-            let exportable = store.items.filter { !$0.trashed }
+            let includeTrashed = params?["includeTrashed"]?.boolValue ?? false
+            let exportable = includeTrashed ? store.items : store.items.filter { !$0.trashed }
             if let encodedData = try? JSONEncoder().encode(exportable),
                let codableVal = try? JSONDecoder().decode(AnyCodableValue.self, from: encodedData) {
                 reply(codableVal)
@@ -373,6 +916,7 @@ public final class IPCServer: ObservableObject {
             let urlParam = params?["url"]?.stringValue ?? ""
             let tabIdParam = params?["tabId"]?.intValue ?? -1
             if !urlParam.isEmpty {
+                self.activeBrowserUrl = urlParam
                 DispatchQueue.main.async {
                     NotificationCenter.default.post(
                         name: .kloakBrowserUrlChanged,
@@ -380,6 +924,7 @@ public final class IPCServer: ObservableObject {
                         userInfo: ["url": urlParam, "tabId": tabIdParam]
                     )
                 }
+                self.broadcastEvent(type: "browserUrlChanged", extra: ["url": .string(urlParam), "tabId": .int(tabIdParam)])
             }
             reply(.dictionary(["success": .bool(true)]))
 
@@ -465,7 +1010,7 @@ public final class IPCServer: ObservableObject {
                 if let id = itemId, let found = store.items.first(where: { $0.id == id }) {
                     return found
                 }
-                if let u = user ?? pass {
+                if let _ = user ?? pass {
                     return VaultItem(type: .login, title: "Autofill", username: user, password: pass, urls: [])
                 }
                 return nil
@@ -476,6 +1021,7 @@ public final class IPCServer: ObservableObject {
                 return
             }
 
+            #if !KLOAK_HELPER
             let mode: AutofillMode
             switch modeStr {
             case "usernameOnly": mode = .usernameOnly
@@ -485,6 +1031,13 @@ public final class IPCServer: ObservableObject {
             }
 
             AccessibilityAutofillService.shared.performAutofill(item: item, mode: mode)
+            #else
+            DistributedNotificationCenter.default().post(
+                name: Self.distributedAutofillNotification,
+                object: nil,
+                userInfo: ["itemId": item.id, "mode": modeStr]
+            )
+            #endif
             reply(.dictionary(["success": .bool(true), "message": .string("Autofilled into active app")]))
 
         case "shield.inspectUrl":
@@ -850,6 +1403,165 @@ public final class IPCServer: ObservableObject {
                 "reusedPasswordGroups": .array([])
             ]))
 
+        case "vault.moveToTrash":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            let id = params?["id"]?.stringValue ?? ""
+            store.moveToTrash(id: id)
+            reply(.dictionary(["success": .bool(true)]))
+
+        case "vault.deletePermanently":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            let id = params?["id"]?.stringValue ?? ""
+            store.deletePermanently(id: id)
+            reply(.dictionary(["success": .bool(true)]))
+
+        case "vault.getFolders":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            reply(AnyCodableValue.encodeValue(store.folders) ?? .array([]))
+
+        case "vault.addFolder", "vault.createFolder":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            let name = params?["name"]?.stringValue ?? ""
+            let folder = store.createFolder(name: name)
+            reply(AnyCodableValue.encodeValue(folder) ?? .dictionary(["id": .string(folder.id), "name": .string(folder.name)]))
+
+        case "vault.deleteFolder":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            let id = params?["id"]?.stringValue ?? ""
+            store.deleteFolder(id: id)
+            reply(.dictionary(["success": .bool(true)]))
+
+        case "vault.toggleRecoveryCodeUsed":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            let itemId = params?["itemId"]?.stringValue ?? ""
+            let index = params?["index"]?.intValue ?? -1
+            store.toggleRecoveryCodeUsed(itemId: itemId, index: index)
+            reply(.dictionary(["success": .bool(true)]))
+
+        case "vault.sanitizeAllItemTitles":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            store.sanitizeAllItemTitles()
+            reply(.dictionary(["success": .bool(true)]))
+
+        case "vault.ignoreHealthIssue":
+            let id = params?["id"]?.stringValue ?? ""
+            store.ignoreHealthIssue(id: id)
+            reply(.dictionary(["success": .bool(true)]))
+
+        case "vault.unignoreHealthIssue":
+            let id = params?["id"]?.stringValue ?? ""
+            store.unignoreHealthIssue(id: id)
+            reply(.dictionary(["success": .bool(true)]))
+
+        case "vault.bulkImport":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            if let itemsVal = params?["items"], let items = itemsVal.decodeValue([VaultItem].self) {
+                let (processed, descriptions) = store.bulkImport(items)
+                reply(.dictionary([
+                    "processed": .int(processed),
+                    "descriptions": AnyCodableValue.encodeValue(descriptions) ?? .array([])
+                ]))
+            } else {
+                replyError(-32602, "Invalid bulkImport items")
+            }
+
+        case "vault.bulkImportWithResolution":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            let toAdd = params?["toAdd"]?.decodeValue([VaultItem].self) ?? []
+            let toUpdate = params?["toUpdate"]?.decodeValue([VaultItem].self) ?? []
+            let count = store.bulkImportWithResolution(toAdd: toAdd, toUpdate: toUpdate)
+            reply(.dictionary(["added": .int(count)]))
+
+        case "vault.mergeDuplicateGroup":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            if let group = params?["group"]?.decodeValue(DuplicateAccountGroup.self) {
+                store.mergeDuplicateGroup(group)
+                reply(.dictionary(["success": .bool(true)]))
+            } else {
+                replyError(-32602, "Invalid duplicate group payload")
+            }
+
+        case "vault.combineSelectedCredentials":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            let primaryId = params?["primaryId"]?.stringValue ?? ""
+            let items = params?["items"]?.decodeValue([VaultItem].self) ?? []
+            let customTitle = params?["customTitle"]?.stringValue
+            let archiveOthersToTrash = params?["archiveOthersToTrash"]?.boolValue ?? true
+            let combined = store.combineSelectedCredentials(
+                primaryId: primaryId,
+                items: items,
+                customTitle: customTitle,
+                archiveOthersToTrash: archiveOthersToTrash
+            )
+            reply(AnyCodableValue.encodeValue(combined) ?? .dictionary(["id": .string(combined.id)]))
+
+        case "vault.combineAllCredentialGroups":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            let count = store.combineAllCredentialGroups()
+            reply(.dictionary(["combinedCount": .int(count)]))
+
+        case "vault.changeMasterPassword":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            let oldPass = params?["oldPassword"]?.stringValue ?? ""
+            let newPass = params?["newPassword"]?.stringValue ?? ""
+            Task { @MainActor in
+                let ok = await store.changeMasterPassword(oldPassword: oldPass, newPassword: newPass)
+                if ok {
+                    reply(.dictionary(["success": .bool(true)]))
+                } else {
+                    replyError(-32002, store.lastError ?? "Failed to change master password")
+                }
+            }
+
+        case "vault.export":
+            guard store.isUnlocked else {
+                replyError(-32001, "Vault is locked")
+                return
+            }
+            let format = params?["format"]?.stringValue ?? "kloak-json"
+            let password = params?["password"]?.stringValue
+            let exported = store.exportVault(format: format, password: password)
+            reply(.dictionary(["data": .string(exported)]))
+
         case "vault.lock":
             store.lock()
             reply(.dictionary(["success": .bool(true)]))
@@ -871,44 +1583,44 @@ public final class IPCServer: ObservableObject {
                 replyError(-32001, "Vault is locked")
                 return
             }
-            if let sDict = params?["settings"] {
-                let patch = sDict.dictionaryValue ?? [:]
-                var updated = store.settings
-                if let v = patch["sessionMonitorEnabled"]?.boolValue { updated.sessionMonitorEnabled = v }
-                if let v = patch["defaultSessionWarnMinutes"]?.intValue { updated.defaultSessionWarnMinutes = v }
-                if let v = patch["defaultSessionTtlMinutes"]?.intValue { updated.defaultSessionTtlMinutes = v }
-                if let v = patch["defaultHardMaxLifetimeMinutes"]?.intValue { updated.defaultHardMaxLifetimeMinutes = v }
-                if let v = patch["autoOAuthRefreshEnabled"]?.boolValue { updated.autoOAuthRefreshEnabled = v }
-                if let v = patch["sessionDesktopNotificationsEnabled"]?.boolValue { updated.sessionDesktopNotificationsEnabled = v }
-                store.updateSettings(updated)
-                reply(.dictionary(["success": .bool(true)]))
+            if let sVal = params?["settings"] {
+                if let currentData = try? JSONEncoder().encode(store.settings),
+                   let patchData = try? JSONEncoder().encode(sVal),
+                   var baseDict = try? JSONSerialization.jsonObject(with: currentData) as? [String: Any],
+                   let patchDict = try? JSONSerialization.jsonObject(with: patchData) as? [String: Any] {
+                    for (k, v) in patchDict {
+                        if v is NSNull {
+                            baseDict.removeValue(forKey: k)
+                        } else {
+                            baseDict[k] = v
+                        }
+                    }
+                    if let mergedData = try? JSONSerialization.data(withJSONObject: baseDict),
+                       let decodedSettings = try? JSONDecoder().decode(VaultSettings.self, from: mergedData) {
+                        store.updateSettings(decodedSettings)
+                        reply(AnyCodableValue.encodeValue(decodedSettings) ?? .dictionary(["success": .bool(true)]))
+                        return
+                    }
+                }
+                replyError(-32602, "Invalid settings payload")
             } else {
                 replyError(-32602, "Invalid settings payload")
             }
 
         case "session.getStatus":
             let monitor = SessionMonitorService.shared
-            let statusPayload: [String: Any] = [
-                "isMonitoring": monitor.isMonitoring,
-                "sessions": monitor.trackedSessions,
-                "alerts": monitor.activeAlerts.filter { !$0.dismissed }
-            ]
-            if let encodedSessions = try? JSONEncoder().encode(monitor.trackedSessions),
-               let codableSessions = try? JSONDecoder().decode(AnyCodableValue.self, from: encodedSessions),
-               let encodedAlerts = try? JSONEncoder().encode(monitor.activeAlerts.filter { !$0.dismissed }),
-               let codableAlerts = try? JSONDecoder().decode(AnyCodableValue.self, from: encodedAlerts),
-               let encodedSettings = try? JSONEncoder().encode(store.settings),
-               let codableSettings = try? JSONDecoder().decode(AnyCodableValue.self, from: encodedSettings) {
-                _ = statusPayload
-                reply(.dictionary([
-                    "isMonitoring": .bool(monitor.isMonitoring),
-                    "sessions": codableSessions,
-                    "alerts": codableAlerts,
-                    "settings": store.isUnlocked ? codableSettings : .null
-                ]))
-            } else {
-                reply(.dictionary(["isMonitoring": .bool(monitor.isMonitoring), "sessions": .array([]), "alerts": .array([])]))
-            }
+            let alerts = monitor.activeAlerts.filter { !$0.dismissed }
+            reply(.dictionary([
+                "isMonitoring": .bool(monitor.isMonitoring),
+                "sessions": AnyCodableValue.encodeValue(monitor.trackedSessions) ?? .array([]),
+                "alerts": AnyCodableValue.encodeValue(alerts) ?? .array([]),
+                "auditLog": store.isUnlocked ? (AnyCodableValue.encodeValue(monitor.auditLog) ?? .array([])) : .array([]),
+                "settings": store.isUnlocked ? (AnyCodableValue.encodeValue(store.settings) ?? .null) : .null
+            ]))
+
+        case "session.syncWithVault":
+            SessionMonitorService.shared.syncWithVault()
+            reply(.dictionary(["success": .bool(true)]))
 
         case "session.reportEvent":
             guard store.isUnlocked else {
@@ -994,13 +1706,32 @@ public final class IPCServer: ObservableObject {
             }
 
         default:
-            sendError(on: connection, id: reqId, code: -32601, message: "Method not found: \(method)", isHttp: isHttp)
+            replyError(-32601, "Method not found: \(method)")
         }
     }
 
-    private func sendResult(on connection: NWConnection, id: AnyCodableValue?, result: AnyCodableValue, isHttp: Bool = false) {
+    private func sendResult(on transport: RpcTransport, id: AnyCodableValue?, result: AnyCodableValue) {
         let resp = JsonRpcResponse(jsonrpc: "2.0", id: id, result: result, error: nil)
         if let data = try? JSONEncoder().encode(resp) {
+            sendEncodedPayload(data, on: transport)
+        }
+    }
+
+    private func sendError(on transport: RpcTransport, id: AnyCodableValue?, code: Int, message: String) {
+        let resp = JsonRpcResponse(
+            jsonrpc: "2.0",
+            id: id,
+            result: nil,
+            error: JsonRpcError(code: code, message: message)
+        )
+        if let data = try? JSONEncoder().encode(resp) {
+            sendEncodedPayload(data, on: transport)
+        }
+    }
+
+    private func sendEncodedPayload(_ data: Data, on transport: RpcTransport) {
+        switch transport {
+        case .nw(let connection, let isHttp):
             if isHttp {
                 let header = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: POST, GET, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nAccess-Control-Allow-Private-Network: true\r\nContent-Length: \(data.count)\r\nConnection: close\r\n\r\n"
                 var fullData = header.data(using: .utf8) ?? Data()
@@ -1013,28 +1744,11 @@ public final class IPCServer: ObservableObject {
                 fullData.append(UInt8(ascii: "\n"))
                 connection.send(content: fullData, completion: .contentProcessed({ _ in }))
             }
-        }
-    }
-
-    private func sendError(on connection: NWConnection, id: AnyCodableValue?, code: Int, message: String, isHttp: Bool = false) {
-        let resp = JsonRpcResponse(
-            jsonrpc: "2.0",
-            id: id,
-            result: nil,
-            error: JsonRpcError(code: code, message: message)
-        )
-        if let data = try? JSONEncoder().encode(resp) {
-            if isHttp {
-                let header = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: POST, GET, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nAccess-Control-Allow-Private-Network: true\r\nContent-Length: \(data.count)\r\nConnection: close\r\n\r\n"
-                var fullData = header.data(using: .utf8) ?? Data()
-                fullData.append(data)
-                connection.send(content: fullData, completion: .contentProcessed({ _ in
-                    connection.cancel()
-                }))
-            } else {
-                var fullData = data
-                fullData.append(UInt8(ascii: "\n"))
-                connection.send(content: fullData, completion: .contentProcessed({ _ in }))
+        case .unix(let fd, let writeLock):
+            var fullData = data
+            fullData.append(UInt8(ascii: "\n"))
+            unixClientQueue.async {
+                _ = Self.writeAll(to: fd, data: fullData, lock: writeLock)
             }
         }
     }
@@ -1049,10 +1763,59 @@ public final class IPCServer: ObservableObject {
         let bridgeScriptURL = kloakDir.appendingPathComponent("kloak-native-bridge.sh")
         let pythonBridge = """
         #!/usr/bin/env python3
-        import sys, socket, struct
+        import os, sys, socket, struct, subprocess, time
 
         PORT = 53152
         HOST = '127.0.0.1'
+        SOCK_PATH = os.path.expanduser('~/.kloak/kloak.sock')
+        HELPER_CANDIDATES = [
+            os.path.expanduser('~/Library/Application Support/Kloak/KloakHelper.app'),
+            '/Applications/Kloak.app/Contents/Helpers/KloakHelper.app',
+            '/Applications/KloakHelper.app',
+        ]
+
+        def connect_helper(timeout=5.0):
+            if os.path.exists(SOCK_PATH):
+                try:
+                    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    s.settimeout(timeout)
+                    s.connect(SOCK_PATH)
+                    return s
+                except Exception:
+                    try:
+                        s.close()
+                    except Exception:
+                        pass
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.settimeout(timeout)
+            s.connect((HOST, PORT))
+            return s
+
+        def ensure_helper_started():
+            try:
+                uid = os.getuid()
+                plist = os.path.expanduser('~/Library/LaunchAgents/com.kloak.helper.plist')
+                if os.path.exists(plist):
+                    subprocess.run(['launchctl', 'bootstrap', f'gui/{uid}', plist], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5)
+                    subprocess.run(['launchctl', 'kickstart', f'gui/{uid}/com.kloak.helper'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5)
+            except Exception:
+                pass
+            for candidate in HELPER_CANDIDATES:
+                if os.path.exists(candidate):
+                    try:
+                        subprocess.Popen(['open', '-gj', candidate], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        break
+                    except Exception:
+                        pass
+            deadline = time.time() + 2.5
+            while time.time() < deadline:
+                try:
+                    s = connect_helper(timeout=0.5)
+                    s.settimeout(15.0)
+                    return s
+                except Exception:
+                    time.sleep(0.12)
+            return None
 
         def main():
             while True:
@@ -1064,10 +1827,15 @@ public final class IPCServer: ObservableObject {
                 if not raw_msg or len(raw_msg) < length:
                     break
 
+                s = None
                 try:
-                    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                    s.settimeout(5.0)
-                    s.connect((HOST, PORT))
+                    try:
+                        s = connect_helper(timeout=15.0)
+                    except Exception:
+                        s = ensure_helper_started()
+                        if s is None:
+                            raise RuntimeError('Kloak Core Helper is not running and could not be started.')
+
                     s.sendall(raw_msg + b'\\n')
 
                     resp_data = b''
@@ -1079,6 +1847,7 @@ public final class IPCServer: ObservableObject {
                         if b'\\n' in resp_data:
                             break
                     s.close()
+                    s = None
 
                     resp_msg = resp_data.strip()
                     if resp_msg:
@@ -1086,7 +1855,12 @@ public final class IPCServer: ObservableObject {
                         sys.stdout.buffer.write(out_header + resp_msg)
                         sys.stdout.buffer.flush()
                 except Exception as e:
-                    err_json = f'{{"jsonrpc":"2.0","error":{{"code":-32000,"message":"Kloak desktop app not reachable: {str(e)}"}}}}'.encode('utf-8')
+                    if s is not None:
+                        try:
+                            s.close()
+                        except Exception:
+                            pass
+                    err_json = f'{{"jsonrpc":"2.0","error":{{"code":-32000,"message":"Kloak Core Helper not reachable: {str(e)}"}}}}'.encode('utf-8')
                     out_header = struct.pack('<I', len(err_json))
                     sys.stdout.buffer.write(out_header + err_json)
                     sys.stdout.buffer.flush()

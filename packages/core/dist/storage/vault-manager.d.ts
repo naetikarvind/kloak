@@ -108,6 +108,7 @@ export declare class VaultManager {
     private ensureUnlocked;
     private save;
     private loadVaultFileFromDisk;
+    static resolveTargetVaultPath(vaultPath: string): string;
     private writeVaultFileToDisk;
     touchActivity(): void;
     private resetAutoLockTimer;

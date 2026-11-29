@@ -47,6 +47,7 @@ const core_1 = require("@kloak/core");
 const socket_server_1 = require("../ipc/socket-server");
 exports.NATIVE_HOST_NAME = 'app.kloak.native';
 const IPC_PORT = 53152;
+const SOCKET_PATH = path.join((0, core_1.getDefaultVaultDir)(), 'kloak.sock');
 class NativeMessagingHost {
     fallbackVault = null;
     fallbackServer = null;
@@ -108,28 +109,38 @@ class NativeMessagingHost {
             });
         }
     }
-    async tryForwardToDaemon(request) {
+    tryConnectTransport(useSocket, request) {
         return new Promise((resolve) => {
-            const client = new net.Socket();
+            if (useSocket && (process.platform === 'win32' || !fs.existsSync(SOCKET_PATH))) {
+                resolve(false);
+                return;
+            }
+            const client = useSocket
+                ? net.createConnection(SOCKET_PATH)
+                : net.createConnection(IPC_PORT, '127.0.0.1');
             let responseData = '';
             let isResolved = false;
-            client.setTimeout(2000);
-            client.connect(IPC_PORT, '127.0.0.1', () => {
+            client.setTimeout(30000);
+            client.on('connect', () => {
                 client.write(JSON.stringify(request) + '\n');
             });
             client.on('data', (data) => {
                 responseData += data.toString();
-                try {
-                    const parsed = JSON.parse(responseData);
-                    this.sendMessage(parsed);
-                    client.destroy();
-                    if (!isResolved) {
-                        isResolved = true;
-                        resolve(true);
+                const nlIdx = responseData.indexOf('\n');
+                if (nlIdx !== -1 || responseData.trim().endsWith('}')) {
+                    try {
+                        const payload = nlIdx !== -1 ? responseData.slice(0, nlIdx) : responseData;
+                        const parsed = JSON.parse(payload);
+                        this.sendMessage(parsed);
+                        client.destroy();
+                        if (!isResolved) {
+                            isResolved = true;
+                            resolve(true);
+                        }
                     }
-                }
-                catch {
-                    // Wait for full JSON payload
+                    catch {
+                        // Wait for full JSON payload
+                    }
                 }
             });
             client.on('error', () => {
@@ -148,17 +159,41 @@ class NativeMessagingHost {
             });
         });
     }
+    async tryForwardToDaemon(request) {
+        if (await this.tryConnectTransport(true, request)) {
+            return true;
+        }
+        return this.tryConnectTransport(false, request);
+    }
     spawnBackgroundDaemon() {
-        // On macOS, if Kloak.app is installed or running, DO NOT spawn a background node daemon!
-        // Spawning a background node daemon creates a rogue process that hijacks port 53152.
+        // On macOS, launch ONLY the headless Core Helper (KloakHelper.app) or LaunchAgent —
+        // never open the full Kloak.app GUI window just to service a browser extension request.
         if (process.platform === 'darwin') {
-            const macAppPath = '/Applications/Kloak.app';
-            if (fs.existsSync(macAppPath)) {
+            const uid = typeof process.getuid === 'function' ? process.getuid() : '';
+            const plistPath = path.join(os.homedir(), 'Library', 'LaunchAgents', 'com.kloak.helper.plist');
+            if (fs.existsSync(plistPath)) {
                 try {
-                    childProcess.spawn('open', ['-g', macAppPath], { detached: true, stdio: 'ignore' }).unref();
+                    childProcess.spawn('launchctl', ['kickstart', `gui/${uid}/com.kloak.helper`], {
+                        detached: true,
+                        stdio: 'ignore'
+                    }).unref();
+                    return;
                 }
                 catch { }
-                return;
+            }
+            const helperCandidates = [
+                path.join(os.homedir(), 'Library', 'Application Support', 'Kloak', 'KloakHelper.app'),
+                '/Applications/Kloak.app/Contents/Helpers/KloakHelper.app',
+                '/Applications/KloakHelper.app'
+            ];
+            for (const helperApp of helperCandidates) {
+                if (fs.existsSync(helperApp)) {
+                    try {
+                        childProcess.spawn('open', ['-gj', helperApp], { detached: true, stdio: 'ignore' }).unref();
+                    }
+                    catch { }
+                    return;
+                }
             }
         }
         try {
