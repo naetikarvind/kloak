@@ -2479,14 +2479,26 @@
       }
     });
   }
+  function ensureShadowStyle(root, id, css, prepend = false) {
+    if (root.getElementById(id)) return;
+    const styleTag = document.createElement("style");
+    styleTag.id = id;
+    styleTag.textContent = css;
+    if (prepend && root.firstChild) {
+      root.insertBefore(styleTag, root.firstChild);
+    } else {
+      root.appendChild(styleTag);
+    }
+  }
   function ensureShadowRoot() {
-    if (!shadowHost) {
+    if (!shadowHost || !shadowHost.isConnected || !shadowRoot) {
       shadowHost = document.createElement("div");
       shadowHost.id = "kloak-autofill-root";
       shadowHost.style.cssText = "all: initial; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647;";
       document.documentElement.appendChild(shadowHost);
       shadowRoot = shadowHost.attachShadow({ mode: "open" });
     }
+    ensureShadowStyle(shadowRoot, "kloak-popup-style", POPUP_STYLES, true);
     return shadowRoot;
   }
   function generateRandomPassword(length = 18) {
@@ -3458,11 +3470,7 @@
     const { top, left } = calculatePopupPosition(rect, estimatedHeight);
     container.style.top = `${top}px`;
     container.style.left = `${left}px`;
-    if (!root.querySelector("style")) {
-      const styleTag = document.createElement("style");
-      styleTag.textContent = POPUP_STYLES;
-      root.appendChild(styleTag);
-    }
+    ensureShadowStyle(root, "kloak-popup-style", POPUP_STYLES, true);
     const hostname = window.location.hostname.replace(/^www\./, "");
     if (!currentGeneratedPassword) {
       currentGeneratedPassword = generateRandomPassword(currentPasswordLength);
@@ -3483,7 +3491,7 @@
     header.className = "kloak-header";
     header.innerHTML = `
     <div class="kloak-brand">
-      ${renderKloakLogoSvg("kloak-brand-icon")}
+      ${renderKloakLogoSvg("kloak-brand-icon", 16)}
       <span>Kloak (${hostname})</span>
     </div>
     <button class="kloak-close-btn" id="kloak-btn-close" title="Close (Esc)">\u2715</button>
@@ -4428,12 +4436,7 @@
         saveDismissTimer = null;
       }
     }
-    if (!root.querySelector("#kloak-save-bar-style")) {
-      const st = document.createElement("style");
-      st.id = "kloak-save-bar-style";
-      st.textContent = SAVE_BAR_STYLES;
-      root.appendChild(st);
-    }
+    ensureShadowStyle(root, "kloak-save-bar-style", SAVE_BAR_STYLES);
     const isUpdate = opts.action === "update_password";
     const titleText = isUpdate ? `Update saved password?` : `Save login to Kloak?`;
     const subtitleText = isUpdate ? `${opts.domain} \xB7 ${opts.username || "Password changed"}` : `${opts.domain}${opts.username ? ` \xB7 ${opts.username}` : ""}`;
@@ -4816,12 +4819,7 @@
   function showSessionAlertBar(alert, session) {
     if (!alert) return;
     const root = ensureShadowRoot();
-    if (!root.querySelector("#kloak-session-bar-style")) {
-      const st = document.createElement("style");
-      st.id = "kloak-session-bar-style";
-      st.textContent = SESSION_BAR_STYLES;
-      root.appendChild(st);
-    }
+    ensureShadowStyle(root, "kloak-session-bar-style", SESSION_BAR_STYLES);
     dismissSessionAlertBar();
     savePageFormDraft();
     const isExpired = alert.severity === "expired" || alert.severity === "security_revoked";

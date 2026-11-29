@@ -171,4 +171,12 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
         const paths = (0, platform_js_1.getHelperServicePaths)('/Users/tester');
         assert.ok(paths.socketPath.endsWith('kloak.sock'));
     });
+    (0, node_test_1.it)('scopes browser extension Shadow DOM style injection by unique style IDs', () => {
+        const contentTsPath = path.resolve(__dirname, '../../browser-extension/src/content.ts');
+        const contentSource = fs.readFileSync(contentTsPath, 'utf-8');
+        assert.strictEqual(contentSource.includes("root.querySelector('style')"), false);
+        assert.ok(contentSource.includes("ensureShadowStyle(shadowRoot, 'kloak-popup-style', POPUP_STYLES, true)"));
+        assert.ok(contentSource.includes("ensureShadowStyle(root, 'kloak-save-bar-style', SAVE_BAR_STYLES)"));
+        assert.ok(contentSource.includes("ensureShadowStyle(root, 'kloak-session-bar-style', SESSION_BAR_STYLES)"));
+    });
 });

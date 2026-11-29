@@ -495,15 +495,28 @@ function handleTotpSync(totpSecret?: string, targetInput?: HTMLInputElement) {
 }
 
 // ── Shadow DOM Container ──
+function ensureShadowStyle(root: ShadowRoot, id: string, css: string, prepend: boolean = false): void {
+  if (root.getElementById(id)) return;
+  const styleTag = document.createElement('style');
+  styleTag.id = id;
+  styleTag.textContent = css;
+  if (prepend && root.firstChild) {
+    root.insertBefore(styleTag, root.firstChild);
+  } else {
+    root.appendChild(styleTag);
+  }
+}
+
 function ensureShadowRoot(): ShadowRoot {
-  if (!shadowHost) {
+  if (!shadowHost || !shadowHost.isConnected || !shadowRoot) {
     shadowHost = document.createElement('div');
     shadowHost.id = 'kloak-autofill-root';
     shadowHost.style.cssText = 'all: initial; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647;';
     document.documentElement.appendChild(shadowHost);
     shadowRoot = shadowHost.attachShadow({ mode: 'open' });
   }
-  return shadowRoot!;
+  ensureShadowStyle(shadowRoot, 'kloak-popup-style', POPUP_STYLES, true);
+  return shadowRoot;
 }
 
 // ── Password Generator Helper ──
@@ -1562,12 +1575,8 @@ function buildPopupUI(items: any[], input: HTMLInputElement, isUnlocked: boolean
   container.style.top = `${top}px`;
   container.style.left = `${left}px`;
 
-  // Inject Styles once
-  if (!root.querySelector('style')) {
-    const styleTag = document.createElement('style');
-    styleTag.textContent = POPUP_STYLES;
-    root.appendChild(styleTag);
-  }
+  // Inject Styles with dedicated ID (never match bar-specific <style> elements)
+  ensureShadowStyle(root, 'kloak-popup-style', POPUP_STYLES, true);
 
   const hostname = window.location.hostname.replace(/^www\./, '');
   if (!currentGeneratedPassword) {
@@ -1592,7 +1601,7 @@ function buildPopupUI(items: any[], input: HTMLInputElement, isUnlocked: boolean
   header.className = 'kloak-header';
   header.innerHTML = `
     <div class="kloak-brand">
-      ${renderKloakLogoSvg('kloak-brand-icon')}
+      ${renderKloakLogoSvg('kloak-brand-icon', 16)}
       <span>Kloak (${hostname})</span>
     </div>
     <button class="kloak-close-btn" id="kloak-btn-close" title="Close (Esc)">✕</button>
@@ -2635,12 +2644,7 @@ function showSaveBar(opts: {
   }
 
   // Inject styles once
-  if (!root.querySelector('#kloak-save-bar-style')) {
-    const st = document.createElement('style');
-    st.id = 'kloak-save-bar-style';
-    st.textContent = SAVE_BAR_STYLES;
-    root.appendChild(st);
-  }
+  ensureShadowStyle(root, 'kloak-save-bar-style', SAVE_BAR_STYLES);
 
   const isUpdate = opts.action === 'update_password';
   const titleText = isUpdate
@@ -3089,12 +3093,7 @@ function dismissSessionAlertBar() {
 function showSessionAlertBar(alert: any, session: any) {
   if (!alert) return;
   const root = ensureShadowRoot();
-  if (!root.querySelector('#kloak-session-bar-style')) {
-    const st = document.createElement('style');
-    st.id = 'kloak-session-bar-style';
-    st.textContent = SESSION_BAR_STYLES;
-    root.appendChild(st);
-  }
+  ensureShadowStyle(root, 'kloak-session-bar-style', SESSION_BAR_STYLES);
 
   dismissSessionAlertBar();
   savePageFormDraft();
