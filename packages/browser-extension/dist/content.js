@@ -2034,6 +2034,22 @@
   }
 
   // src/session-guardian.ts
+  var LOGIN_PAGE_PATH_PATTERN = /\/(login|signin|sign-in|log-in|auth\/login|auth\/signin|sso\/login|register|signup|sign-up|forgot-password|reset-password)(\/|$|\?|#)/i;
+  var LOGIN_SUBDOMAIN_PATTERN = /^(login|signin|sign-in|log-in|sso)\./i;
+  function isLoginPageUrl(urlStr) {
+    try {
+      const parsed = new URL(urlStr);
+      return LOGIN_PAGE_PATH_PATTERN.test(parsed.pathname) || LOGIN_SUBDOMAIN_PATTERN.test(parsed.hostname);
+    } catch {
+      return LOGIN_PAGE_PATH_PATTERN.test(urlStr);
+    }
+  }
+  function shouldSuppressSessionAlert(params) {
+    if (isLoginPageUrl(params.url)) return true;
+    if (params.isPendingSignIn && (params.hasPasswordForm || params.hasVerificationStep)) return true;
+    if ((params.hasPasswordForm || params.hasVerificationStep) && !params.wasAuthed) return true;
+    return false;
+  }
   function tryExtractJwtExpMs(rawValue) {
     if (!rawValue || typeof rawValue !== "string") return null;
     const trimmed = rawValue.trim().replace(/^Bearer\s+/i, "");
@@ -2440,12 +2456,12 @@
       handleTotpSync(totpSecret, activeInput);
     }
     if (username && password) {
-      markSiteAuthenticated();
+      markSignInAttemptStarted();
       showToastNotification(`\u2728 Filled username (${username}) and password!`);
     } else if (username && !isTargetOtp && !isTargetRecovery) {
       showToastNotification(`\u{1F464} Filled username (${username})`);
     } else if (password && !isTargetOtp && !isTargetRecovery) {
-      markSiteAuthenticated();
+      markSignInAttemptStarted();
       showToastNotification(`\u{1F511} Filled password`);
     }
   }
@@ -4633,14 +4649,18 @@
       }
       sendResponse({ success: true });
     } else if (message.type === "SESSION_STATUS_ALERT") {
-      showSessionAlertBar(message.alert, message.session);
-      dispatchWebAppSessionUpdate("kloak:session-state", {
-        status: message.alert?.severity || message.session?.status || "expiring",
-        domain: message.session?.domain,
-        expiresAt: message.session?.expiresAt,
-        secondsRemaining: message.alert?.secondsRemaining ?? 0,
-        reauthMode: message.session?.reauthMode
-      });
+      if (isCurrentlySigningIn()) {
+        dismissSessionAlertBar();
+      } else {
+        showSessionAlertBar(message.alert, message.session);
+        dispatchWebAppSessionUpdate("kloak:session-state", {
+          status: message.alert?.severity || message.session?.status || "expiring",
+          domain: message.session?.domain,
+          expiresAt: message.session?.expiresAt,
+          secondsRemaining: message.alert?.secondsRemaining ?? 0,
+          reauthMode: message.session?.reauthMode
+        });
+      }
       sendResponse({ success: true });
     } else if (message.type === "SESSION_RENEWED") {
       dismissSessionAlertBar();
@@ -4733,10 +4753,84 @@
     } catch {
     }
   }
+  var PENDING_SIGNIN_TTL_MS = 10 * 6e4;
+  function hasSiteAuthedFlag(domain) {
+    try {
+      return sessionStorage.getItem(`kloak_site_authed_${domain}`) === "1";
+    } catch {
+      return false;
+    }
+  }
+  function hasPendingSignInFlag(domain) {
+    try {
+      const raw = sessionStorage.getItem(`kloak_login_pending_${domain}`);
+      if (!raw) return false;
+      const ts = parseInt(raw, 10);
+      if (!Number.isFinite(ts) || Date.now() - ts > PENDING_SIGNIN_TTL_MS) {
+        sessionStorage.removeItem(`kloak_login_pending_${domain}`);
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function getSignInPageSignals() {
+    const ctx = analyzePageContext();
+    const hasPasswordForm = getAllCredentialInputs().some(
+      (i) => (i.type || "").toLowerCase() === "password" && (i.autocomplete || "").toLowerCase() !== "new-password"
+    );
+    const hasVerificationStep = ctx.hasOtpField || ctx.hasRecoveryField;
+    return { ctx, hasPasswordForm, hasVerificationStep };
+  }
+  function isCurrentlySigningIn() {
+    const domain = extractDomainHost(window.location.href);
+    const { hasPasswordForm, hasVerificationStep } = getSignInPageSignals();
+    return shouldSuppressSessionAlert({
+      url: window.location.href,
+      hasPasswordForm,
+      hasVerificationStep,
+      wasAuthed: hasSiteAuthedFlag(domain),
+      isPendingSignIn: hasPendingSignInFlag(domain)
+    });
+  }
+  var lastSignInNotifyAt = 0;
+  function markSignInAttemptStarted() {
+    const domain = extractDomainHost(window.location.href);
+    if (!domain) return;
+    try {
+      sessionStorage.setItem(`kloak_login_pending_${domain}`, String(Date.now()));
+      sessionStorage.removeItem(`kloak_site_authed_${domain}`);
+    } catch {
+    }
+    dismissSessionAlertBar();
+    const now = Date.now();
+    if (now - lastSignInNotifyAt < 3e3) return;
+    lastSignInNotifyAt = now;
+    chrome.runtime.sendMessage({
+      type: "SIGNIN_IN_PROGRESS",
+      domain,
+      url: window.location.href
+    }, () => {
+    });
+  }
+  function promotePendingSignInIfAuthenticated() {
+    const domain = extractDomainHost(window.location.href);
+    if (!domain || !hasPendingSignInFlag(domain)) return;
+    if (isLoginPageUrl(window.location.href)) return;
+    const { hasPasswordForm, hasVerificationStep } = getSignInPageSignals();
+    if (hasPasswordForm || hasVerificationStep) return;
+    try {
+      sessionStorage.removeItem(`kloak_login_pending_${domain}`);
+    } catch {
+    }
+    markSiteAuthenticated();
+  }
   function markSiteAuthenticated() {
     const domain = extractDomainHost(window.location.href);
     if (!domain) return;
     try {
+      sessionStorage.removeItem(`kloak_login_pending_${domain}`);
       sessionStorage.setItem(`kloak_site_authed_${domain}`, "1");
     } catch {
     }
@@ -4817,7 +4911,10 @@
     }
   }
   function showSessionAlertBar(alert, session) {
-    if (!alert) return;
+    if (!alert || isCurrentlySigningIn()) {
+      dismissSessionAlertBar();
+      return;
+    }
     const root = ensureShadowRoot();
     ensureShadowStyle(root, "kloak-session-bar-style", SESSION_BAR_STYLES);
     dismissSessionAlertBar();
@@ -4888,7 +4985,7 @@
     });
   }
   function scanPageTokenAndMetaSignals() {
-    if (!window.location.protocol.startsWith("http")) return;
+    if (!window.location.protocol.startsWith("http") || isCurrentlySigningIn()) return;
     const domain = extractDomainHost(window.location.href);
     const metaEl = document.querySelector('meta[name="kloak-session-expires"]') || document.querySelector('meta[name="session-expires-at"]');
     if (metaEl) {
@@ -4937,16 +5034,13 @@
   function checkLoginRedirectOrExpiredPage() {
     if (!window.location.protocol.startsWith("http")) return;
     const domain = extractDomainHost(window.location.href);
-    let wasAuthed = false;
-    try {
-      wasAuthed = sessionStorage.getItem(`kloak_site_authed_${domain}`) === "1";
-    } catch {
-    }
+    const wasAuthed = hasSiteAuthedFlag(domain);
+    const isPendingSignIn = hasPendingSignInFlag(domain);
     const credInputs = getAllCredentialInputs();
     const hasPassword = credInputs.some((i) => (i.type || "").toLowerCase() === "password");
     const bodySnippet = (document.title + " " + (document.body?.innerText || "").slice(0, 1500)).toLowerCase();
     const explicitTimeoutText = /(your\s+session\s+(has\s+)?(expired|timed?\s*out)|you\s+(have\s+been|were)\s+logged\s+out|inactivity\s+timeout)/i.test(bodySnippet);
-    if (hasPassword && (explicitTimeoutText || wasAuthed && /\/(login|signin|sign-in|session-expired|auth)(\/|$|\?)/i.test(window.location.pathname))) {
+    if (hasPassword && wasAuthed && !isPendingSignIn && explicitTimeoutText) {
       chrome.runtime.sendMessage({
         type: "REPORT_WEBAPP_SESSION",
         url: window.location.href,
@@ -4996,8 +5090,21 @@
         ttlSeconds: typeof d.ttlSeconds === "number" ? d.ttlSeconds : void 0
       });
     });
+    document.addEventListener("input", (evt) => {
+      const target = evt.target;
+      if (target instanceof HTMLInputElement && (target.type || "").toLowerCase() === "password" && (target.autocomplete || "").toLowerCase() !== "new-password") {
+        markSignInAttemptStarted();
+      }
+    }, true);
+    document.addEventListener("submit", (evt) => {
+      const form = evt.target;
+      if (form && form.querySelector('input[type="password"]')) {
+        markSignInAttemptStarted();
+      }
+    }, true);
     let lastHeartbeatSent = 0;
     const sendActivityHeartbeat = () => {
+      if (isCurrentlySigningIn()) return;
       const now = Date.now();
       if (now - lastHeartbeatSent < 45e3) return;
       lastHeartbeatSent = now;
@@ -5007,9 +5114,13 @@
     document.addEventListener("click", sendActivityHeartbeat, { passive: true });
     document.addEventListener("keydown", sendActivityHeartbeat, { passive: true });
     setTimeout(() => {
+      promotePendingSignInIfAuthenticated();
       scanPageTokenAndMetaSignals();
       checkLoginRedirectOrExpiredPage();
     }, 600);
+    setInterval(() => {
+      promotePendingSignInIfAuthenticated();
+    }, 2500);
   }
   initWebAppSessionMonitor();
   checkThreatShield();

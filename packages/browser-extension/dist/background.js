@@ -1031,7 +1031,8 @@
   };
   var IGNORED_COOKIE_PATTERN = /^(_ga|_gid|_gat|_fbp|_fbc|_hj|_clck|_clsk|amplitude|mixpanel|intercom|crisp|hubspot|ajs_|optimizely|segment)/i;
   var AUTH_COOKIE_PATTERN = /(^|[._-])(sess|session|sessionid|phpsessid|jsessionid|asp\.net_sessionid|connect\.sid|auth|auth_token|access_token|id_token|refresh_token|jwt|logged_in|gh_sess|user_session|remember_user|next-auth\.session|__session|__host-session)($|[._-])/i;
-  var LOGIN_PAGE_PATH_PATTERN = /\/(login|signin|sign-in|log-in|auth\/login|register|signup|sign-up|forgot-password|reset-password)(\/|$|\?|#)/i;
+  var LOGIN_PAGE_PATH_PATTERN = /\/(login|signin|sign-in|log-in|auth\/login|auth\/signin|sso\/login|register|signup|sign-up|forgot-password|reset-password)(\/|$|\?|#)/i;
+  var LOGIN_SUBDOMAIN_PATTERN = /^(login|signin|sign-in|log-in|sso)\./i;
   function isAuthSessionCookie(cookieName) {
     if (!cookieName || IGNORED_COOKIE_PATTERN.test(cookieName)) return false;
     return AUTH_COOKIE_PATTERN.test(cookieName);
@@ -1039,7 +1040,7 @@
   function isLoginPageUrl(urlStr) {
     try {
       const parsed = new URL(urlStr);
-      return LOGIN_PAGE_PATH_PATTERN.test(parsed.pathname);
+      return LOGIN_PAGE_PATH_PATTERN.test(parsed.pathname) || LOGIN_SUBDOMAIN_PATTERN.test(parsed.hostname);
     } catch {
       return LOGIN_PAGE_PATH_PATTERN.test(urlStr);
     }
@@ -1471,7 +1472,7 @@
       expiresAt = new Date(nowMs + signal.ttlSeconds * 1e3).toISOString();
     } else if (!expiresAt && signal.status !== "expired" && existing?.expiresAt) {
       expiresAt = existing.expiresAt;
-    } else if (!expiresAt && signal.status !== "expired" && matchedItem?.oauth?.expiresAt) {
+    } else if (!expiresAt && signal.status !== "expired" && matchedItem?.oauth?.expiresAt && (signal.source === "oauth_token" || Date.parse(matchedItem.oauth.expiresAt) > nowMs)) {
       expiresAt = matchedItem.oauth.expiresAt;
     } else if (!expiresAt && signal.status !== "expired" && policy?.sessionTtlMinutes && policy.sessionTtlMinutes > 0) {
       expiresAt = new Date(nowMs + policy.sessionTtlMinutes * 6e4).toISOString();
@@ -1632,8 +1633,9 @@
       const tabs = await chrome.tabs.query({});
       for (const tab of tabs) {
         if (!tab.id || !tab.url) continue;
+        if (payload?.type === "SESSION_STATUS_ALERT" && isLoginPageUrl(tab.url)) continue;
         const tabDomain = extractDomainHost(tab.url);
-        if (tabDomain === domain || tabDomain.endsWith("." + domain) || domain.endsWith("." + tabDomain)) {
+        if (domainsMatch(tabDomain, domain)) {
           chrome.tabs.sendMessage(tab.id, payload).catch(() => {
           });
         }
@@ -2486,6 +2488,38 @@
           } catch (err) {
             sendResponse({ success: false, error: err?.message || "fetch_failed" });
           }
+          break;
+        }
+        case "SIGNIN_IN_PROGRESS": {
+          const rawDomain = (message.domain || extractDomainHost(message.url || sender.tab?.url || "")).toLowerCase();
+          if (rawDomain) {
+            for (const [alertKey, alert] of Array.from(sessionAlerts.entries())) {
+              if (domainsMatch(alert.domain, rawDomain)) {
+                sessionAlerts.delete(alertKey);
+                deliveredBrowserNotificationIds.delete(alertKey);
+                const notifId = `kloak-session-${alertKey}`;
+                browserNotificationTargets.delete(notifId);
+                try {
+                  chrome.notifications?.clear(notifId, () => {
+                  });
+                } catch {
+                }
+              }
+            }
+            for (const [sid, s] of Array.from(sessionRegistry.entries())) {
+              if (domainsMatch(s.domain, rawDomain) && (s.status === "expired" || s.status === "revoked" || s.source === "login_redirect")) {
+                sessionRegistry.delete(sid);
+                sendNativeRequest("session.remove", { sessionId: sid }).catch(() => {
+                });
+              }
+            }
+            await persistSessionsToStorage();
+            if (sender.tab?.id && sender.tab.url) {
+              updateBadgeForTab(sender.tab.id, sender.tab.url).catch(() => {
+              });
+            }
+          }
+          sendResponse({ success: true });
           break;
         }
         case "REPORT_WEBAPP_SESSION": {

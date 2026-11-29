@@ -439,7 +439,7 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
       Object,
     });
 
-    const { isAuthSessionCookie, isLoginPageUrl, domainsMatch } = mod.exports;
+    const { isAuthSessionCookie, isLoginPageUrl, domainsMatch, shouldSuppressSessionAlert } = mod.exports;
 
     // Non-auth noise cookies must NOT create sessions
     assert.strictEqual(isAuthSessionCookie('__Secure-ENID'), false);
@@ -454,19 +454,55 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
     assert.strictEqual(isAuthSessionCookie('connect.sid'), true);
     assert.strictEqual(isAuthSessionCookie('access_token'), true);
 
-    // Login URLs must be detected so login pages do not create phantom sessions
+    // Login URLs & auth subdomains must be detected so login pages do not create phantom sessions or pop up overlays
     assert.strictEqual(isLoginPageUrl('https://entrar.in/login/login'), true);
     assert.strictEqual(isLoginPageUrl('https://accounts.google.com/v3/signin'), true);
+    assert.strictEqual(isLoginPageUrl('https://login.live.com/'), true);
+    assert.strictEqual(isLoginPageUrl('https://signin.autodesk.com/'), true);
     assert.strictEqual(isLoginPageUrl('https://github.com/settings/profile'), false);
+    assert.strictEqual(isLoginPageUrl('https://example.com/settings/2fa'), false);
+
+    // Session overlay suppression while user is signing in
+    assert.strictEqual(
+      shouldSuppressSessionAlert({ url: 'https://entrar.in/login/login', hasPasswordForm: true, wasAuthed: true }),
+      true
+    );
+    assert.strictEqual(
+      shouldSuppressSessionAlert({ url: 'https://portal.example.com/', hasPasswordForm: true, wasAuthed: false }),
+      true
+    );
+    assert.strictEqual(
+      shouldSuppressSessionAlert({
+        url: 'https://portal.example.com/',
+        hasPasswordForm: true,
+        wasAuthed: true,
+        isPendingSignIn: true,
+      }),
+      true
+    );
+    assert.strictEqual(
+      shouldSuppressSessionAlert({
+        url: 'https://app.example.com/dashboard',
+        hasPasswordForm: false,
+        wasAuthed: true,
+        isPendingSignIn: false,
+      }),
+      false
+    );
 
     // Subdomain matching for tab reconciliation
     assert.strictEqual(domainsMatch('mail.google.com', 'google.com'), true);
     assert.strictEqual(domainsMatch('github.com', 'gitlab.com'), false);
 
-    // Verify background worker registers tab removal & reconciliation hooks
+    // Verify background worker & content script wire sign-in suppression and tab removal hooks
     const backgroundPath = path.resolve(__dirname, '../../browser-extension/src/background.ts');
     const backgroundSrc = fs.readFileSync(backgroundPath, 'utf8');
     assert.ok(backgroundSrc.includes('chrome.tabs.onRemoved.addListener'));
     assert.ok(backgroundSrc.includes('reconcileSessionsWithOpenTabs'));
+    assert.ok(backgroundSrc.includes("case 'SIGNIN_IN_PROGRESS'"));
+    const contentPath = path.resolve(__dirname, '../../browser-extension/src/content.ts');
+    const contentSrc = fs.readFileSync(contentPath, 'utf8');
+    assert.ok(contentSrc.includes('markSignInAttemptStarted'));
+    assert.ok(contentSrc.includes('shouldSuppressSessionAlert'));
   });
 });

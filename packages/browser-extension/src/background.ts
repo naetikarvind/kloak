@@ -371,7 +371,12 @@ async function processSessionSignal(signal: {
     expiresAt = new Date(nowMs + signal.ttlSeconds * 1000).toISOString();
   } else if (!expiresAt && signal.status !== 'expired' && existing?.expiresAt) {
     expiresAt = existing.expiresAt;
-  } else if (!expiresAt && signal.status !== 'expired' && matchedItem?.oauth?.expiresAt) {
+  } else if (
+    !expiresAt &&
+    signal.status !== 'expired' &&
+    matchedItem?.oauth?.expiresAt &&
+    (signal.source === 'oauth_token' || Date.parse(matchedItem.oauth.expiresAt) > nowMs)
+  ) {
     expiresAt = matchedItem.oauth.expiresAt;
   } else if (!expiresAt && signal.status !== 'expired' && policy?.sessionTtlMinutes && policy.sessionTtlMinutes > 0) {
     expiresAt = new Date(nowMs + policy.sessionTtlMinutes * 60_000).toISOString();
@@ -584,8 +589,9 @@ async function broadcastToDomainTabs(domain: string, payload: any): Promise<void
     const tabs = await chrome.tabs.query({});
     for (const tab of tabs) {
       if (!tab.id || !tab.url) continue;
+      if (payload?.type === 'SESSION_STATUS_ALERT' && isLoginPageUrl(tab.url)) continue;
       const tabDomain = extractDomainHost(tab.url);
-      if (tabDomain === domain || tabDomain.endsWith('.' + domain) || domain.endsWith('.' + tabDomain)) {
+      if (domainsMatch(tabDomain, domain)) {
         chrome.tabs.sendMessage(tab.id, payload).catch(() => {});
       }
     }
@@ -1517,6 +1523,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         } catch (err: any) {
           sendResponse({ success: false, error: err?.message || 'fetch_failed' });
         }
+        break;
+      }
+
+      case 'SIGNIN_IN_PROGRESS': {
+        const rawDomain = (message.domain || extractDomainHost(message.url || sender.tab?.url || '')).toLowerCase();
+        if (rawDomain) {
+          for (const [alertKey, alert] of Array.from(sessionAlerts.entries())) {
+            if (domainsMatch(alert.domain, rawDomain)) {
+              sessionAlerts.delete(alertKey);
+              deliveredBrowserNotificationIds.delete(alertKey);
+              const notifId = `kloak-session-${alertKey}`;
+              browserNotificationTargets.delete(notifId);
+              try { chrome.notifications?.clear(notifId, () => {}); } catch {}
+            }
+          }
+          for (const [sid, s] of Array.from(sessionRegistry.entries())) {
+            if (
+              domainsMatch(s.domain, rawDomain) &&
+              (s.status === 'expired' || s.status === 'revoked' || s.source === 'login_redirect')
+            ) {
+              sessionRegistry.delete(sid);
+              sendNativeRequest('session.remove', { sessionId: sid }).catch(() => {});
+            }
+          }
+          await persistSessionsToStorage();
+          if (sender.tab?.id && sender.tab.url) {
+            updateBadgeForTab(sender.tab.id, sender.tab.url).catch(() => {});
+          }
+        }
+        sendResponse({ success: true });
         break;
       }
 

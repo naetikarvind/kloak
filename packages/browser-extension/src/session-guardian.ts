@@ -105,7 +105,9 @@ const AUTH_COOKIE_PATTERN =
   /(^|[._-])(sess|session|sessionid|phpsessid|jsessionid|asp\.net_sessionid|connect\.sid|auth|auth_token|access_token|id_token|refresh_token|jwt|logged_in|gh_sess|user_session|remember_user|next-auth\.session|__session|__host-session)($|[._-])/i;
 
 const LOGIN_PAGE_PATH_PATTERN =
-  /\/(login|signin|sign-in|log-in|auth\/login|register|signup|sign-up|forgot-password|reset-password)(\/|$|\?|#)/i;
+  /\/(login|signin|sign-in|log-in|auth\/login|auth\/signin|sso\/login|register|signup|sign-up|forgot-password|reset-password)(\/|$|\?|#)/i;
+
+const LOGIN_SUBDOMAIN_PATTERN = /^(login|signin|sign-in|log-in|sso)\./i;
 
 export function isAuthSessionCookie(cookieName: string): boolean {
   if (!cookieName || IGNORED_COOKIE_PATTERN.test(cookieName)) return false;
@@ -115,10 +117,23 @@ export function isAuthSessionCookie(cookieName: string): boolean {
 export function isLoginPageUrl(urlStr: string): boolean {
   try {
     const parsed = new URL(urlStr);
-    return LOGIN_PAGE_PATH_PATTERN.test(parsed.pathname);
+    return LOGIN_PAGE_PATH_PATTERN.test(parsed.pathname) || LOGIN_SUBDOMAIN_PATTERN.test(parsed.hostname);
   } catch {
     return LOGIN_PAGE_PATH_PATTERN.test(urlStr);
   }
+}
+
+export function shouldSuppressSessionAlert(params: {
+  url: string;
+  hasPasswordForm?: boolean;
+  hasVerificationStep?: boolean;
+  wasAuthed?: boolean;
+  isPendingSignIn?: boolean;
+}): boolean {
+  if (isLoginPageUrl(params.url)) return true;
+  if (params.isPendingSignIn && (params.hasPasswordForm || params.hasVerificationStep)) return true;
+  if ((params.hasPasswordForm || params.hasVerificationStep) && !params.wasAuthed) return true;
+  return false;
 }
 
 export function domainsMatch(domainA: string, domainB: string): boolean {

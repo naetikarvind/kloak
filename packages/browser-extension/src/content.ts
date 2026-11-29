@@ -6,7 +6,7 @@
 
 import { renderFavicon } from './favicon-service';
 import { evaluateCredentialRisk, renderCircumferenceSvg } from './risk-assessment';
-import { extractDomainHost, tryExtractJwtExpMs } from './session-guardian';
+import { extractDomainHost, isLoginPageUrl, shouldSuppressSessionAlert, tryExtractJwtExpMs } from './session-guardian';
 
 interface FormContext {
   form: HTMLFormElement | null;
@@ -451,12 +451,12 @@ function injectCredentials(username?: string, password?: string, targetInput?: H
   }
 
   if (username && password) {
-    markSiteAuthenticated();
+    markSignInAttemptStarted();
     showToastNotification(`✨ Filled username (${username}) and password!`);
   } else if (username && !isTargetOtp && !isTargetRecovery) {
     showToastNotification(`👤 Filled username (${username})`);
   } else if (password && !isTargetOtp && !isTargetRecovery) {
-    markSiteAuthenticated();
+    markSignInAttemptStarted();
     showToastNotification(`🔑 Filled password`);
   }
 }
@@ -2898,14 +2898,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     sendResponse({ success: true });
   } else if (message.type === 'SESSION_STATUS_ALERT') {
-    showSessionAlertBar(message.alert, message.session);
-    dispatchWebAppSessionUpdate('kloak:session-state', {
-      status: message.alert?.severity || message.session?.status || 'expiring',
-      domain: message.session?.domain,
-      expiresAt: message.session?.expiresAt,
-      secondsRemaining: message.alert?.secondsRemaining ?? 0,
-      reauthMode: message.session?.reauthMode,
-    });
+    if (isCurrentlySigningIn()) {
+      dismissSessionAlertBar();
+    } else {
+      showSessionAlertBar(message.alert, message.session);
+      dispatchWebAppSessionUpdate('kloak:session-state', {
+        status: message.alert?.severity || message.session?.status || 'expiring',
+        domain: message.session?.domain,
+        expiresAt: message.session?.expiresAt,
+        secondsRemaining: message.alert?.secondsRemaining ?? 0,
+        reauthMode: message.session?.reauthMode,
+      });
+    }
     sendResponse({ success: true });
   } else if (message.type === 'SESSION_RENEWED') {
     dismissSessionAlertBar();
@@ -3004,10 +3008,90 @@ function dispatchWebAppSessionUpdate(eventName: string, detail: Record<string, a
   } catch {}
 }
 
+const PENDING_SIGNIN_TTL_MS = 10 * 60_000;
+
+function hasSiteAuthedFlag(domain: string): boolean {
+  try {
+    return sessionStorage.getItem(`kloak_site_authed_${domain}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function hasPendingSignInFlag(domain: string): boolean {
+  try {
+    const raw = sessionStorage.getItem(`kloak_login_pending_${domain}`);
+    if (!raw) return false;
+    const ts = parseInt(raw, 10);
+    if (!Number.isFinite(ts) || Date.now() - ts > PENDING_SIGNIN_TTL_MS) {
+      sessionStorage.removeItem(`kloak_login_pending_${domain}`);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getSignInPageSignals() {
+  const ctx = analyzePageContext();
+  const hasPasswordForm = getAllCredentialInputs().some(
+    i => (i.type || '').toLowerCase() === 'password' && (i.autocomplete || '').toLowerCase() !== 'new-password'
+  );
+  const hasVerificationStep = ctx.hasOtpField || ctx.hasRecoveryField;
+  return { ctx, hasPasswordForm, hasVerificationStep };
+}
+
+function isCurrentlySigningIn(): boolean {
+  const domain = extractDomainHost(window.location.href);
+  const { hasPasswordForm, hasVerificationStep } = getSignInPageSignals();
+  return shouldSuppressSessionAlert({
+    url: window.location.href,
+    hasPasswordForm,
+    hasVerificationStep,
+    wasAuthed: hasSiteAuthedFlag(domain),
+    isPendingSignIn: hasPendingSignInFlag(domain),
+  });
+}
+
+let lastSignInNotifyAt = 0;
+
+function markSignInAttemptStarted() {
+  const domain = extractDomainHost(window.location.href);
+  if (!domain) return;
+  try {
+    sessionStorage.setItem(`kloak_login_pending_${domain}`, String(Date.now()));
+    sessionStorage.removeItem(`kloak_site_authed_${domain}`);
+  } catch {}
+  dismissSessionAlertBar();
+  const now = Date.now();
+  if (now - lastSignInNotifyAt < 3000) return;
+  lastSignInNotifyAt = now;
+  chrome.runtime.sendMessage({
+    type: 'SIGNIN_IN_PROGRESS',
+    domain,
+    url: window.location.href,
+  }, () => {});
+}
+
+function promotePendingSignInIfAuthenticated() {
+  const domain = extractDomainHost(window.location.href);
+  if (!domain || !hasPendingSignInFlag(domain)) return;
+  if (isLoginPageUrl(window.location.href)) return;
+  const { hasPasswordForm, hasVerificationStep } = getSignInPageSignals();
+  if (hasPasswordForm || hasVerificationStep) return;
+
+  try {
+    sessionStorage.removeItem(`kloak_login_pending_${domain}`);
+  } catch {}
+  markSiteAuthenticated();
+}
+
 function markSiteAuthenticated() {
   const domain = extractDomainHost(window.location.href);
   if (!domain) return;
   try {
+    sessionStorage.removeItem(`kloak_login_pending_${domain}`);
     sessionStorage.setItem(`kloak_site_authed_${domain}`, '1');
   } catch {}
   chrome.runtime.sendMessage({
@@ -3091,7 +3175,10 @@ function dismissSessionAlertBar() {
 }
 
 function showSessionAlertBar(alert: any, session: any) {
-  if (!alert) return;
+  if (!alert || isCurrentlySigningIn()) {
+    dismissSessionAlertBar();
+    return;
+  }
   const root = ensureShadowRoot();
   ensureShadowStyle(root, 'kloak-session-bar-style', SESSION_BAR_STYLES);
 
@@ -3181,7 +3268,7 @@ function showSessionAlertBar(alert: any, session: any) {
 }
 
 function scanPageTokenAndMetaSignals() {
-  if (!window.location.protocol.startsWith('http')) return;
+  if (!window.location.protocol.startsWith('http') || isCurrentlySigningIn()) return;
   const domain = extractDomainHost(window.location.href);
 
   // 1. Inspect <meta name="kloak-session-expires"> / <meta name="session-expires-at">
@@ -3236,10 +3323,8 @@ function scanPageTokenAndMetaSignals() {
 function checkLoginRedirectOrExpiredPage() {
   if (!window.location.protocol.startsWith('http')) return;
   const domain = extractDomainHost(window.location.href);
-  let wasAuthed = false;
-  try {
-    wasAuthed = sessionStorage.getItem(`kloak_site_authed_${domain}`) === '1';
-  } catch {}
+  const wasAuthed = hasSiteAuthedFlag(domain);
+  const isPendingSignIn = hasPendingSignInFlag(domain);
 
   const credInputs = getAllCredentialInputs();
   const hasPassword = credInputs.some(i => (i.type || '').toLowerCase() === 'password');
@@ -3247,7 +3332,9 @@ function checkLoginRedirectOrExpiredPage() {
   const explicitTimeoutText =
     /(your\s+session\s+(has\s+)?(expired|timed?\s*out)|you\s+(have\s+been|were)\s+logged\s+out|inactivity\s+timeout)/i.test(bodySnippet);
 
-  if (hasPassword && (explicitTimeoutText || (wasAuthed && /\/(login|signin|sign-in|session-expired|auth)(\/|$|\?)/i.test(window.location.pathname)))) {
+  // Only report an expired redirect when the page explicitly indicates an unexpected timeout
+  // and the user is not already mid-login/re-signing in.
+  if (hasPassword && wasAuthed && !isPendingSignIn && explicitTimeoutText) {
     chrome.runtime.sendMessage({
       type: 'REPORT_WEBAPP_SESSION',
       url: window.location.href,
@@ -3302,9 +3389,29 @@ function initWebAppSessionMonitor() {
     });
   });
 
-  // Throttled user activity heartbeat so idle timeouts stay accurate
+  // Mark manual login typing/submission as a pending sign-in and hide any lingering session overlay
+  document.addEventListener('input', (evt: Event) => {
+    const target = evt.target as HTMLInputElement | null;
+    if (
+      target instanceof HTMLInputElement &&
+      (target.type || '').toLowerCase() === 'password' &&
+      (target.autocomplete || '').toLowerCase() !== 'new-password'
+    ) {
+      markSignInAttemptStarted();
+    }
+  }, true);
+
+  document.addEventListener('submit', (evt: Event) => {
+    const form = evt.target as HTMLFormElement | null;
+    if (form && form.querySelector('input[type="password"]')) {
+      markSignInAttemptStarted();
+    }
+  }, true);
+
+  // Throttled user activity heartbeat so idle timeouts stay accurate on authenticated pages
   let lastHeartbeatSent = 0;
   const sendActivityHeartbeat = () => {
+    if (isCurrentlySigningIn()) return;
     const now = Date.now();
     if (now - lastHeartbeatSent < 45_000) return;
     lastHeartbeatSent = now;
@@ -3314,9 +3421,14 @@ function initWebAppSessionMonitor() {
   document.addEventListener('keydown', sendActivityHeartbeat, { passive: true });
 
   setTimeout(() => {
+    promotePendingSignInIfAuthenticated();
     scanPageTokenAndMetaSignals();
     checkLoginRedirectOrExpiredPage();
   }, 600);
+
+  setInterval(() => {
+    promotePendingSignInIfAuthenticated();
+  }, 2500);
 }
 
 initWebAppSessionMonitor();
