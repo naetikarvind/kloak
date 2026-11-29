@@ -1,401 +1,444 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, Copy, Check, ShieldCheck, Sparkles, Sliders, Hash } from 'lucide-react';
-import { SpotlightCard, DecryptedText, MagnetButton } from './reactbits';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { RefreshCw, Copy, Check, ShieldAlert, KeyRound, Sliders } from 'lucide-react';
+import { BlurText, BorderBeam, MagnetButton, useGsapSectionReveal } from './reactbits';
 
-const WORD_LIST = [
-  'amber', 'beacon', 'cipher', 'daemon', 'enclave', 'falcon', 'galaxy',
-  'harbor', 'island', 'jupiter', 'kinetic', 'lagoon', 'matrix', 'nebula',
-  'oracle', 'photon', 'quantum', 'radar', 'safari', 'tundra', 'uranium',
-  'vector', 'walrus', 'xenon', 'yellow', 'zenith', 'anchor', 'bridge',
-  'crystal', 'dragon', 'eclipse', 'fossil', 'granite', 'horizon', 'iceberg',
-  'jaguar', 'kestrel', 'lantern', 'meteor', 'neutron', 'obsidian', 'prism',
-  'quartz', 'rooster', 'summit', 'titan', 'vortex', 'whisper', 'zebra'
+const PASSPHRASE_WORDS = [
+  'alpha', 'beacon', 'cipher', 'delta', 'echo', 'falcon', 'granite', 'harbor',
+  'indigo', 'jasper', 'kestrel', 'lantern', 'meadow', 'nebula', 'obsidian', 'phantom',
+  'quartz', 'raven', 'summit', 'timber', 'umbra', 'vertex', 'warden', 'zenith',
+  'atlas', 'bridge', 'cobalt', 'drift', 'ember', 'frost', 'glacier', 'horizon',
+  'ion', 'jungle', 'kinetic', 'lumen', 'matrix', 'nexus', 'orbit', 'prism',
+  'quest', 'ripple', 'shield', 'tundra', 'vector', 'whisper', 'xray', 'yonder',
 ];
 
+function secureRandomInt(max: number): number {
+  const array = new Uint32Array(1);
+  const limit = Math.floor(0xffffffff / max) * max;
+  let val = 0;
+  do {
+    crypto.getRandomValues(array);
+    val = array[0];
+  } while (val >= limit);
+  return val % max;
+}
+
 export const GeneratorDemo: React.FC = () => {
+  const sectionRef = useRef<HTMLElement>(null);
+  useGsapSectionReveal(sectionRef);
+
   const [mode, setMode] = useState<'password' | 'passphrase'>('password');
-  const [length, setLength] = useState(24);
-  const [wordsCount, setWordsCount] = useState(5);
-  const [includeUpper, setIncludeUpper] = useState(true);
-  const [includeLower, setIncludeLower] = useState(true);
-  const [includeNumbers, setIncludeNumbers] = useState(true);
-  const [includeSymbols, setIncludeSymbols] = useState(true);
-  const [avoidAmbiguous, setAvoidAmbiguous] = useState(true);
+  const [length, setLength] = useState(20);
+  const [upper, setUpper] = useState(true);
+  const [lower, setLower] = useState(true);
+  const [numbers, setNumbers] = useState(true);
+  const [symbols, setSymbols] = useState(true);
+
+  const [wordCount, setWordCount] = useState(5);
   const [separator, setSeparator] = useState('-');
+  const [capitalize, setCapitalize] = useState(true);
+  const [includeNumber, setIncludeNumber] = useState(true);
+
   const [generated, setGenerated] = useState('');
   const [copied, setCopied] = useState(false);
-  const [entropy, setEntropy] = useState(0);
-  const [isRotating, setIsRotating] = useState(false);
 
   const generate = useCallback(() => {
-    setIsRotating(true);
-    setTimeout(() => setIsRotating(false), 400);
-
     if (mode === 'password') {
-      let chars = '';
-      if (includeUpper) chars += avoidAmbiguous ? 'ABCDEFGHJKLMNPQRSTUVWXYZ' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-      if (includeLower) chars += avoidAmbiguous ? 'abcdefghijkmnopqrstuvwxyz' : 'abcdefghijklmnopqrstuvwxyz';
-      if (includeNumbers) chars += avoidAmbiguous ? '23456789' : '0123456789';
-      if (includeSymbols) chars += '!@#$%^&*()_+-=[]{}|;:,.<>?';
-
-      if (!chars) chars = 'abcdefghijklmnopqrstuvwxyz';
+      let charset = '';
+      if (lower) charset += 'abcdefghijkmnopqrstuvwxyz';
+      if (upper) charset += 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      if (numbers) charset += '23456789';
+      if (symbols) charset += '!@#$%^&*()-_=+[]{}:?';
+      if (!charset) charset = 'abcdefghijkmnopqrstuvwxyz';
 
       let result = '';
-      const array = new Uint32Array(length);
-      window.crypto.getRandomValues(array);
       for (let i = 0; i < length; i++) {
-        result += chars[array[i] % chars.length];
+        result += charset[secureRandomInt(charset.length)];
       }
       setGenerated(result);
-
-      // Entropy = L * log2(poolSize)
-      const bits = Math.round(length * Math.log2(chars.length));
-      setEntropy(bits);
     } else {
-      let chosen: string[] = [];
-      const array = new Uint32Array(wordsCount);
-      window.crypto.getRandomValues(array);
-      for (let i = 0; i < wordsCount; i++) {
-        let w = WORD_LIST[array[i] % WORD_LIST.length];
-        if (includeUpper) {
-          w = w.charAt(0).toUpperCase() + w.slice(1);
+      const words: string[] = [];
+      for (let i = 0; i < wordCount; i++) {
+        let word = PASSPHRASE_WORDS[secureRandomInt(PASSPHRASE_WORDS.length)];
+        if (capitalize) {
+          word = word.charAt(0).toUpperCase() + word.slice(1);
         }
-        chosen.push(w);
+        words.push(word);
       }
-      const result = chosen.join(separator);
-      setGenerated(result);
-
-      // Entropy = wordsCount * log2(listSize)
-      const bits = Math.round(wordsCount * Math.log2(WORD_LIST.length));
-      setEntropy(bits);
+      if (includeNumber) {
+        const idx = secureRandomInt(words.length);
+        words[idx] = `${words[idx]}${secureRandomInt(99) + 1}`;
+      }
+      setGenerated(words.join(separator));
     }
-  }, [mode, length, wordsCount, includeUpper, includeLower, includeNumbers, includeSymbols, avoidAmbiguous, separator]);
+  }, [mode, length, upper, lower, numbers, symbols, wordCount, separator, capitalize, includeNumber]);
 
   useEffect(() => {
     generate();
   }, [generate]);
 
+  const calculateEntropy = (): number => {
+    if (mode === 'password') {
+      let pool = 0;
+      if (lower) pool += 26;
+      if (upper) pool += 26;
+      if (numbers) pool += 10;
+      if (symbols) pool += 22;
+      if (pool === 0) pool = 26;
+      return Math.round(length * Math.log2(pool));
+    }
+    return Math.round(wordCount * Math.log2(PASSPHRASE_WORDS.length) + (includeNumber ? 7 : 0));
+  };
+
+  const entropy = calculateEntropy();
+  const strength =
+    entropy >= 95
+      ? { label: 'Cryptographically Unbreakable', color: '#10b981', pct: '100%' }
+      : entropy >= 65
+        ? { label: 'Strong Hardware Standard', color: '#3b82f6', pct: '76%' }
+        : { label: 'Moderate', color: '#f59e0b', pct: '48%' };
+
   const handleCopy = () => {
-    if (!generated) return;
-    navigator.clipboard.writeText(generated);
+    navigator.clipboard?.writeText(generated).catch(() => {});
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => setCopied(false), 1800);
   };
-
-  const getStrengthMeta = () => {
-    if (entropy < 50) return { label: 'Weak', color: '#ef4444', pct: 25 };
-    if (entropy < 70) return { label: 'Moderate', color: '#f59e0b', pct: 55 };
-    if (entropy < 90) return { label: 'Strong', color: '#10b981', pct: 85 };
-    return { label: 'Military Grade', color: '#6366f1', pct: 100 };
-  };
-
-  const strength = getStrengthMeta();
 
   return (
-    <section id="generator" style={{ padding: '72px 0', position: 'relative' }}>
-      <div className="container" style={{ maxWidth: '860px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '36px' }}>
+    <section
+      id="generator"
+      ref={sectionRef}
+      style={{
+        padding: '72px 0',
+        position: 'relative',
+        zIndex: 2,
+      }}
+    >
+      <div className="container" style={{ maxWidth: '940px' }}>
+        <div data-reveal style={{ textAlign: 'center', marginBottom: '40px' }}>
           <div className="badge-pill" style={{ marginBottom: '14px' }}>
-            <Sparkles size={14} color="#38bdf8" />
-            <span>Interactive Crypto Playground</span>
+            <Sliders size={13} color="#a78bfa" />
+            <span>Cryptographic CSPRNG Playground</span>
           </div>
-          <h2 style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 800, letterSpacing: '-1px', marginBottom: '12px' }}>
-            Military-Grade Password &amp; Passphrase Generator
+          <h2
+            style={{
+              fontSize: 'clamp(28px, 4vw, 42px)',
+              fontWeight: 800,
+              letterSpacing: '-0.03em',
+              color: '#ffffff',
+              marginBottom: '12px',
+            }}
+          >
+            <BlurText text="Generate Secrets With True CSPRNG Entropy" />
           </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '16px' }}>
-            Generate cryptographically secure credentials directly in your browser with real-time entropy calculation.
+          <p style={{ color: 'var(--text-muted)', fontSize: '15.5px', maxWidth: '620px', margin: '0 auto' }}>
+            Test Kloak’s rejection-sampled WebCrypto engine right here in your browser. Zero bytes leave memory.
           </p>
         </div>
 
-        {/* Generator Card with React Bits SpotlightCard */}
-        <SpotlightCard
-          spotlightColor="rgba(56, 189, 248, 0.2)"
-          style={{
-            padding: '36px',
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            boxShadow: '0 20px 60px rgba(0, 0, 0, 0.5)',
-          }}
-        >
-          {/* Mode Switcher */}
-          <div
-            style={{
-              display: 'flex',
-              background: 'rgba(0, 0, 0, 0.35)',
-              padding: '4px',
-              borderRadius: '12px',
-              marginBottom: '28px',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
-            <button
-              onClick={() => setMode('password')}
-              style={{
-                flex: 1,
-                padding: '10px',
-                borderRadius: '8px',
-                border: 'none',
-                background: mode === 'password' ? 'linear-gradient(135deg, #3b82f6, #2563eb)' : 'transparent',
-                color: mode === 'password' ? '#ffffff' : 'var(--text-muted)',
-                fontWeight: 700,
-                fontSize: '14px',
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-              }}
-            >
-              Random Password
-            </button>
-            <button
-              onClick={() => setMode('passphrase')}
-              style={{
-                flex: 1,
-                padding: '10px',
-                borderRadius: '8px',
-                border: 'none',
-                background: mode === 'passphrase' ? 'linear-gradient(135deg, #8b5cf6, #7c3aed)' : 'transparent',
-                color: mode === 'passphrase' ? '#ffffff' : 'var(--text-muted)',
-                fontWeight: 700,
-                fontSize: '14px',
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-              }}
-            >
-              Diceware Passphrase
-            </button>
-          </div>
-
-          {/* Generated Result Box */}
-          <div
-            style={{
-              background: 'rgba(6, 9, 17, 0.9)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              borderRadius: '14px',
-              padding: '20px 24px',
-              marginBottom: '20px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '16px',
-            }}
-          >
+        <div data-reveal className="bezel-outer" style={{ position: 'relative' }}>
+          <BorderBeam colorFrom="#7c5cff" colorTo="#10b981" durationSec={9} />
+          <div className="bezel-inner" style={{ padding: 'clamp(22px, 3.5vw, 34px)' }}>
+            {/* Top Switch Bar */}
             <div
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 'clamp(16px, 2.5vw, 22px)',
-                fontWeight: 600,
-                color: '#ffffff',
-                wordBreak: 'break-all',
-                letterSpacing: mode === 'password' ? '1.5px' : '0.5px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '14px',
+                marginBottom: '22px',
               }}
             >
-              {generated ? (
-                <DecryptedText
-                  text={generated}
-                  speed={28}
-                  maxIterations={8}
-                  animateOn="mount"
-                  sequential={true}
-                />
-              ) : null}
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-              <button
-                onClick={generate}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  borderRadius: '10px',
-                  padding: '10px',
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transition: 'all 0.2s',
-                  transform: isRotating ? 'rotate(180deg)' : 'none',
-                }}
-                title="Regenerate"
-              >
-                <RefreshCw size={18} />
-              </button>
-
-              <MagnetButton magnetStrength={8}>
-                <button
-                  onClick={handleCopy}
-                  className="btn-primary"
-                  style={{
-                    padding: '10px 18px',
-                    fontSize: '14px',
-                    borderRadius: '10px',
-                  }}
-                >
-                  {copied ? <Check size={16} color="#ffffff" /> : <Copy size={16} />}
-                  <span>{copied ? 'Copied!' : 'Copy'}</span>
-                </button>
-              </MagnetButton>
-            </div>
-          </div>
-
-          {/* Entropy Gauge */}
-          <div style={{ marginBottom: '28px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', fontSize: '13px' }}>
-              <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <ShieldCheck size={16} color={strength.color} />
-                Strength: <strong style={{ color: strength.color }}>{strength.label}</strong>
-              </span>
-              <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-                <strong>{entropy}</strong> bits of entropy
-              </span>
-            </div>
-
-            <div style={{ width: '100%', height: '8px', background: 'rgba(255, 255, 255, 0.06)', borderRadius: '4px', overflow: 'hidden' }}>
               <div
                 style={{
-                  width: `${strength.pct}%`,
+                  display: 'inline-flex',
+                  padding: '4px',
+                  borderRadius: '14px',
+                  background: 'rgba(255, 255, 255, 0.04)',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  gap: '4px',
+                }}
+              >
+                {(['password', 'passphrase'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMode(m)}
+                    style={{
+                      padding: '8px 18px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: '13px',
+                      fontWeight: 650,
+                      textTransform: 'capitalize',
+                      background: mode === m ? 'linear-gradient(135deg, #7c5cff, #3b82f6)' : 'transparent',
+                      color: mode === m ? '#ffffff' : 'var(--text-muted)',
+                      transition: 'all 0.22s var(--ease-spring)',
+                    }}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+
+              <div className="font-mono" style={{ fontSize: '12.5px', color: strength.color, fontWeight: 700 }}>
+                {entropy} bits entropy • {strength.label}
+              </div>
+            </div>
+
+            {/* Output Box */}
+            <div
+              style={{
+                background: '#04060c',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                borderRadius: '16px',
+                padding: '20px 22px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '16px',
+                marginBottom: '16px',
+              }}
+            >
+              <div
+                className="font-mono"
+                style={{
+                  fontSize: 'clamp(16px, 2.2vw, 22px)',
+                  fontWeight: 650,
+                  wordBreak: 'break-all',
+                  letterSpacing: '0.04em',
+                  lineHeight: 1.45,
+                  flex: 1,
+                }}
+              >
+                {generated.split('').map((ch, idx) => {
+                  const isDigit = /\d/.test(ch);
+                  const isSym = /[^a-zA-Z0-9]/.test(ch);
+                  const isUpper = /[A-Z]/.test(ch);
+                  return (
+                    <span
+                      key={idx}
+                      style={{
+                        color: isSym ? '#fb923c' : isDigit ? '#2dd4bf' : isUpper ? '#c4b5fd' : '#f8fafc',
+                      }}
+                    >
+                      {ch}
+                    </span>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onClick={generate}
+                  title="Regenerate"
+                  aria-label="Regenerate secret"
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '11px',
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <RefreshCw size={17} />
+                </button>
+                <MagnetButton magnetStrength={6}>
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className="btn-primary"
+                    style={{ height: '40px', padding: '0 18px', fontSize: '13.5px' }}
+                  >
+                    {copied ? <Check size={15} /> : <Copy size={15} />}
+                    <span>{copied ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </MagnetButton>
+              </div>
+            </div>
+
+            {/* Strength Meter */}
+            <div
+              style={{
+                height: '5px',
+                borderRadius: '9999px',
+                background: 'rgba(255, 255, 255, 0.06)',
+                overflow: 'hidden',
+                marginBottom: '24px',
+              }}
+            >
+              <div
+                style={{
+                  width: strength.pct,
                   height: '100%',
                   background: strength.color,
-                  boxShadow: `0 0 12px ${strength.color}`,
-                  transition: 'all 0.3s ease',
-                  borderRadius: '4px',
+                  borderRadius: '9999px',
+                  transition: 'width 0.35s var(--ease-spring), background 0.25s ease',
                 }}
               />
             </div>
-          </div>
 
-          {/* Controls */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            {/* Controls */}
             {mode === 'password' ? (
-              <>
-                {/* Length Slider */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
-                    <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Length</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#60a5fa' }}>{length} characters</span>
-                  </div>
+              <div key="pw-controls" className="kloak-vault-swap" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 600, color: '#e2e8f0' }}>
+                    Password Length: <strong className="font-mono" style={{ color: '#a78bfa' }}>{length}</strong>
+                  </span>
                   <input
                     type="range"
-                    min="8"
-                    max="64"
+                    min={8}
+                    max={48}
                     value={length}
                     onChange={(e) => setLength(Number(e.target.value))}
-                    style={{ width: '100%', accentColor: '#3b82f6', cursor: 'pointer' }}
+                    style={{ flex: 1, maxWidth: '340px', accentColor: '#7c5cff' }}
                   />
                 </div>
 
-                {/* Toggles Grid */}
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                    gap: '12px',
-                    paddingTop: '8px',
-                  }}
-                >
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13.5px', color: 'var(--text-main)', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={includeUpper}
-                      onChange={(e) => setIncludeUpper(e.target.checked)}
-                      style={{ accentColor: '#3b82f6' }}
-                    />
-                    Uppercase (A-Z)
-                  </label>
-
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13.5px', color: 'var(--text-main)', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={includeLower}
-                      onChange={(e) => setIncludeLower(e.target.checked)}
-                      style={{ accentColor: '#3b82f6' }}
-                    />
-                    Lowercase (a-z)
-                  </label>
-
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13.5px', color: 'var(--text-main)', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={includeNumbers}
-                      onChange={(e) => setIncludeNumbers(e.target.checked)}
-                      style={{ accentColor: '#3b82f6' }}
-                    />
-                    Numbers (0-9)
-                  </label>
-
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13.5px', color: 'var(--text-main)', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={includeSymbols}
-                      onChange={(e) => setIncludeSymbols(e.target.checked)}
-                      style={{ accentColor: '#3b82f6' }}
-                    />
-                    Symbols (!@#$%)
-                  </label>
-
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13.5px', color: 'var(--text-main)', cursor: 'pointer', gridColumn: '1 / -1' }}>
-                    <input
-                      type="checkbox"
-                      checked={avoidAmbiguous}
-                      onChange={(e) => setAvoidAmbiguous(e.target.checked)}
-                      style={{ accentColor: '#3b82f6' }}
-                    />
-                    Avoid ambiguous characters (e.g. 1, l, I, 0, O)
-                  </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
+                  {[
+                    { label: 'Uppercase (A-Z)', checked: upper, toggle: () => setUpper((v) => !v) },
+                    { label: 'Lowercase (a-z)', checked: lower, toggle: () => setLower((v) => !v) },
+                    { label: 'Numbers (2-9)', checked: numbers, toggle: () => setNumbers((v) => !v) },
+                    { label: 'Symbols (!@#$)', checked: symbols, toggle: () => setSymbols((v) => !v) },
+                  ].map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={opt.toggle}
+                      style={{
+                        padding: '11px 14px',
+                        borderRadius: '12px',
+                        border: '1px solid',
+                        borderColor: opt.checked ? 'rgba(124, 92, 255, 0.45)' : 'rgba(255, 255, 255, 0.08)',
+                        background: opt.checked ? 'rgba(124, 92, 255, 0.14)' : 'rgba(255, 255, 255, 0.03)',
+                        color: opt.checked ? '#ffffff' : 'var(--text-muted)',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <span>{opt.label}</span>
+                      <span
+                        style={{
+                          width: '10px',
+                          height: '10px',
+                          borderRadius: '50%',
+                          background: opt.checked ? '#10b981' : 'rgba(255,255,255,0.16)',
+                        }}
+                      />
+                    </button>
+                  ))}
                 </div>
-              </>
+              </div>
             ) : (
-              <>
-                {/* Words Count Slider */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
-                    <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Word Count</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#c084fc' }}>{wordsCount} words</span>
-                  </div>
+              <div key="pp-controls" className="kloak-vault-swap" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 600, color: '#e2e8f0' }}>
+                    Words: <strong className="font-mono" style={{ color: '#a78bfa' }}>{wordCount}</strong>
+                  </span>
                   <input
                     type="range"
-                    min="3"
-                    max="8"
-                    value={wordsCount}
-                    onChange={(e) => setWordsCount(Number(e.target.value))}
-                    style={{ width: '100%', accentColor: '#8b5cf6', cursor: 'pointer' }}
+                    min={3}
+                    max={10}
+                    value={wordCount}
+                    onChange={(e) => setWordCount(Number(e.target.value))}
+                    style={{ flex: 1, maxWidth: '340px', accentColor: '#7c5cff' }}
                   />
                 </div>
 
-                {/* Separator Chooser */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <span style={{ fontSize: '13.5px', color: 'var(--text-muted)' }}>Separator:</span>
-                  {['-', '_', ' ', '.'].map((sep) => (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                  <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Separator:</span>
+                  {['-', '.', '_', ' '].map((sep) => (
                     <button
                       key={sep}
+                      type="button"
                       onClick={() => setSeparator(sep)}
+                      className="font-mono"
                       style={{
-                        padding: '6px 14px',
-                        borderRadius: '6px',
+                        padding: '7px 14px',
+                        borderRadius: '10px',
                         border: '1px solid',
-                        borderColor: separator === sep ? '#8b5cf6' : 'rgba(255,255,255,0.1)',
-                        background: separator === sep ? 'rgba(139, 92, 246, 0.2)' : 'rgba(255,255,255,0.04)',
-                        color: separator === sep ? '#fff' : 'var(--text-muted)',
+                        borderColor: separator === sep ? '#7c5cff' : 'rgba(255, 255, 255, 0.1)',
+                        background: separator === sep ? 'rgba(124, 92, 255, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                        color: '#ffffff',
                         cursor: 'pointer',
-                        fontFamily: 'var(--font-mono)',
+                        fontSize: '13px',
+                        fontWeight: 700,
                       }}
                     >
                       {sep === ' ' ? 'Space' : sep}
                     </button>
                   ))}
 
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', color: 'var(--text-main)', marginLeft: 'auto', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={includeUpper}
-                      onChange={(e) => setIncludeUpper(e.target.checked)}
-                      style={{ accentColor: '#8b5cf6' }}
-                    />
-                    Capitalize words
-                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setCapitalize((v) => !v)}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255, 255, 255, 0.1)',
+                      background: capitalize ? 'rgba(16, 185, 129, 0.16)' : 'rgba(255, 255, 255, 0.04)',
+                      color: capitalize ? '#6ee7b7' : 'var(--text-muted)',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Capitalize Words
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIncludeNumber((v) => !v)}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255, 255, 255, 0.1)',
+                      background: includeNumber ? 'rgba(16, 185, 129, 0.16)' : 'rgba(255, 255, 255, 0.04)',
+                      color: includeNumber ? '#6ee7b7' : 'var(--text-muted)',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Append Number
+                  </button>
                 </div>
-              </>
+              </div>
             )}
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                marginTop: '20px',
+                paddingTop: '16px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.07)',
+                fontSize: '12px',
+                color: 'var(--text-dim)',
+              }}
+            >
+              <KeyRound size={13} color="#34d399" />
+              <span>Uses hardware `crypto.getRandomValues()` with modulo-bias elimination.</span>
+              <span className="hide-mobile" style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <ShieldAlert size={13} color="#a78bfa" />
+                Zero history logging
+              </span>
+            </div>
           </div>
-        </SpotlightCard>
+        </div>
       </div>
     </section>
   );

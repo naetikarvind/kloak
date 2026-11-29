@@ -2476,7 +2476,41 @@
     }
   }
   var sessionsRefreshTimer = null;
+  function triggerScopedAnimation(el, className) {
+    if (!el) return;
+    el.classList.remove(className);
+    void el.offsetWidth;
+    el.classList.add(className);
+    const cleanup = () => {
+      el.classList.remove(className);
+      el.removeEventListener("animationend", cleanup);
+    };
+    el.addEventListener("animationend", cleanup, { once: true });
+  }
+  function syncRailActivePill() {
+    const pill = document.getElementById("rail-active-pill");
+    const rail = pill?.parentElement;
+    const activeBtn = rail?.querySelector(".rail-btn.active");
+    if (!pill || !rail || !activeBtn) {
+      if (pill) pill.style.opacity = "0";
+      return;
+    }
+    const topOffset = activeBtn.getBoundingClientRect().top - rail.getBoundingClientRect().top;
+    pill.style.height = `${activeBtn.offsetHeight}px`;
+    pill.style.transform = `translateY(${Math.round(topOffset)}px)`;
+    pill.style.opacity = "1";
+  }
+  document.getElementById("detail-pane")?.addEventListener("mousemove", (evt) => {
+    const card = evt.target?.closest(
+      ".card, .settings-card, .io-provider-card, .gen-main-card, .io-export-card"
+    );
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty("--mx", `${Math.round(evt.clientX - rect.left)}px`);
+    card.style.setProperty("--my", `${Math.round(evt.clientY - rect.top)}px`);
+  });
   function setWorkspaceMode(mode) {
+    const prevWorkspace = activeWorkspace;
     activeWorkspace = mode;
     isGeneratorOpen = mode === "generator";
     isSessionsViewOpen = mode === "sessions";
@@ -2495,6 +2529,10 @@
     document.getElementById("rail-sessions")?.classList.toggle("active", mode === "sessions");
     document.getElementById("rail-retrieve")?.classList.toggle("active", mode === "import");
     document.getElementById("rail-settings")?.classList.toggle("active", mode === "settings");
+    syncRailActivePill();
+    if (prevWorkspace !== mode) {
+      triggerScopedAnimation(document.getElementById("detail-pane"), "kloak-tab-enter");
+    }
   }
   function refreshSessionAlertDot() {
     const dot = document.getElementById("rail-sessions-dot");
@@ -3969,7 +4007,10 @@ ${notes}`;
         genMode = "password";
         modePwdBtn.classList.add("active");
         modePhraseBtn?.classList.remove("active");
-        if (pwdControls) pwdControls.style.display = "flex";
+        if (pwdControls) {
+          pwdControls.style.display = "flex";
+          triggerScopedAnimation(pwdControls, "kloak-panel-swap");
+        }
         if (phraseControls) phraseControls.style.display = "none";
         currentGenPassword = generateSecurePassword();
         updateGeneratorDisplay(container);
@@ -3981,7 +4022,10 @@ ${notes}`;
         modePhraseBtn.classList.add("active");
         modePwdBtn?.classList.remove("active");
         if (pwdControls) pwdControls.style.display = "none";
-        if (phraseControls) phraseControls.style.display = "flex";
+        if (phraseControls) {
+          phraseControls.style.display = "flex";
+          triggerScopedAnimation(phraseControls, "kloak-panel-swap");
+        }
         currentGenPassword = generateSecurePassword();
         updateGeneratorDisplay(container);
       }
@@ -4340,6 +4384,7 @@ ${notes}`;
     if (unlockView) {
       unlockView.style.display = "none";
     }
+    requestAnimationFrame(() => syncRailActivePill());
   }
   function setupUnlockView() {
     const form = document.getElementById("unlock-form");
@@ -4816,6 +4861,8 @@ ${notes}`;
     }
   }
   function selectItem(item) {
+    const prevItemId = activeItem?.id;
+    const wasSameWorkspace = activeWorkspace === "vault";
     setWorkspaceMode("vault");
     activeItem = item;
     if (totpInterval) {
@@ -4835,6 +4882,9 @@ ${notes}`;
       }
     });
     renderDetailPane(item);
+    if (wasSameWorkspace && prevItemId !== item.id) {
+      triggerScopedAnimation(document.getElementById("detail-pane"), "kloak-cred-enter");
+    }
   }
   function isRecoveryCodeLine(line) {
     const trimmed = line.trim();
@@ -6474,11 +6524,13 @@ ${notes}`;
       if (activeMode === "import") return;
       activeMode = "import";
       syncImportExportDom();
+      triggerScopedAnimation(document.getElementById("io-import-pane"), "kloak-panel-swap");
     });
     document.getElementById("io-tab-export")?.addEventListener("click", () => {
       if (activeMode === "export") return;
       activeMode = "export";
       syncImportExportDom();
+      triggerScopedAnimation(document.getElementById("io-export-pane"), "kloak-panel-swap");
     });
     container.querySelectorAll(".io-provider-tab[data-provider]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -6487,6 +6539,7 @@ ${notes}`;
         activeProviderId = nextId;
         lastMergeReport = null;
         syncImportExportDom();
+        triggerScopedAnimation(container.querySelector("#io-import-setup .io-provider-card"), "kloak-panel-swap");
       });
     });
     document.getElementById("btn-io-open-provider")?.addEventListener("click", () => {

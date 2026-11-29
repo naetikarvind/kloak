@@ -219,7 +219,45 @@ function updateCategoryCounts(items: any[]) {
 
 let sessionsRefreshTimer: number | null = null;
 
+function triggerScopedAnimation(el: HTMLElement | null, className: string) {
+  if (!el) return;
+  el.classList.remove(className);
+  void el.offsetWidth;
+  el.classList.add(className);
+  const cleanup = () => {
+    el.classList.remove(className);
+    el.removeEventListener('animationend', cleanup);
+  };
+  el.addEventListener('animationend', cleanup, { once: true });
+}
+
+function syncRailActivePill() {
+  const pill = document.getElementById('rail-active-pill');
+  const rail = pill?.parentElement as HTMLElement | null;
+  const activeBtn = rail?.querySelector<HTMLElement>('.rail-btn.active');
+  if (!pill || !rail || !activeBtn) {
+    if (pill) pill.style.opacity = '0';
+    return;
+  }
+  const topOffset = activeBtn.getBoundingClientRect().top - rail.getBoundingClientRect().top;
+  pill.style.height = `${activeBtn.offsetHeight}px`;
+  pill.style.transform = `translateY(${Math.round(topOffset)}px)`;
+  pill.style.opacity = '1';
+}
+
+// Delegated cursor-tracking spotlight sheen across detail cards (React Bits / 21st.dev style)
+document.getElementById('detail-pane')?.addEventListener('mousemove', (evt) => {
+  const card = (evt.target as HTMLElement | null)?.closest<HTMLElement>(
+    '.card, .settings-card, .io-provider-card, .gen-main-card, .io-export-card'
+  );
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  card.style.setProperty('--mx', `${Math.round(evt.clientX - rect.left)}px`);
+  card.style.setProperty('--my', `${Math.round(evt.clientY - rect.top)}px`);
+});
+
 function setWorkspaceMode(mode: WorkspaceMode) {
+  const prevWorkspace = activeWorkspace;
   activeWorkspace = mode;
   isGeneratorOpen = mode === 'generator';
   isSessionsViewOpen = mode === 'sessions';
@@ -241,6 +279,11 @@ function setWorkspaceMode(mode: WorkspaceMode) {
   document.getElementById('rail-sessions')?.classList.toggle('active', mode === 'sessions');
   document.getElementById('rail-retrieve')?.classList.toggle('active', mode === 'import');
   document.getElementById('rail-settings')?.classList.toggle('active', mode === 'settings');
+
+  syncRailActivePill();
+  if (prevWorkspace !== mode) {
+    triggerScopedAnimation(document.getElementById('detail-pane'), 'kloak-tab-enter');
+  }
 }
 
 function refreshSessionAlertDot() {
@@ -1843,7 +1886,10 @@ function bindGeneratorEvents(container: HTMLElement) {
       genMode = 'password';
       modePwdBtn.classList.add('active');
       modePhraseBtn?.classList.remove('active');
-      if (pwdControls) pwdControls.style.display = 'flex';
+      if (pwdControls) {
+        pwdControls.style.display = 'flex';
+        triggerScopedAnimation(pwdControls, 'kloak-panel-swap');
+      }
       if (phraseControls) phraseControls.style.display = 'none';
       currentGenPassword = generateSecurePassword();
       updateGeneratorDisplay(container);
@@ -1856,7 +1902,10 @@ function bindGeneratorEvents(container: HTMLElement) {
       modePhraseBtn.classList.add('active');
       modePwdBtn?.classList.remove('active');
       if (pwdControls) pwdControls.style.display = 'none';
-      if (phraseControls) phraseControls.style.display = 'flex';
+      if (phraseControls) {
+        phraseControls.style.display = 'flex';
+        triggerScopedAnimation(phraseControls, 'kloak-panel-swap');
+      }
       currentGenPassword = generateSecurePassword();
       updateGeneratorDisplay(container);
     }
@@ -2263,6 +2312,7 @@ function hideUnlockView() {
   if (unlockView) {
     unlockView.style.display = 'none';
   }
+  requestAnimationFrame(() => syncRailActivePill());
 }
 
 function setupUnlockView() {
@@ -2815,6 +2865,8 @@ function executeRenderSidebarList(items: any[], animate: boolean = true) {
 }
 
 function selectItem(item: any) {
+  const prevItemId = activeItem?.id;
+  const wasSameWorkspace = activeWorkspace === 'vault';
   setWorkspaceMode('vault');
   activeItem = item;
   if (totpInterval) { clearInterval(totpInterval); totpInterval = null; }
@@ -2830,6 +2882,9 @@ function selectItem(item: any) {
   });
 
   renderDetailPane(item);
+  if (wasSameWorkspace && prevItemId !== item.id) {
+    triggerScopedAnimation(document.getElementById('detail-pane'), 'kloak-cred-enter');
+  }
 }
 
 // ── Recovery Code Note Matchers ──
@@ -4678,11 +4733,13 @@ function showImportExportView(initialMode: 'import' | 'export' = 'import') {
     if (activeMode === 'import') return;
     activeMode = 'import';
     syncImportExportDom();
+    triggerScopedAnimation(document.getElementById('io-import-pane'), 'kloak-panel-swap');
   });
   document.getElementById('io-tab-export')?.addEventListener('click', () => {
     if (activeMode === 'export') return;
     activeMode = 'export';
     syncImportExportDom();
+    triggerScopedAnimation(document.getElementById('io-export-pane'), 'kloak-panel-swap');
   });
 
   container.querySelectorAll<HTMLElement>('.io-provider-tab[data-provider]').forEach(btn => {
@@ -4692,6 +4749,7 @@ function showImportExportView(initialMode: 'import' | 'export' = 'import') {
       activeProviderId = nextId;
       lastMergeReport = null;
       syncImportExportDom();
+      triggerScopedAnimation(container.querySelector('#io-import-setup .io-provider-card'), 'kloak-panel-swap');
     });
   });
 

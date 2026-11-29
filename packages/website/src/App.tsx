@@ -2,6 +2,7 @@ import React from 'react';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { StatsRibbon } from './components/StatsRibbon';
+import { BentoShowcaseSection } from './components/BentoShowcaseSection';
 import { ArchitectureSection } from './components/ArchitectureSection';
 import { GeneratorDemo } from './components/GeneratorDemo';
 import { ComparisonSection } from './components/ComparisonSection';
@@ -9,27 +10,23 @@ import { DownloadsSection } from './components/DownloadsSection';
 import { PrivacySummarySection } from './components/PrivacySummarySection';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
+import { AuroraCanvas, ScrollProgressBar } from './components/reactbits';
 
 export const App: React.FC = () => {
   return (
-    <div style={{ position: 'relative', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      {/* Background Lighting Elements */}
-      <div className="bg-ambient">
-        <div className="bg-ambient-blob-1" />
-        <div className="bg-ambient-blob-2" />
-        <div className="bg-ambient-blob-3" />
-        <div className="bg-ambient-grid" />
-      </div>
+    <div style={{ minHeight: '100dvh', position: 'relative' }}>
+      <ScrollProgressBar />
+      <AuroraCanvas />
+      <div className="ambient-grid" aria-hidden="true" />
+      <div className="ambient-noise" aria-hidden="true" />
 
-      {/* Main Content */}
       <Navbar />
 
-      <main style={{ flex: 1, zIndex: 1 }}>
+      <main style={{ position: 'relative', zIndex: 2 }}>
         <Hero />
         <StatsRibbon />
-        <section id="features">
-          <ArchitectureSection />
-        </section>
+        <BentoShowcaseSection />
+        <ArchitectureSection />
         <GeneratorDemo />
         <ComparisonSection />
         <DownloadsSection />

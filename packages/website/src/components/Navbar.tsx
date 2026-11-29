@@ -1,33 +1,23 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { KloakLogo } from './KloakLogo';
-import { Download, ShieldCheck, Menu, X, ExternalLink } from 'lucide-react';
-import { GithubIcon, ChromeIcon } from './Icons';
+import { ChromeIcon, GitHubIcon } from './BrandIcons';
+import { Download, ArrowUpRight, Shield } from 'lucide-react';
+
+const NAV_LINKS = [
+  { href: '#features', label: 'Features' },
+  { href: '#architecture', label: 'Architecture' },
+  { href: '#generator', label: 'Generator' },
+  { href: '#compare', label: 'Compare' },
+  { href: '#downloads', label: 'Downloads' },
+];
 
 export const Navbar: React.FC = () => {
-  const [visible, setVisible] = useState(true);
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const lastScrollYRef = useRef(0);
 
   useEffect(() => {
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY;
-      const lastScrollY = lastScrollYRef.current;
-
-      setScrolled(currentScrollY > 15);
-
-      // Hide navbar when scrolling down past 70px
-      if (currentScrollY > 70 && currentScrollY > lastScrollY) {
-        setVisible(false);
-        setMobileMenuOpen(false);
-      } else {
-        // Show navbar when scrolling up or at top
-        setVisible(true);
-      }
-
-      lastScrollYRef.current = currentScrollY;
-    };
-
+    const handleScroll = () => setScrolled(window.scrollY > 24);
+    handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
@@ -36,30 +26,25 @@ export const Navbar: React.FC = () => {
     <div
       style={{
         position: 'fixed',
-        top: '16px',
-        left: '50%',
-        transform: visible ? 'translate(-50%, 0)' : 'translate(-50%, -140%)',
-        opacity: visible ? 1 : 0,
-        pointerEvents: visible ? 'auto' : 'none',
-        transition: 'transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease, box-shadow 0.25s ease',
-        zIndex: 100,
-        width: 'min(1140px, calc(100% - 32px))',
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 60,
+        padding: scrolled ? '10px 18px' : '16px 20px',
+        pointerEvents: 'none',
+        transition: 'padding 0.3s var(--ease-spring)',
       }}
     >
       <header
+        className="glass-nav-surface"
         style={{
-          width: '100%',
-          background: scrolled
-            ? 'rgba(10, 14, 26, 0.88)'
-            : 'rgba(10, 14, 26, 0.72)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: '20px',
-          boxShadow: scrolled
-            ? '0 18px 45px -10px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05)'
-            : '0 10px 30px -10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.03)',
-          padding: '0 20px',
+          maxWidth: '1180px',
+          margin: '0 auto',
+          pointerEvents: 'auto',
+          borderRadius: mobileMenuOpen ? '24px' : '9999px',
+          padding: '0 10px 0 18px',
+          background: scrolled ? 'rgba(8, 11, 20, 0.88)' : 'rgba(11, 15, 27, 0.68)',
+          transition: 'background 0.25s ease, border-radius 0.25s ease, box-shadow 0.25s ease',
         }}
       >
         <div
@@ -67,15 +52,15 @@ export const Navbar: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            height: '64px',
-            gap: '16px',
+            gap: '14px',
+            height: '58px',
           }}
         >
-          {/* Brand */}
+          {/* Brand Logo */}
           <a
             href="#"
             style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
               gap: '10px',
               textDecoration: 'none',
@@ -84,45 +69,75 @@ export const Navbar: React.FC = () => {
             }}
           >
             <KloakLogo size={32} withGlow={true} />
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.4px', lineHeight: 1.1 }}>
-                Kloak
-              </span>
-              <span style={{ fontSize: '9.5px', color: 'var(--emerald)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-                Local-First Vault
-              </span>
-            </div>
+            <span
+              style={{
+                fontWeight: 800,
+                fontSize: '18.5px',
+                letterSpacing: '-0.03em',
+                color: '#ffffff',
+              }}
+            >
+              Kloak
+            </span>
+            <span
+              className="font-mono hide-mobile"
+              style={{
+                fontSize: '10.5px',
+                fontWeight: 600,
+                padding: '2px 7px',
+                borderRadius: '9999px',
+                background: 'rgba(109, 74, 255, 0.16)',
+                border: '1px solid rgba(109, 74, 255, 0.32)',
+                color: '#c4b5fd',
+              }}
+            >
+              v1.2.1
+            </span>
           </a>
 
-          {/* Desktop Nav Links */}
+          {/* Center Nav Links */}
           <nav
+            className="desktop-nav"
+            aria-label="Primary Navigation"
             style={{
               display: 'none',
               alignItems: 'center',
-              gap: '22px',
+              gap: '2px',
+              padding: '4px',
+              borderRadius: '9999px',
+              background: 'rgba(255, 255, 255, 0.03)',
+              border: '1px solid rgba(255, 255, 255, 0.06)',
             }}
-            className="desktop-nav"
           >
-            <a href="#features" className="nav-link">Features</a>
-            <a href="#architecture" className="nav-link">Architecture</a>
-            <a href="#generator" className="nav-link">Generator</a>
-            <a href="#compare" className="nav-link">Compare</a>
-            <a href="#downloads" className="nav-link">Downloads</a>
-            <a href="privacy.html" className="nav-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              <ShieldCheck size={14} color="#10b981" />
-              <span>Privacy</span>
+            {NAV_LINKS.map((link) => (
+              <a key={link.href} href={link.href} className="island-nav-link">
+                {link.label}
+              </a>
+            ))}
+            <a href="privacy.html" className="island-nav-link island-nav-privacy">
+              Privacy
             </a>
           </nav>
 
-          {/* Action Buttons - Identical Height & Same Baseline */}
-          <div style={{ display: 'none', alignItems: 'center', gap: '8px', flexShrink: 0 }} className="desktop-actions">
+          {/* Action Buttons */}
+          <div
+            className="desktop-actions"
+            style={{
+              display: 'none',
+              alignItems: 'center',
+              gap: '8px',
+              flexShrink: 0,
+            }}
+          >
             <a
               href="https://github.com/naetikarvind/kloak"
               target="_blank"
               rel="noopener noreferrer"
-              className="navbar-btn navbar-btn-ghost"
+              className="navbar-pill navbar-pill-ghost"
+              title="Open Source on GitHub"
+              aria-label="Kloak on GitHub"
             >
-              <GithubIcon size={15} />
+              <GitHubIcon size={15} />
               <span>GitHub</span>
             </a>
 
@@ -130,37 +145,48 @@ export const Navbar: React.FC = () => {
               href="https://chrome.google.com/webstore/detail/kloak-password-manager/hajgkgmajepndkhjhcgjenjnfojlphod"
               target="_blank"
               rel="noopener noreferrer"
-              className="navbar-btn navbar-btn-chrome"
+              className="navbar-pill navbar-pill-chrome"
             >
-              <ChromeIcon size={15} />
-              <span>Chrome Store</span>
+              <ChromeIcon size={14} />
+              <span>Extension</span>
             </a>
 
             <a
               href="https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg"
-              className="navbar-btn navbar-btn-primary"
+              className="navbar-pill navbar-pill-primary"
             >
-              <Download size={15} />
-              <span>Download .dmg</span>
+              <Download size={14} />
+              <span>Download</span>
+              <span className="nav-pill-circle">
+                <ArrowUpRight size={13} />
+              </span>
             </a>
           </div>
 
-          {/* Mobile Menu Button */}
+          {/* Mobile Hamburger Morph Toggle */}
           <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className={`mobile-toggle ${mobileMenuOpen ? 'is-open' : ''}`}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
             style={{
               display: 'flex',
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-main)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '38px',
+              height: '38px',
+              borderRadius: '9999px',
+              background: 'rgba(255, 255, 255, 0.06)',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
               cursor: 'pointer',
-              padding: '6px',
               flexShrink: 0,
             }}
-            className="mobile-toggle"
-            aria-label="Toggle menu"
           >
-            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+            <span className="hamburger-lines" aria-hidden="true">
+              <span />
+              <span />
+            </span>
           </button>
         </div>
 
@@ -169,72 +195,60 @@ export const Navbar: React.FC = () => {
           <div
             style={{
               borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-              padding: '16px 4px 20px 4px',
+              padding: '16px 8px 18px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '14px',
+              gap: '10px',
             }}
           >
-            <a
-              href="#features"
-              className="mobile-link"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Features
-            </a>
-            <a
-              href="#architecture"
-              className="mobile-link"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Architecture
-            </a>
-            <a
-              href="#generator"
-              className="mobile-link"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Generator
-            </a>
-            <a
-              href="#compare"
-              className="mobile-link"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Compare
-            </a>
-            <a
-              href="#downloads"
-              className="mobile-link"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Downloads
-            </a>
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="mobile-link"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                {link.label}
+              </a>
+            ))}
             <a
               href="privacy.html"
               className="mobile-link"
-              style={{ color: 'var(--emerald)' }}
+              style={{ color: '#34d399', display: 'flex', alignItems: 'center', gap: '6px' }}
               onClick={() => setMobileMenuOpen(false)}
             >
-              Privacy Policy
+              <Shield size={14} />
+              <span>Privacy Policy</span>
             </a>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                paddingTop: '10px',
+                marginTop: '4px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+              }}
+            >
               <a
                 href="https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg"
-                className="navbar-btn navbar-btn-primary"
-                style={{ width: '100%', height: '42px', fontSize: '14px' }}
+                className="navbar-pill navbar-pill-primary"
+                style={{ width: '100%', height: '42px', justifyContent: 'space-between', padding: '0 10px 0 16px' }}
               >
-                <Download size={16} />
                 <span>Download macOS (.dmg)</span>
+                <span className="nav-pill-circle">
+                  <Download size={13} />
+                </span>
               </a>
               <a
                 href="https://chrome.google.com/webstore/detail/kloak-password-manager/hajgkgmajepndkhjhcgjenjnfojlphod"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="navbar-btn navbar-btn-chrome"
-                style={{ width: '100%', height: '42px', fontSize: '14px' }}
+                className="navbar-pill navbar-pill-chrome"
+                style={{ width: '100%', height: '42px', justifyContent: 'center' }}
               >
-                <ChromeIcon size={16} />
+                <ChromeIcon size={15} />
                 <span>Install Chrome Extension</span>
               </a>
             </div>
@@ -243,95 +257,132 @@ export const Navbar: React.FC = () => {
       </header>
 
       <style>{`
-        .nav-link {
+        .island-nav-link {
           color: var(--text-muted);
           text-decoration: none;
-          font-size: 13.5px;
-          font-weight: 500;
-          transition: color 0.2s;
+          font-size: 13px;
+          font-weight: 550;
+          padding: 6px 12px;
+          border-radius: 9999px;
           white-space: nowrap;
+          transition: color 0.2s ease, background 0.2s ease;
         }
-        .nav-link:hover {
-          color: var(--text-main);
+        .island-nav-link:hover {
+          color: #ffffff;
+          background: rgba(255, 255, 255, 0.07);
+        }
+        .island-nav-privacy {
+          color: #34d399;
+        }
+        .island-nav-privacy:hover {
+          color: #a7f3d0;
+          background: rgba(16, 185, 129, 0.14);
         }
         .mobile-link {
           color: var(--text-main);
           text-decoration: none;
-          font-size: 15px;
+          font-size: 14.5px;
           font-weight: 600;
-          padding: 6px 0;
+          padding: 7px 8px;
+          border-radius: 10px;
+          transition: background 0.16s ease;
         }
-
-        /* Navbar Buttons - Perfectly aligned & identical height */
-        .navbar-btn {
-          display: inline-flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          gap: 6px !important;
-          height: 38px !important;
-          min-height: 38px !important;
-          max-height: 38px !important;
-          padding: 0 14px !important;
-          border-radius: 9px !important;
-          font-size: 13px !important;
-          font-weight: 600 !important;
-          text-decoration: none !important;
-          white-space: nowrap !important;
-          line-height: 1 !important;
-          box-sizing: border-box !important;
-          flex-shrink: 0 !important;
-          transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        .mobile-link:hover {
+          background: rgba(255, 255, 255, 0.05);
         }
-        .navbar-btn-ghost {
-          background: rgba(255, 255, 255, 0.05) !important;
-          border: 1px solid var(--border-subtle) !important;
-          color: var(--text-main) !important;
+        .navbar-pill {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          height: 36px;
+          padding: 0 12px;
+          border-radius: 9999px;
+          font-size: 12.5px;
+          font-weight: 650;
+          text-decoration: none;
+          white-space: nowrap;
+          transition: transform 0.28s var(--ease-spring), background 0.2s ease, border-color 0.2s ease, box-shadow 0.28s ease;
         }
-        .navbar-btn-ghost:hover {
-          background: rgba(255, 255, 255, 0.1) !important;
-          border-color: rgba(255, 255, 255, 0.2) !important;
+        .navbar-pill-ghost {
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          color: var(--text-main);
         }
-        .navbar-btn-chrome {
-          background: rgba(16, 185, 129, 0.12) !important;
-          border: 1px solid rgba(16, 185, 129, 0.28) !important;
-          color: #34d399 !important;
+        .navbar-pill-ghost:hover {
+          background: rgba(255, 255, 255, 0.1);
+          border-color: rgba(255, 255, 255, 0.2);
+          transform: translateY(-1px);
         }
-        .navbar-btn-chrome:hover {
-          background: rgba(16, 185, 129, 0.22) !important;
-          border-color: rgba(16, 185, 129, 0.45) !important;
+        .navbar-pill-chrome {
+          background: rgba(16, 185, 129, 0.14);
+          border: 1px solid rgba(16, 185, 129, 0.3);
+          color: #6ee7b7;
         }
-        .navbar-btn-primary {
-          background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
-          border: 1px solid rgba(255, 255, 255, 0.18) !important;
-          color: #ffffff !important;
-          box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35) !important;
+        .navbar-pill-chrome:hover {
+          background: rgba(16, 185, 129, 0.24);
+          border-color: rgba(16, 185, 129, 0.5);
+          color: #ffffff;
+          transform: translateY(-1px);
         }
-        .navbar-btn-primary:hover {
-          background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%) !important;
-          box-shadow: 0 6px 20px rgba(59, 130, 246, 0.5) !important;
+        .navbar-pill-primary {
+          padding: 0 5px 0 14px;
+          background: linear-gradient(135deg, #7c5cff 0%, #3b82f6 100%);
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          color: #ffffff;
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 18px rgba(109, 74, 255, 0.38);
+        }
+        .navbar-pill-primary:hover {
+          transform: translateY(-1px);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 24px rgba(109, 74, 255, 0.55);
+        }
+        .nav-pill-circle {
+          width: 26px;
+          height: 26px;
+          border-radius: 9999px;
+          background: rgba(255, 255, 255, 0.2);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          transition: transform 0.28s var(--ease-spring);
+        }
+        .navbar-pill-primary:hover .nav-pill-circle {
+          transform: translate3d(1px, -1px, 0) scale(1.06);
+        }
+        .hamburger-lines {
+          position: relative;
+          width: 16px;
+          height: 10px;
+          display: block;
+        }
+        .hamburger-lines span {
+          position: absolute;
+          left: 0;
+          width: 16px;
+          height: 1.75px;
+          background: #f8fafc;
+          border-radius: 2px;
+          transition: transform 0.26s var(--ease-spring), top 0.26s var(--ease-spring);
+        }
+        .hamburger-lines span:first-child { top: 1px; }
+        .hamburger-lines span:last-child { top: 7px; }
+        .mobile-toggle.is-open .hamburger-lines span:first-child {
+          top: 4px;
+          transform: rotate(45deg);
+        }
+        .mobile-toggle.is-open .hamburger-lines span:last-child {
+          top: 4px;
+          transform: rotate(-45deg);
         }
 
         @media (min-width: 1040px) {
-          .desktop-nav {
-            display: flex !important;
-          }
-          .desktop-actions {
-            display: flex !important;
-          }
-          .mobile-toggle {
-            display: none !important;
-          }
+          .desktop-nav { display: flex !important; }
+          .desktop-actions { display: flex !important; }
+          .mobile-toggle { display: none !important; }
         }
         @media (min-width: 768px) and (max-width: 1039px) {
-          .desktop-actions {
-            display: flex !important;
-          }
-          .desktop-nav {
-            display: none !important;
-          }
-          .mobile-toggle {
-            display: flex !important;
-          }
+          .desktop-actions { display: flex !important; }
+          .mobile-toggle { display: flex !important; }
         }
       `}</style>
     </div>

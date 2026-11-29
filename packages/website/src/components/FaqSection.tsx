@@ -1,114 +1,135 @@
-import React, { useState } from 'react';
-import { ChevronDown, HelpCircle } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { HelpCircle, ChevronDown } from 'lucide-react';
+import { BlurText, useGsapSectionReveal } from './reactbits';
+
+interface FaqItem {
+  q: string;
+  a: string;
+}
+
+const FAQS: FaqItem[] = [
+  {
+    q: 'Does the browser extension require the macOS desktop app window to stay open?',
+    a: 'No. Kloak includes a lightweight standalone background LaunchAgent (com.kloak.helper) that initializes at login and maintains encrypted Native Messaging + UDS IPC so browser auto-fill, generator, and session protection work seamlessly even if the macOS window is closed.',
+  },
+  {
+    q: 'Where are my credentials stored and how are they encrypted?',
+    a: 'Every secret — logins, passkeys, TOTP seeds, notes, cards, and aliases — is stored strictly locally on your Mac inside encrypted AES-256-GCM envelopes using keys derived with Argon2id. Nothing is transmitted to any Kloak server.',
+  },
+  {
+    q: 'Can I import my existing passwords from 1Password, Bitwarden, or Chrome?',
+    a: 'Yes. Both the macOS app and the Browser Extension feature a 1-Click Universal Importer supporting 1Password (.1pux / CSV), Bitwarden JSON/CSV, LastPass, KeePassXC XML, and Chrome/Brave CSV exports with smart deduplication.',
+  },
+  {
+    q: 'How does Kloak detect expired sessions vs active logins?',
+    a: 'Kloak tracks real tab lifecycle state and page auth transitions inside Chrome, clearing expired state immediately when tabs close and notifying you cleanly only when an authenticated session ends rather than interrupting active sign-in flows.',
+  },
+  {
+    q: 'How can I sync my vault between two Macs without cloud servers?',
+    a: 'Point your Kloak encrypted vault location to your iCloud Drive folder or create an AES-256-GCM snapshot export whenever needed. Keys stay strictly inside your hardware Touch ID / master password — never decrypted remotely.',
+  },
+  {
+    q: 'Is Kloak completely free and open source?',
+    a: 'Yes. Kloak has zero paid tiers, zero seat licenses, and zero feature paywalls — including built-in TOTP 2FA, Hardware FIDO2 key protection, Breach Check, and Raycast integration.',
+  },
+];
 
 export const FaqSection: React.FC = () => {
-  const [openIdx, setOpenIdx] = useState<number | null>(0);
-
-  const faqs = [
-    {
-      q: 'How does the browser extension talk to the desktop app without open ports?',
-      a: 'Kloak utilizes the Chromium Native Messaging protocol. The browser launches a local native bridge process which connects directly to the Kloak daemon via a local Unix Domain Socket (~/.kloak/kloak.sock on macOS) or Named Pipe (\\\\.\\pipe\\kloak on Windows). Because no TCP/HTTP port is opened on localhost, malicious scripts in other browser tabs cannot scan or attack your vault via RFC 1918 cross-origin requests.',
-    },
-    {
-      q: 'How does the in-app auto-updater work?',
-      a: 'The macOS app includes a native background updater service (UpdaterService.swift) that checks official GitHub Releases for updates. When a new version is tagged, it downloads the signed Kloak-macOS.dmg directly from GitHub Releases and provides an in-app prompt to open the installer, keeping your software always up to date without any proprietary telemetry servers.',
-    },
-    {
-      q: 'Can I import my existing vault from 1Password, Bitwarden, or Chrome?',
-      a: 'Yes! Kloak features a 1-click universal importer supporting 1Password (.1pux, .1pif, CSV), Bitwarden (JSON, CSV), LastPass (CSV), KeePass (XML), Apple Passwords (CSV), and Google Chrome (CSV). Your folders, tags, and TOTP secrets are seamlessly preserved and encrypted locally.',
-    },
-    {
-      q: 'What happens if I forget my master password?',
-      a: 'Because Kloak is strictly zero-knowledge, there are no remote servers, backdoors, or recovery emails. If you have Touch ID enabled on macOS, you can unlock the vault using your biometric fingerprint and export or change your master password from within the app settings.',
-    },
-    {
-      q: 'Can I synchronize my vault between multiple devices?',
-      a: 'Kloak stores its encrypted vault at ~/.kloak/vault.kloak. You can synchronize this encrypted file using any private mechanism of your choice — such as Syncthing, iCloud Drive, Git, or an encrypted USB drive. Because the file is encrypted with AES-256-GCM before write, it is completely secure even on shared storage.',
-    },
-    {
-      q: 'Why is Kloak free and open source?',
-      a: 'We believe security software should never be locked behind recurring SaaS paywalls or opaque proprietary binaries. Kloak is licensed under the MIT License and completely open source on GitHub. You are free to inspect, audit, build from source, and run Kloak forever without fees.',
-    },
-  ];
-
-  const toggle = (idx: number) => {
-    setOpenIdx(openIdx === idx ? null : idx);
-  };
+  const sectionRef = useRef<HTMLElement>(null);
+  useGsapSectionReveal(sectionRef);
+  const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section id="faq" style={{ padding: '72px 0', position: 'relative' }}>
+    <section
+      id="faq"
+      ref={sectionRef}
+      style={{
+        padding: '72px 0 96px',
+        position: 'relative',
+        zIndex: 2,
+      }}
+    >
       <div className="container" style={{ maxWidth: '860px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '48px' }}>
+        <div data-reveal style={{ textAlign: 'center', marginBottom: '42px' }}>
           <div className="badge-pill" style={{ marginBottom: '14px' }}>
-            <HelpCircle size={14} color="#38bdf8" />
-            <span>Got Questions?</span>
+            <HelpCircle size={13} color="#60a5fa" />
+            <span>Questions &amp; Answers</span>
           </div>
-          <h2 style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 800, letterSpacing: '-1px', marginBottom: '12px' }}>
-            Frequently Asked Questions
+          <h2
+            style={{
+              fontSize: 'clamp(28px, 4vw, 42px)',
+              fontWeight: 800,
+              letterSpacing: '-0.03em',
+              color: '#ffffff',
+              marginBottom: '10px',
+            }}
+          >
+            <BlurText text="Frequently Asked Questions" />
           </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '16px' }}>
-            Everything you need to know about Kloak architecture, security, and usage.
+          <p style={{ color: 'var(--text-muted)', fontSize: '15.5px' }}>
+            Everything you need to know about Kloak’s local cryptography, background daemon, and browser integration.
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {faqs.map((f, i) => {
-            const isOpen = openIdx === i;
+        <div data-reveal style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {FAQS.map((item, idx) => {
+            const isOpen = openIndex === idx;
             return (
               <div
-                key={i}
+                key={item.q}
                 className="glass-panel"
                 style={{
-                  border: isOpen ? '1px solid rgba(59, 130, 246, 0.4)' : '1px solid var(--border-subtle)',
-                  borderRadius: '14px',
-                  overflow: 'hidden',
-                  transition: 'all 0.2s',
+                  borderRadius: '18px',
+                  borderColor: isOpen ? 'rgba(124, 92, 255, 0.45)' : 'var(--border-subtle)',
+                  background: isOpen ? 'rgba(17, 22, 38, 0.96)' : 'rgba(11, 15, 27, 0.86)',
                 }}
               >
                 <button
-                  onClick={() => toggle(i)}
+                  type="button"
+                  onClick={() => setOpenIndex(isOpen ? null : idx)}
+                  aria-expanded={isOpen}
                   style={{
                     width: '100%',
-                    padding: '20px 24px',
+                    padding: '19px 22px',
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#ffffff',
+                    fontSize: '15.5px',
+                    fontWeight: 650,
+                    textAlign: 'left',
+                    cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '16px',
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--text-main)',
-                    fontSize: '16px',
-                    fontWeight: 700,
-                    textAlign: 'left',
-                    cursor: 'pointer',
                   }}
                 >
-                  <span>{f.q}</span>
+                  <span>{item.q}</span>
                   <ChevronDown
-                    size={20}
-                    color={isOpen ? '#38bdf8' : 'var(--text-dim)'}
+                    size={18}
+                    color={isOpen ? '#a78bfa' : '#94a3b8'}
                     style={{
-                      transform: isOpen ? 'rotate(180deg)' : 'none',
-                      transition: 'transform 0.25s ease',
                       flexShrink: 0,
+                      transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                      transition: 'transform 0.3s var(--ease-spring), color 0.2s ease',
                     }}
                   />
                 </button>
 
-                {isOpen && (
-                  <div
-                    style={{
-                      padding: '0 24px 22px 24px',
-                      color: 'var(--text-muted)',
-                      fontSize: '14.5px',
-                      lineHeight: 1.65,
-                      borderTop: '1px solid rgba(255, 255, 255, 0.04)',
-                      paddingTop: '16px',
-                    }}
-                  >
-                    {f.a}
+                <div className={`kloak-accordion-panel ${isOpen ? 'is-open' : ''}`}>
+                  <div className="kloak-accordion-inner">
+                    <div
+                      style={{
+                        padding: '0 22px 20px',
+                        color: 'var(--text-muted)',
+                        fontSize: '14.5px',
+                        lineHeight: 1.68,
+                      }}
+                    >
+                      {item.a}
+                    </div>
                   </div>
-                )}
+                </div>
               </div>
             );
           })}

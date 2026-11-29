@@ -240,231 +240,232 @@ export const ComparisonSection: React.FC = () => {
           }}
         >
           <button
+            type="button"
             onClick={() => setFilter('all')}
             style={{
-              padding: '8px 16px',
+              padding: '8px 18px',
               borderRadius: '9999px',
               border: '1px solid',
-              borderColor: filter === 'all' ? '#3b82f6' : 'var(--border-subtle)',
-              background: filter === 'all' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(255, 255, 255, 0.03)',
+              borderColor: filter === 'all' ? '#7c5cff' : 'var(--border-subtle)',
+              background: filter === 'all' ? 'rgba(124, 92, 255, 0.22)' : 'rgba(255, 255, 255, 0.03)',
               color: filter === 'all' ? '#ffffff' : 'var(--text-muted)',
               fontSize: '13px',
               fontWeight: 600,
               cursor: 'pointer',
-              transition: 'all 0.2s',
+              transition: 'all 0.22s var(--ease-spring)',
             }}
           >
             All 8 Services
           </button>
 
           <button
+            type="button"
             onClick={() => setFilter('cloud')}
             style={{
-              padding: '8px 16px',
+              padding: '8px 18px',
               borderRadius: '9999px',
               border: '1px solid',
-              borderColor: filter === 'cloud' ? '#3b82f6' : 'var(--border-subtle)',
-              background: filter === 'cloud' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(255, 255, 255, 0.03)',
+              borderColor: filter === 'cloud' ? '#7c5cff' : 'var(--border-subtle)',
+              background: filter === 'cloud' ? 'rgba(124, 92, 255, 0.22)' : 'rgba(255, 255, 255, 0.03)',
               color: filter === 'cloud' ? '#ffffff' : 'var(--text-muted)',
               fontSize: '13px',
               fontWeight: 600,
               cursor: 'pointer',
-              transition: 'all 0.2s',
+              transition: 'all 0.22s var(--ease-spring)',
             }}
           >
             vs. Cloud (1Password, Bitwarden, Dashlane, Proton, LastPass)
           </button>
 
           <button
+            type="button"
             onClick={() => setFilter('local')}
             style={{
-              padding: '8px 16px',
+              padding: '8px 18px',
               borderRadius: '9999px',
               border: '1px solid',
-              borderColor: filter === 'local' ? '#3b82f6' : 'var(--border-subtle)',
-              background: filter === 'local' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(255, 255, 255, 0.03)',
+              borderColor: filter === 'local' ? '#7c5cff' : 'var(--border-subtle)',
+              background: filter === 'local' ? 'rgba(124, 92, 255, 0.22)' : 'rgba(255, 255, 255, 0.03)',
               color: filter === 'local' ? '#ffffff' : 'var(--text-muted)',
               fontSize: '13px',
               fontWeight: 600,
               cursor: 'pointer',
-              transition: 'all 0.2s',
+              transition: 'all 0.22s var(--ease-spring)',
             }}
           >
             vs. Local &amp; OS (Apple Passwords, KeePassXC)
           </button>
         </div>
 
-        {/* Table Container with Horizontal Scroll & Sticky First Column */}
-        <div
-          className="glass-panel"
-          style={{
-            overflowX: 'auto',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            padding: '2px',
-            position: 'relative',
-          }}
-        >
-          <table
+        {/* Table Container in Double-Bezel Frame */}
+        <div className="bezel-outer">
+          <div
+            className="bezel-inner"
             style={{
-              width: '100%',
-              minWidth: filter === 'all' ? '1100px' : '780px',
-              borderCollapse: 'collapse',
-              textAlign: 'left',
-              fontSize: '13.5px',
+              overflowX: 'auto',
+              position: 'relative',
             }}
           >
-            <thead>
-              <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.1)' }}>
-                {/* Sticky Header Column */}
-                <th
-                  style={{
-                    padding: '20px 22px',
-                    color: 'var(--text-main)',
-                    fontWeight: 700,
-                    width: '260px',
-                    minWidth: '240px',
-                    position: 'sticky',
-                    left: 0,
-                    background: 'rgba(12, 16, 29, 0.96)',
-                    backdropFilter: 'blur(16px)',
-                    zIndex: 2,
-                    borderRight: '1px solid rgba(255, 255, 255, 0.08)',
-                  }}
-                >
-                  Feature &amp; Security Guarantee
-                </th>
-
-                {/* Service Columns */}
-                {visibleServices.map((s) => {
-                  const isKloak = s.isKloak;
-                  return (
-                    <th
-                      key={s.id}
-                      style={{
-                        padding: '18px 14px',
-                        textAlign: 'center',
-                        background: isKloak ? 'rgba(59, 130, 246, 0.14)' : 'transparent',
-                        borderRight: isKloak ? '1px solid rgba(59, 130, 246, 0.3)' : '1px solid rgba(255, 255, 255, 0.04)',
-                        borderLeft: isKloak ? '1px solid rgba(59, 130, 246, 0.3)' : 'none',
-                        minWidth: '130px',
-                      }}
-                    >
-                      {isKloak ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                          <KloakLogo size={28} withGlow={true} />
-                          <span style={{ fontWeight: 800, color: '#ffffff', fontSize: '15px' }}>Kloak</span>
-                          <span style={{ fontSize: '10px', color: '#60a5fa', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                            {s.tagline}
-                          </span>
-                        </div>
-                      ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-                          <span style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '14px' }}>{s.name}</span>
-                          <span style={{ fontSize: '10.5px', color: 'var(--text-dim)' }}>{s.tagline}</span>
-                        </div>
-                      )}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {features.map((f, i) => (
-                <tr
-                  key={i}
-                  style={{
-                    borderBottom: i === features.length - 1 ? 'none' : '1px solid rgba(255, 255, 255, 0.05)',
-                  }}
-                >
-                  {/* Sticky First Column */}
-                  <td
+            <table
+              style={{
+                width: '100%',
+                minWidth: filter === 'all' ? '1100px' : '780px',
+                borderCollapse: 'collapse',
+                textAlign: 'left',
+                fontSize: '13.5px',
+              }}
+            >
+              <thead>
+                <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.1)' }}>
+                  {/* Sticky Header Column */}
+                  <th
                     style={{
-                      padding: '16px 22px',
+                      padding: '20px 22px',
+                      color: 'var(--text-main)',
+                      fontWeight: 700,
+                      width: '260px',
+                      minWidth: '240px',
                       position: 'sticky',
                       left: 0,
-                      background: 'rgba(12, 16, 29, 0.96)',
-                      backdropFilter: 'blur(16px)',
+                      background: '#090c16',
                       zIndex: 2,
                       borderRight: '1px solid rgba(255, 255, 255, 0.08)',
                     }}
                   >
-                    <div style={{ fontWeight: 700, color: '#ffffff', marginBottom: '2px', fontSize: '13.5px' }}>
-                      {f.title}
-                    </div>
-                    <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', lineHeight: 1.4 }}>
-                      {f.desc}
-                    </div>
-                  </td>
+                    Feature &amp; Security Guarantee
+                  </th>
 
-                  {/* Service Values */}
+                  {/* Service Columns */}
                   {visibleServices.map((s) => {
                     const isKloak = s.isKloak;
-                    const val = f.values[s.id] || { status: false, text: 'No' };
-                    const isPositive = val.status;
-
                     return (
-                      <td
+                      <th
                         key={s.id}
                         style={{
-                          padding: '14px 12px',
+                          padding: '18px 14px',
                           textAlign: 'center',
-                          background: isKloak ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
-                          borderRight: isKloak ? '1px solid rgba(59, 130, 246, 0.3)' : '1px solid rgba(255, 255, 255, 0.03)',
-                          borderLeft: isKloak ? '1px solid rgba(59, 130, 246, 0.3)' : 'none',
-                          verticalAlign: 'middle',
+                          background: isKloak ? 'rgba(124, 92, 255, 0.14)' : 'transparent',
+                          borderRight: isKloak ? '1px solid rgba(124, 92, 255, 0.35)' : '1px solid rgba(255, 255, 255, 0.04)',
+                          borderLeft: isKloak ? '1px solid rgba(124, 92, 255, 0.35)' : 'none',
+                          minWidth: '130px',
                         }}
                       >
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-                          {isPositive ? (
-                            <div
-                              style={{
-                                width: '22px',
-                                height: '22px',
-                                borderRadius: '50%',
-                                background: isKloak ? 'rgba(16, 185, 129, 0.25)' : 'rgba(59, 130, 246, 0.15)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                            >
-                              <Check size={14} color={isKloak ? '#10b981' : '#60a5fa'} strokeWidth={2.8} />
-                            </div>
-                          ) : (
-                            <div
-                              style={{
-                                width: '22px',
-                                height: '22px',
-                                borderRadius: '50%',
-                                background: 'rgba(239, 68, 68, 0.1)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                            >
-                              <X size={13} color="#f87171" strokeWidth={2.5} />
-                            </div>
-                          )}
-
-                          {val.text && (
-                            <span
-                              style={{
-                                fontSize: '11px',
-                                fontWeight: isKloak ? 700 : 500,
-                                color: isKloak ? '#93c5fd' : 'var(--text-muted)',
-                                lineHeight: 1.2,
-                              }}
-                            >
-                              {val.text}
+                        {isKloak ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                            <KloakLogo size={28} withGlow={true} />
+                            <span style={{ fontWeight: 800, color: '#ffffff', fontSize: '15px' }}>Kloak</span>
+                            <span style={{ fontSize: '10px', color: '#a78bfa', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                              {s.tagline}
                             </span>
-                          )}
-                        </div>
-                      </td>
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '14px' }}>{s.name}</span>
+                            <span style={{ fontSize: '10.5px', color: 'var(--text-dim)' }}>{s.tagline}</span>
+                          </div>
+                        )}
+                      </th>
                     );
                   })}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {features.map((f, i) => (
+                  <tr
+                    key={i}
+                    style={{
+                      borderBottom: i === features.length - 1 ? 'none' : '1px solid rgba(255, 255, 255, 0.05)',
+                    }}
+                  >
+                    {/* Sticky First Column */}
+                    <td
+                      style={{
+                        padding: '16px 22px',
+                        position: 'sticky',
+                        left: 0,
+                        background: '#090c16',
+                        zIndex: 2,
+                        borderRight: '1px solid rgba(255, 255, 255, 0.08)',
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, color: '#ffffff', marginBottom: '2px', fontSize: '13.5px' }}>
+                        {f.title}
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', lineHeight: 1.4 }}>
+                        {f.desc}
+                      </div>
+                    </td>
+
+                    {/* Service Values */}
+                    {visibleServices.map((s) => {
+                      const isKloak = s.isKloak;
+                      const val = f.values[s.id] || { status: false, text: 'No' };
+                      const isPositive = val.status;
+
+                      return (
+                        <td
+                          key={s.id}
+                          style={{
+                            padding: '14px 12px',
+                            textAlign: 'center',
+                            background: isKloak ? 'rgba(124, 92, 255, 0.07)' : 'transparent',
+                            borderRight: isKloak ? '1px solid rgba(124, 92, 255, 0.35)' : '1px solid rgba(255, 255, 255, 0.03)',
+                            borderLeft: isKloak ? '1px solid rgba(124, 92, 255, 0.35)' : 'none',
+                            verticalAlign: 'middle',
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                            {isPositive ? (
+                              <div
+                                style={{
+                                  width: '22px',
+                                  height: '22px',
+                                  borderRadius: '50%',
+                                  background: isKloak ? 'rgba(16, 185, 129, 0.25)' : 'rgba(59, 130, 246, 0.15)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <Check size={14} color={isKloak ? '#10b981' : '#60a5fa'} strokeWidth={2.8} />
+                              </div>
+                            ) : (
+                              <div
+                                style={{
+                                  width: '22px',
+                                  height: '22px',
+                                  borderRadius: '50%',
+                                  background: 'rgba(239, 68, 68, 0.1)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <X size={13} color="#f87171" strokeWidth={2.5} />
+                              </div>
+                            )}
+
+                            {val.text && (
+                              <span
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: isKloak ? 700 : 500,
+                                  color: isKloak ? '#c4b5fd' : 'var(--text-muted)',
+                                  lineHeight: 1.2,
+                                }}
+                              >
+                                {val.text}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>

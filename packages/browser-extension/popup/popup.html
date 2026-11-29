@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kloak Password Manager</title>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
 
     :root {
-      --bg-base: #16151D;       /* Proton Pass base dark */
-      --bg-sidebar: #191823;    /* Proton Pass sidebar */
-      --bg-active: #28233C;     /* Proton Pass active selected item */
-      --bg-card: #211F2D;       /* Proton Pass card background */
-      --bg-card-hover: #292738;
-      --bg-input: #111017;      /* Deep inset input */
-      --bg-btn: #272535;        /* Secondary button */
-      --bg-btn-hover: #333045;
-      --bg-url: #241D3B;        /* URL pill background */
+      --bg-base: #0E0D14;       /* Deep Obsidian Dark Base */
+      --bg-sidebar: #12111B;    /* Layered Slate Sidebar */
+      --bg-active: #25203A;     /* Active selected item */
+      --bg-card: #191724;       /* Double-bezel Card Surface */
+      --bg-card-hover: #211F30;
+      --bg-input: #0A0910;      /* Deep inset input */
+      --bg-btn: #232033;        /* Secondary button */
+      --bg-btn-hover: #2E2A42;
+      --bg-url: #201A36;        /* URL pill background */
       
-      --border: #2C293D;        /* Subtle border */
-      --border-card: #2F2C3F;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-card: rgba(255, 255, 255, 0.09);
       
       --accent: #6D4AFF;        /* Proton Signature Electric Purple */
       --accent-hover: #7E5EFF;
@@ -53,7 +53,7 @@
       height: 520px;
       background: var(--bg-base);
       color: var(--text-main);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       display: flex;
       flex-direction: column;
       user-select: none;
@@ -164,6 +164,36 @@
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4), 0 0 12px rgba(109, 74, 255, 0.18);
     }
 
+    @keyframes kloakCredSwitch {
+      0% { opacity: 0.2; transform: translateY(7px) scale(0.992); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes kloakTabSwitch {
+      0% { opacity: 0.15; transform: translateY(10px) scale(0.994); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes kloakPanelSwap {
+      0% { opacity: 0.3; transform: translateX(6px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+
+    .kloak-cred-enter > * {
+      animation: kloakCredSwitch 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .kloak-cred-enter > *:nth-child(2) { animation-delay: 20ms; }
+    .kloak-cred-enter > *:nth-child(3) { animation-delay: 40ms; }
+    .kloak-cred-enter > *:nth-child(4) { animation-delay: 60ms; }
+
+    .kloak-tab-enter > * {
+      animation: kloakTabSwitch 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .kloak-panel-swap {
+      animation: kloakPanelSwap 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .shiny-text {
         animation: none !important;
@@ -173,7 +203,8 @@
       .item-card:hover, .suggested-card:hover {
         transform: none !important;
       }
-      .add-dropdown.open, .creation-header, .paneSlideIn {
+      .add-dropdown.open, .creation-header, .paneSlideIn,
+      .kloak-cred-enter > *, .kloak-tab-enter > *, .kloak-panel-swap, .rail-active-pill {
         animation: none !important;
         transition: none !important;
       }
@@ -873,7 +904,7 @@
       flex: 1;
       display: flex;
       flex-direction: column;
-      background: var(--bg-base);
+      background: radial-gradient(520px circle at 85% 0%, rgba(109, 74, 255, 0.08), transparent 65%), var(--bg-base);
       overflow-y: auto;
       overflow-x: hidden;
       padding: 18px;
@@ -919,14 +950,18 @@
       fill: #F59E0B;
     }
 
-    /* ── CARDS ── */
+    /* ── CARDS (DarkModeDesign + Spotlight Sheen) ── */
     .card {
-      background: var(--bg-card); border: 1px solid var(--border-card);
-      border-radius: 10px; margin-bottom: 14px; display: flex; flex-direction: column;
+      background: var(--bg-card);
+      background-image: radial-gradient(240px circle at var(--mx, -999px) var(--my, -999px), rgba(109, 74, 255, 0.1), transparent 65%);
+      border: 1px solid var(--border-card);
+      border-radius: 12px; margin-bottom: 14px; display: flex; flex-direction: column;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.24);
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .card:hover {
-      border-color: rgba(109,74,255,0.25);
+      border-color: rgba(139, 92, 246, 0.35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 28px rgba(0, 0, 0, 0.32);
     }
     .detail-pane .card:last-child,
     .detail-pane .totp-container:last-child {
@@ -1373,14 +1408,22 @@
       gap: 14px;
     }
     .gen-main-card {
-      background: linear-gradient(135deg, rgba(109, 74, 255, 0.12) 0%, rgba(33, 31, 45, 0.98) 100%);
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), rgba(124, 92, 255, 0.14), transparent 72%),
+        linear-gradient(135deg, rgba(109, 74, 255, 0.12) 0%, rgba(23, 21, 34, 0.98) 100%);
       border: 1px solid rgba(109, 74, 255, 0.35);
-      border-radius: 12px;
+      border-radius: 13px;
       padding: 16px;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 26px rgba(0, 0, 0, 0.42);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .gen-main-card:hover {
+      border-color: rgba(124, 92, 255, 0.52);
     }
     .gen-display-row {
       display: flex;
@@ -2371,7 +2414,7 @@
     .icon-rail {
       width: 54px;
       flex-shrink: 0;
-      background: #111018;
+      background: #0B0A11;
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
@@ -2379,6 +2422,21 @@
       padding: 8px 4px;
       gap: 6px;
       z-index: 15;
+      position: relative;
+    }
+    .rail-active-pill {
+      position: absolute;
+      left: 5px;
+      top: 0;
+      width: 44px;
+      height: 42px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(109, 74, 255, 0.24) 0%, rgba(139, 92, 246, 0.14) 100%);
+      border: 1px solid rgba(109, 74, 255, 0.42);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px rgba(109, 74, 255, 0.2);
+      pointer-events: none;
+      z-index: 0;
+      transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), height 0.25s ease, opacity 0.2s ease;
     }
     .rail-group {
       display: flex;
@@ -2386,6 +2444,8 @@
       align-items: center;
       gap: 4px;
       width: 100%;
+      position: relative;
+      z-index: 1;
     }
     .rail-spacer {
       flex: 1;
@@ -2406,7 +2466,10 @@
       cursor: pointer;
       position: relative;
       font-family: inherit;
-      transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: color 0.18s ease, background-color 0.18s ease, transform 0.15s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    .rail-btn:active {
+      transform: scale(0.94);
     }
     .rail-btn svg {
       width: 17px;
@@ -2426,19 +2489,18 @@
       color: var(--text-main);
     }
     .rail-btn.active {
-      background: rgba(109, 74, 255, 0.18);
-      border-color: rgba(109, 74, 255, 0.38);
       color: #DDD6FE;
     }
     .rail-btn.active::before {
       content: '';
       position: absolute;
       left: -5px;
-      top: 8px;
-      bottom: 8px;
+      top: 9px;
+      bottom: 9px;
       width: 3px;
       border-radius: 0 3px 3px 0;
       background: var(--accent);
+      box-shadow: 0 0 10px rgba(109, 74, 255, 0.75);
     }
     .rail-btn.rail-lock:hover {
       background: rgba(244, 63, 94, 0.14);
@@ -2790,24 +2852,28 @@
       padding: 0 8px;
       border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.08);
-      background: #1B1926;
+      background: rgba(24, 22, 34, 0.9);
       color: var(--text-muted);
       font-size: 11.5px;
       font-weight: 600;
       font-family: inherit;
       cursor: pointer;
-      transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.18s ease;
     }
     .io-provider-tab:hover {
       background: #232032;
       color: #FFFFFF;
-      border-color: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.18);
+      transform: translateY(-1px);
+    }
+    .io-provider-tab:active {
+      transform: scale(0.97);
     }
     .io-provider-tab.active {
-      background: rgba(109, 74, 255, 0.18);
-      border-color: rgba(109, 74, 255, 0.55);
+      background: rgba(124, 92, 255, 0.2);
+      border-color: rgba(124, 92, 255, 0.58);
       color: #FFFFFF;
-      box-shadow: 0 4px 14px rgba(109, 74, 255, 0.2);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 14px rgba(109, 74, 255, 0.24);
     }
     .io-brand-logo {
       width: 16px;
@@ -2824,13 +2890,22 @@
     }
 
     .io-provider-card {
-      background: #1C1A28;
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), rgba(124, 92, 255, 0.12), transparent 70%),
+        rgba(24, 22, 34, 0.94);
       border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 12px;
+      border-radius: 13px;
       padding: 14px 16px;
       display: flex;
       align-items: flex-start;
       gap: 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 20px rgba(0, 0, 0, 0.28);
+      transition: border-color 0.18s ease;
+    }
+    .io-provider-card:hover {
+      border-color: rgba(255, 255, 255, 0.15);
     }
     .io-provider-hero-logo {
       width: 42px;
@@ -2848,9 +2923,9 @@
       height: 24px;
     }
     .io-drop-zone {
-      border: 2px dashed rgba(109, 74, 255, 0.42);
-      border-radius: 12px;
-      background: rgba(109, 74, 255, 0.05);
+      border: 1.5px dashed rgba(124, 92, 255, 0.45);
+      border-radius: 13px;
+      background: radial-gradient(circle at 50% 0%, rgba(124, 92, 255, 0.09), rgba(109, 74, 255, 0.03) 70%);
       padding: 26px 18px;
       text-align: center;
       cursor: pointer;
@@ -2858,12 +2933,13 @@
       flex-direction: column;
       align-items: center;
       gap: 7px;
-      transition: all 0.16s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
     }
     .io-drop-zone:hover,
     .io-drop-zone.dragover {
       border-color: var(--accent);
-      background: rgba(109, 74, 255, 0.12);
+      background: radial-gradient(circle at 50% 0%, rgba(124, 92, 255, 0.16), rgba(109, 74, 255, 0.08) 70%);
       transform: translateY(-1px);
     }
     .io-drop-svg {
@@ -2889,18 +2965,24 @@
       gap: 10px;
     }
     .io-export-card {
-      background: #1C1A28;
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(200px circle at var(--mx, 50%) var(--my, 0%), rgba(124, 92, 255, 0.12), transparent 72%),
+        rgba(24, 22, 34, 0.94);
       border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 12px;
+      border-radius: 13px;
       padding: 14px;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      transition: border-color 0.16s ease, transform 0.16s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 18px rgba(0, 0, 0, 0.25);
+      transition: border-color 0.2s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.2s ease;
     }
     .io-export-card:hover {
-      border-color: rgba(109, 74, 255, 0.45);
-      transform: translateY(-1px);
+      border-color: rgba(124, 92, 255, 0.48);
+      transform: translateY(-2px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 24px rgba(0, 0, 0, 0.35);
     }
     .io-export-ext {
       font-size: 9.5px;
@@ -2953,10 +3035,12 @@
       margin: 4px 0 2px 2px;
     }
     .settings-card {
-      background: #1C1A28;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 12px;
+      background: var(--bg-card);
+      background-image: radial-gradient(240px circle at var(--mx, -999px) var(--my, -999px), rgba(109, 74, 255, 0.09), transparent 65%);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 13px;
       overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.22);
     }
     .settings-row {
       display: flex;
@@ -2964,6 +3048,10 @@
       justify-content: space-between;
       gap: 12px;
       padding: 11px 14px;
+      transition: background-color 0.15s ease;
+    }
+    .settings-row:hover {
+      background: rgba(255, 255, 255, 0.02);
     }
     .settings-row + .settings-row {
       border-top: 1px solid rgba(255, 255, 255, 0.06);
@@ -2980,9 +3068,9 @@
       line-height: 1.35;
     }
     .settings-toggle-btn {
-      min-width: 72px;
+      min-width: 78px;
       height: 28px;
-      padding: 0 11px;
+      padding: 0 12px;
       border-radius: 99px;
       border: 1px solid rgba(255, 255, 255, 0.12);
       background: rgba(255, 255, 255, 0.06);
@@ -2992,12 +3080,19 @@
       font-family: inherit;
       cursor: pointer;
       flex-shrink: 0;
-      transition: all 0.16s ease;
+      transition: background-color 0.2s cubic-bezier(0.32, 0.72, 0, 1), border-color 0.2s ease, color 0.2s ease, transform 0.15s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.2s ease;
+    }
+    .settings-toggle-btn:hover {
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .settings-toggle-btn:active {
+      transform: scale(0.95);
     }
     .settings-toggle-btn.on {
       background: rgba(16, 185, 129, 0.2);
       border-color: rgba(16, 185, 129, 0.45);
       color: #34D399;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.18);
     }
     .settings-pill-group {
       display: flex;
@@ -3006,7 +3101,7 @@
     }
     .settings-pill-btn {
       padding: 5px 10px;
-      border-radius: 7px;
+      border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.1);
       background: rgba(255, 255, 255, 0.05);
       color: var(--text-muted);
@@ -3014,16 +3109,20 @@
       font-weight: 600;
       font-family: inherit;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.2s cubic-bezier(0.32, 0.72, 0, 1), border-color 0.2s ease, color 0.2s ease, transform 0.15s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.2s ease;
     }
     .settings-pill-btn:hover {
       color: #FFFFFF;
-      border-color: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .settings-pill-btn:active {
+      transform: scale(0.95);
     }
     .settings-pill-btn.active {
       background: var(--accent);
-      border-color: var(--accent);
+      border-color: rgba(167, 139, 250, 0.5);
       color: #FFFFFF;
+      box-shadow: 0 3px 12px rgba(109, 74, 255, 0.35);
     }
   </style>
 </head>
@@ -3191,6 +3290,7 @@
 
     <!-- 1. LEFT ICON NAVIGATION RAIL -->
     <nav class="icon-rail" aria-label="Workspace navigation">
+      <div class="rail-active-pill" id="rail-active-pill"></div>
       <div class="rail-group">
         <button type="button" class="rail-btn active" id="rail-vault" title="Vault — Browse & filter saved credentials">
           <svg viewBox="0 0 24 24"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z"/></svg>
