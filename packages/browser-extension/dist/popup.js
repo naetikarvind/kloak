@@ -5942,6 +5942,7 @@ ${notes}`;
             <div style="display: flex; gap: 5px; flex-shrink: 0;">
               ${s.reauthMode === "auto_oauth_refresh" && s.itemId ? `<button class="btn-pill btn-sess-refresh" data-sid="${escHtml(s.id)}" data-iid="${escHtml(s.itemId)}" data-dom="${escHtml(s.domain)}" style="font-size: 11px;">\u21BB Renew</button>` : ""}
               <button class="btn-pill btn-sess-relogin" data-url="${escHtml(s.url)}" style="font-size: 11px;">Open</button>
+              <button class="btn-pill btn-sess-remove" data-sid="${escHtml(s.id)}" title="Remove session" style="font-size: 11px;">\u2715</button>
             </div>
           </div>
         </div>
@@ -5949,13 +5950,16 @@ ${notes}`;
       }).join("") : `
       <div class="card" style="padding: 20px; text-align: center;">
         <div style="font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 4px;">No active site sessions recorded yet</div>
-        <div style="font-size: 11px; color: var(--text-muted);">Browse any website or web app with Kloak active. Auth cookies, JWT tokens, HTTP timeouts, and custom \`kloak:session\` hooks appear automatically.</div>
+        <div style="font-size: 11px; color: var(--text-muted);">Sign in to a website in an open tab with Kloak active. Auth cookies, JWT tokens, and \`kloak:session\` hooks appear while the tab is open and clear automatically when closed.</div>
       </div>
     `;
       container.innerHTML = `
       <div class="creation-header">
         <div class="detail-title" style="font-size: 15px;">Session Expiration Watch</div>
-        <button class="btn-pill" id="btn-sessions-refresh-list" style="font-size: 11px;">\u21BB Sync</button>
+        <div style="display: flex; gap: 6px;">
+          ${sessions.length > 0 ? `<button class="btn-pill" id="btn-sessions-clear-all" style="font-size: 11px;">Clear</button>` : ""}
+          <button class="btn-pill" id="btn-sessions-refresh-list" style="font-size: 11px;">\u21BB Sync</button>
+        </div>
       </div>
       <div style="font-size: 11px; color: #34d399; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.25); padding: 8px 10px; border-radius: 8px; margin-bottom: 12px;">
         \u{1F6E1} Guardrail Active: Passwords never auto-replay unattended. Silent refresh runs only for OAuth rotation grants within max lifetime limits.
@@ -5964,6 +5968,15 @@ ${notes}`;
       ${sessionsHtml}
     `;
       document.getElementById("btn-sessions-refresh-list")?.addEventListener("click", () => showSessionsView());
+      document.getElementById("btn-sessions-clear-all")?.addEventListener("click", () => {
+        chrome.runtime.sendMessage({ type: "CLEAR_ALL_SESSIONS" }, () => showSessionsView());
+      });
+      container.querySelectorAll(".btn-sess-remove").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sid = btn.dataset.sid || "";
+          chrome.runtime.sendMessage({ type: "REMOVE_SESSION", sessionId: sid }, () => showSessionsView());
+        });
+      });
       container.querySelectorAll(".btn-sess-relogin").forEach((btn) => {
         btn.addEventListener("click", () => {
           const u = btn.dataset.url || "";

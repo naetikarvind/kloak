@@ -102,11 +102,30 @@ const IGNORED_COOKIE_PATTERN =
   /^(_ga|_gid|_gat|_fbp|_fbc|_hj|_clck|_clsk|amplitude|mixpanel|intercom|crisp|hubspot|ajs_|optimizely|segment)/i;
 
 const AUTH_COOKIE_PATTERN =
-  /(sess|session|sid|auth|token|jwt|access_token|id_token|refresh_token|connect\.sid|jsessionid|phpsessid|xsrf|logged_in|_gh_sess|user_session|remember|next-auth|__session|__secure-)/i;
+  /(^|[._-])(sess|session|sessionid|phpsessid|jsessionid|asp\.net_sessionid|connect\.sid|auth|auth_token|access_token|id_token|refresh_token|jwt|logged_in|gh_sess|user_session|remember_user|next-auth\.session|__session|__host-session)($|[._-])/i;
+
+const LOGIN_PAGE_PATH_PATTERN =
+  /\/(login|signin|sign-in|log-in|auth\/login|register|signup|sign-up|forgot-password|reset-password)(\/|$|\?|#)/i;
 
 export function isAuthSessionCookie(cookieName: string): boolean {
   if (!cookieName || IGNORED_COOKIE_PATTERN.test(cookieName)) return false;
   return AUTH_COOKIE_PATTERN.test(cookieName);
+}
+
+export function isLoginPageUrl(urlStr: string): boolean {
+  try {
+    const parsed = new URL(urlStr);
+    return LOGIN_PAGE_PATH_PATTERN.test(parsed.pathname);
+  } catch {
+    return LOGIN_PAGE_PATH_PATTERN.test(urlStr);
+  }
+}
+
+export function domainsMatch(domainA: string, domainB: string): boolean {
+  const a = (domainA || '').toLowerCase().replace(/^www\./, '');
+  const b = (domainB || '').toLowerCase().replace(/^www\./, '');
+  if (!a || !b) return false;
+  return a === b || a.endsWith('.' + b) || b.endsWith('.' + a);
 }
 
 /**

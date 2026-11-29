@@ -7,7 +7,9 @@ import {
   SessionMonitorSettings,
   evaluateSessionGuardrail,
   extractDomainHost,
+  domainsMatch,
   isAuthSessionCookie,
+  isLoginPageUrl,
   tryExtractJwtExpMs,
 } from './session-guardian';
 
@@ -245,7 +247,9 @@ async function refreshVaultState(): Promise<void> {
 }
 
 // Initial sync & session alarm setup
-loadSessionSettingsFromStorage().then(() => refreshVaultState());
+loadSessionSettingsFromStorage()
+  .then(() => reconcileSessionsWithOpenTabs({ syncNative: true }))
+  .then(() => refreshVaultState());
 
 try {
   chrome.alarms?.create('kloak_session_tick', { periodInMinutes: 0.5 });
@@ -588,11 +592,102 @@ async function broadcastToDomainTabs(domain: string, payload: any): Promise<void
   } catch {}
 }
 
+async function reconcileSessionsWithOpenTabs(options?: {
+  syncNative?: boolean;
+  closedTabId?: number;
+}): Promise<{ openDomains: Set<string>; openTabDomains: Map<number, string> }> {
+  const openDomains = new Set<string>();
+  const openTabDomains = new Map<number, string>();
+
+  let tabs: chrome.tabs.Tab[];
+  try {
+    tabs = await chrome.tabs.query({});
+  } catch {
+    return { openDomains, openTabDomains };
+  }
+
+  for (const tab of tabs) {
+    if (typeof tab.id !== 'number' || !tab.url) continue;
+    if (options?.closedTabId !== undefined && tab.id === options.closedTabId) continue;
+    if (!tab.url.startsWith('http://') && !tab.url.startsWith('https://')) continue;
+    const dom = extractDomainHost(tab.url);
+    if (dom) {
+      openDomains.add(dom);
+      openTabDomains.set(tab.id, dom);
+    }
+  }
+
+  const findOpenTabForDomain = (targetDomain: string): number | undefined => {
+    for (const [tid, dom] of openTabDomains.entries()) {
+      if (domainsMatch(dom, targetDomain)) return tid;
+    }
+    return undefined;
+  };
+
+  let changed = false;
+  for (const [sid, session] of Array.from(sessionRegistry.entries())) {
+    const ownedTabDomain = typeof session.tabId === 'number' ? openTabDomains.get(session.tabId) : undefined;
+    const ownedTabMatches = ownedTabDomain !== undefined && domainsMatch(ownedTabDomain, session.domain);
+
+    if (ownedTabMatches) {
+      continue;
+    }
+
+    const alternateTabId = findOpenTabForDomain(session.domain);
+    if (alternateTabId !== undefined) {
+      if (session.tabId !== alternateTabId) {
+        session.tabId = alternateTabId;
+        sessionRegistry.set(sid, session);
+        changed = true;
+      }
+      continue;
+    }
+
+    // No open tab remains for this session — remove stale session and alerts
+    sessionRegistry.delete(sid);
+    for (const sev of ['warning', 'expired', 'security_revoked']) {
+      const alertKey = `${sid}:${sev}`;
+      sessionAlerts.delete(alertKey);
+      deliveredBrowserNotificationIds.delete(alertKey);
+      const notifId = `kloak-session-${alertKey}`;
+      browserNotificationTargets.delete(notifId);
+      try { chrome.notifications?.clear(notifId, () => {}); } catch {}
+    }
+    changed = true;
+  }
+
+  // Clean up any orphaned alerts whose parent session no longer exists
+  for (const [alertKey, alert] of Array.from(sessionAlerts.entries())) {
+    if (!sessionRegistry.has(alert.sessionId)) {
+      sessionAlerts.delete(alertKey);
+      deliveredBrowserNotificationIds.delete(alertKey);
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    await persistSessionsToStorage();
+    if (lastActiveTabId && lastActiveUrl) {
+      await updateBadgeForTab(lastActiveTabId, lastActiveUrl);
+    }
+  }
+
+  if (options?.syncNative !== false) {
+    sendNativeRequest('session.syncActiveTabs', {
+      activeDomains: Array.from(openDomains)
+    }).catch(() => {});
+  }
+
+  return { openDomains, openTabDomains };
+}
+
 async function inspectTabCookiesAndSession(tabId: number, urlStr: string): Promise<void> {
   if (!sessionSettings.enabled) return;
   try {
     const parsed = new URL(urlStr);
     if (!parsed.protocol.startsWith('http')) return;
+    // Do not fabricate an active cookie session on an unauthenticated login/signup URL
+    if (isLoginPageUrl(urlStr)) return;
     const cookies = await chrome.cookies?.getAll({ url: urlStr }).catch(() => []);
     if (!Array.isArray(cookies) || cookies.length === 0) return;
 
@@ -622,6 +717,7 @@ async function inspectTabCookiesAndSession(tabId: number, urlStr: string): Promi
 }
 
 async function evaluateAllTrackedSessions(): Promise<void> {
+  await reconcileSessionsWithOpenTabs({ syncNative: true });
   if (!sessionSettings.enabled) return;
   const nowMs = Date.now();
   for (const session of Array.from(sessionRegistry.values())) {
@@ -644,10 +740,21 @@ setInterval(async () => {
   await refreshVaultState();
 }, 2500);
 
+// Prune sessions immediately when a browser tab closes
+try {
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    reconcileSessionsWithOpenTabs({ syncNative: true, closedTabId: tabId }).catch(() => {});
+  });
+} catch {}
+
 // Listen for tab updates to calculate matched logins for the badge & inspect session cookies
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  if (changeInfo.url) {
+    await reconcileSessionsWithOpenTabs({ syncNative: true });
+  }
   if (changeInfo.status !== 'complete' || !tab.url) return;
   await refreshVaultState();
+  await reconcileSessionsWithOpenTabs({ syncNative: true });
   await inspectTabCookiesAndSession(tabId, tab.url);
   await updateBadgeForTab(tabId, tab.url);
 });
@@ -1456,13 +1563,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       case 'GET_SESSION_WATCH_STATUS': {
+        const { openDomains } = await reconcileSessionsWithOpenTabs({ syncNative: true });
         let nativeStatus: any = null;
         try {
           nativeStatus = await sendNativeRequest('session.getStatus');
         } catch {}
         if (nativeStatus && Array.isArray(nativeStatus.sessions)) {
           for (const ns of nativeStatus.sessions) {
-            if (ns?.id && !sessionRegistry.has(ns.id)) {
+            if (!ns?.id || sessionRegistry.has(ns.id)) continue;
+            const dom = (ns.domain || '').toLowerCase();
+            if (Array.from(openDomains).some(od => domainsMatch(od, dom))) {
               sessionRegistry.set(ns.id, ns);
             }
           }
@@ -1473,6 +1583,33 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sessions: Array.from(sessionRegistry.values()),
           alerts: Array.from(sessionAlerts.values()).filter(a => !a.dismissed),
         });
+        break;
+      }
+
+      case 'REMOVE_SESSION': {
+        const sid = message.sessionId || '';
+        if (sid) {
+          sessionRegistry.delete(sid);
+          for (const sev of ['warning', 'expired', 'security_revoked']) {
+            const alertKey = `${sid}:${sev}`;
+            sessionAlerts.delete(alertKey);
+            deliveredBrowserNotificationIds.delete(alertKey);
+          }
+          await persistSessionsToStorage();
+          sendNativeRequest('session.remove', { sessionId: sid }).catch(() => {});
+        }
+        sendResponse({ success: true });
+        break;
+      }
+
+      case 'CLEAR_ALL_SESSIONS': {
+        sessionRegistry.clear();
+        sessionAlerts.clear();
+        deliveredBrowserNotificationIds.clear();
+        browserNotificationTargets.clear();
+        await persistSessionsToStorage();
+        sendNativeRequest('session.clearAll', {}).catch(() => {});
+        sendResponse({ success: true });
         break;
       }
 

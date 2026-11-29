@@ -300,5 +300,173 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
       method: 'session.getStatus',
     });
     assert.ok(!afterDismiss.result.alerts.some((a: any) => a.id === alertId));
+
+    const syncRes = await server.dispatch({
+      jsonrpc: '2.0',
+      id: 6,
+      method: 'session.syncActiveTabs',
+      params: { activeDomains: ['unrelated.example.com'] },
+    });
+    assert.strictEqual(syncRes.result.removed, 1);
+
+    const afterSync = await server.dispatch({
+      jsonrpc: '2.0',
+      id: 7,
+      method: 'session.getStatus',
+    });
+    assert.strictEqual(afterSync.result.sessions.length, 0);
+
+    // Re-report and test explicit session.remove and session.clearAll
+    await server.dispatch({
+      jsonrpc: '2.0',
+      id: 8,
+      method: 'session.reportEvent',
+      params: {
+        itemId,
+        url: 'https://wiki.local/home',
+        domain: 'wiki.local',
+        source: 'webapp_hook',
+        status: 'active',
+        ttlSeconds: 600,
+      },
+    });
+    const beforeRemove = await server.dispatch({ jsonrpc: '2.0', id: 9, method: 'session.getStatus' });
+    const wikiSessionId = beforeRemove.result.sessions[0].id;
+    const removeRes = await server.dispatch({
+      jsonrpc: '2.0',
+      id: 10,
+      method: 'session.remove',
+      params: { sessionId: wikiSessionId },
+    });
+    assert.strictEqual(removeRes.result.removed, true);
+
+    await server.dispatch({
+      jsonrpc: '2.0',
+      id: 11,
+      method: 'session.reportEvent',
+      params: {
+        itemId,
+        url: 'https://wiki.local/home',
+        domain: 'wiki.local',
+        source: 'webapp_hook',
+        status: 'active',
+        ttlSeconds: 600,
+      },
+    });
+    await server.dispatch({ jsonrpc: '2.0', id: 12, method: 'session.clearAll' });
+    const afterClear = await server.dispatch({ jsonrpc: '2.0', id: 13, method: 'session.getStatus' });
+    assert.strictEqual(afterClear.result.sessions.length, 0);
+  });
+
+  it('prunes closed-tab sessions cleanly in SessionCoordinator.syncActiveTabs', () => {
+    const coordinator = new SessionCoordinator();
+    const settings = manager.getSettings();
+    const mkItem = (id: string, title: string, url: string): VaultItem => ({
+      id,
+      type: 'login',
+      title,
+      urls: [url],
+      tags: [],
+      favorite: false,
+      trashed: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    coordinator.reportEvent(
+      { url: 'https://github.com/settings', source: 'cookie_expiry', status: 'active', ttlSeconds: 600 },
+      mkItem('gh-1', 'GitHub', 'https://github.com'),
+      settings
+    );
+    coordinator.reportEvent(
+      { url: 'https://mail.google.com/mail/u/0', source: 'webapp_hook', status: 'expiring_soon', ttlSeconds: 60 },
+      mkItem('gg-1', 'Google', 'https://accounts.google.com'),
+      settings
+    );
+    coordinator.reportEvent(
+      { url: 'https://linear.app/team', source: 'cookie_expiry', status: 'expiring_soon', ttlSeconds: 60 },
+      mkItem('lin-1', 'Linear', 'https://linear.app'),
+      settings
+    );
+
+    assert.strictEqual(coordinator.getStatus().sessions.length, 3);
+
+    const removed = coordinator.syncActiveTabs(['app.github.com', 'google.com']);
+    assert.strictEqual(removed.removed, 1);
+
+    const status = coordinator.getStatus();
+    assert.strictEqual(status.sessions.length, 2);
+    assert.ok(!status.sessions.some((s) => s.domain === 'linear.app'));
+    assert.ok(!status.alerts.some((a) => a.domain === 'linear.app'));
+    assert.ok(status.sessions.some((s) => s.domain === 'github.com'));
+    assert.ok(status.sessions.some((s) => s.domain === 'mail.google.com'));
+
+    assert.strictEqual(coordinator.removeSession('github.com:gh-1'), true);
+    assert.strictEqual(coordinator.removeSession('github.com:gh-1'), false);
+    assert.strictEqual(coordinator.getStatus().sessions.length, 1);
+
+    coordinator.clearSessions();
+    assert.strictEqual(coordinator.getStatus().sessions.length, 0);
+    assert.strictEqual(coordinator.getStatus().alerts.length, 0);
+  });
+
+  it('rejects noise CSRF/__Secure cookies and unauthenticated login URLs in browser extension', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const vm = await import('node:vm');
+    const ts = await import('typescript');
+
+    const guardianPath = path.resolve(__dirname, '../../browser-extension/src/session-guardian.ts');
+    const guardianSrc = fs.readFileSync(guardianPath, 'utf8');
+    const tsApi = (ts as any).default ?? ts;
+    const transpiled = tsApi.transpileModule(guardianSrc, {
+      compilerOptions: { module: tsApi.ModuleKind.CommonJS, target: tsApi.ScriptTarget.ES2022 },
+    });
+
+    const mod = { exports: {} as any };
+    vm.runInNewContext(transpiled.outputText, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      Date,
+      Math,
+      Number,
+      Boolean,
+      Array,
+      Set,
+      Map,
+      RegExp,
+      Object,
+    });
+
+    const { isAuthSessionCookie, isLoginPageUrl, domainsMatch } = mod.exports;
+
+    // Non-auth noise cookies must NOT create sessions
+    assert.strictEqual(isAuthSessionCookie('__Secure-ENID'), false);
+    assert.strictEqual(isAuthSessionCookie('__Secure-1PSIDCC'), false);
+    assert.strictEqual(isAuthSessionCookie('XSRF-TOKEN'), false);
+    assert.strictEqual(isAuthSessionCookie('csrftoken'), false);
+    assert.strictEqual(isAuthSessionCookie('cf_clearance'), false);
+
+    // Genuine auth/session cookies must still match
+    assert.strictEqual(isAuthSessionCookie('_gh_sess'), true);
+    assert.strictEqual(isAuthSessionCookie('next-auth.session-token'), true);
+    assert.strictEqual(isAuthSessionCookie('connect.sid'), true);
+    assert.strictEqual(isAuthSessionCookie('access_token'), true);
+
+    // Login URLs must be detected so login pages do not create phantom sessions
+    assert.strictEqual(isLoginPageUrl('https://entrar.in/login/login'), true);
+    assert.strictEqual(isLoginPageUrl('https://accounts.google.com/v3/signin'), true);
+    assert.strictEqual(isLoginPageUrl('https://github.com/settings/profile'), false);
+
+    // Subdomain matching for tab reconciliation
+    assert.strictEqual(domainsMatch('mail.google.com', 'google.com'), true);
+    assert.strictEqual(domainsMatch('github.com', 'gitlab.com'), false);
+
+    // Verify background worker registers tab removal & reconciliation hooks
+    const backgroundPath = path.resolve(__dirname, '../../browser-extension/src/background.ts');
+    const backgroundSrc = fs.readFileSync(backgroundPath, 'utf8');
+    assert.ok(backgroundSrc.includes('chrome.tabs.onRemoved.addListener'));
+    assert.ok(backgroundSrc.includes('reconcileSessionsWithOpenTabs'));
   });
 });

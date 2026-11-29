@@ -497,6 +497,13 @@ class IpcSocketServer {
                 return { session: this.vaultManager.sessions.recordHeartbeat(params.sessionId || '') };
             case 'session.dismissAlert':
                 return { dismissed: this.vaultManager.sessions.dismissAlert(params.alertId || '') };
+            case 'session.syncActiveTabs':
+                return this.vaultManager.sessions.syncActiveTabs(Array.isArray(params.activeDomains) ? params.activeDomains : []);
+            case 'session.remove':
+                return { removed: this.vaultManager.sessions.removeSession(params.sessionId || '') };
+            case 'session.clearAll':
+                this.vaultManager.sessions.clearSessions();
+                return { cleared: true };
             case 'session.refresh': {
                 if (!this.vaultManager.isUnlocked())
                     throw new Error('Vault is locked');

@@ -271,47 +271,22 @@ public final class SessionMonitorService: ObservableObject {
     public func seedFromVaultItems() {
         let store = VaultStore.shared
         guard store.isUnlocked, store.settings.sessionMonitorEnabled else { return }
-        let nowIso = iso.string(from: Date())
 
-        for item in store.items where !item.trashed {
-            let hasPolicy = item.sessionPolicy?.enabled == true
-            let hasOAuthExpiry = !(item.oauth?.expiresAt ?? "").isEmpty || !(item.oauth?.refreshToken ?? "").isEmpty
-            guard hasPolicy || hasOAuthExpiry else { continue }
-
-            let url = item.sessionPolicy?.loginUrl ?? item.urls.first ?? ""
-            let domain = Self.extractDomain(from: url.isEmpty ? item.title : url)
-            let sid = "\(domain):\(item.id)"
-
-            if !trackedSessions.contains(where: { $0.id == sid }) {
-                let policy = item.sessionPolicy
-                let ttl = policy?.sessionTtlMinutes ?? store.settings.defaultSessionTtlMinutes
-                var expiresAt = item.oauth?.expiresAt
-                if expiresAt == nil, ttl > 0 {
-                    let base = (policy?.lastAuthenticatedAt.flatMap { iso.date(from: $0) }) ?? Date()
-                    expiresAt = iso.string(from: base.addingTimeInterval(Double(ttl * 60)))
-                }
-                let hardMax = policy?.hardMaxLifetimeMinutes ?? store.settings.defaultHardMaxLifetimeMinutes
-                let started = policy?.lastAuthenticatedAt ?? nowIso
-                let hardDeadline = hardMax > 0
-                    ? iso.string(from: (iso.date(from: started) ?? Date()).addingTimeInterval(Double(hardMax * 60)))
-                    : nil
-
-                let session = TrackedSession(
-                    id: sid,
-                    itemId: item.id,
-                    appTitle: BrandTitleService.cleanTitle(item.title, url: item.urls.first),
-                    url: url,
-                    domain: domain,
-                    authMechanism: policy?.authMechanism ?? ((item.oauth?.refreshToken != nil) ? .oauth2OIDC : .cookieTimer),
-                    reauthMode: policy?.reauthMode ?? .notifyOnly,
-                    status: .active,
-                    source: (item.oauth?.refreshToken != nil) ? .oauthToken : .itemTimer,
-                    startedAt: started,
-                    lastActivityAt: nowIso,
-                    expiresAt: expiresAt,
-                    hardDeadlineAt: hardDeadline
-                )
-                trackedSessions.append(session)
+        // Only refresh metadata on sessions that already correspond to an observed active tab/token;
+        // do not fabricate phantom tracked sessions for unopened vault items.
+        for idx in trackedSessions.indices {
+            let sid = trackedSessions[idx].id
+            guard let itemId = trackedSessions[idx].itemId ?? sid.split(separator: ":").last.map(String.init),
+                  let item = store.items.first(where: { $0.id == itemId && !$0.trashed }) else {
+                continue
+            }
+            let cleanedTitle = BrandTitleService.cleanTitle(item.title, url: item.urls.first)
+            if !cleanedTitle.isEmpty {
+                trackedSessions[idx].appTitle = cleanedTitle
+            }
+            if let policy = item.sessionPolicy {
+                trackedSessions[idx].reauthMode = policy.reauthMode
+                trackedSessions[idx].authMechanism = policy.authMechanism
             }
         }
     }
@@ -431,6 +406,84 @@ public final class SessionMonitorService: ObservableObject {
         if let idx = activeAlerts.firstIndex(where: { $0.id == id }) {
             activeAlerts[idx].dismissed = true
         }
+    }
+
+    @discardableResult
+    public func removeSession(id: String) -> Bool {
+        let before = trackedSessions.count
+        trackedSessions.removeAll { $0.id == id }
+        let removedAlertIds = activeAlerts.filter { $0.sessionId == id }.map(\.id)
+        activeAlerts.removeAll { $0.sessionId == id }
+        removeDeliveredNotifications(alertIds: removedAlertIds)
+
+        if VaultStore.shared.isClientMode {
+            Task.detached {
+                _ = await HelperClient.shared.callAsync(method: "session.remove", params: ["sessionId": .string(id)])
+            }
+            return true
+        }
+        return trackedSessions.count != before
+    }
+
+    public func clearAllSessions() {
+        let removedAlertIds = activeAlerts.map(\.id)
+        trackedSessions.removeAll()
+        activeAlerts.removeAll()
+        removeDeliveredNotifications(alertIds: removedAlertIds)
+
+        if VaultStore.shared.isClientMode {
+            Task.detached {
+                _ = await HelperClient.shared.callAsync(method: "session.clearAll", params: [:])
+            }
+        }
+    }
+
+    @discardableResult
+    public func syncActiveTabs(activeDomains: [String]) -> Int {
+        let normalizedDomains = activeDomains
+            .map { Self.normalizeDomainHost($0) }
+            .filter { !$0.isEmpty }
+
+        let before = trackedSessions.count
+        trackedSessions.removeAll { session in
+            let host = Self.normalizeDomainHost(session.domain)
+            guard !host.isEmpty else { return true }
+            return !normalizedDomains.contains { Self.domainsMatch(host, $0) }
+        }
+
+        let remainingIds = Set(trackedSessions.map(\.id))
+        let removedAlertIds = activeAlerts
+            .filter { !remainingIds.contains($0.sessionId) }
+            .map(\.id)
+        activeAlerts.removeAll { !remainingIds.contains($0.sessionId) }
+        removeDeliveredNotifications(alertIds: removedAlertIds)
+
+        return before - trackedSessions.count
+    }
+
+    private static func normalizeDomainHost(_ raw: String) -> String {
+        var host = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let colonIdx = host.firstIndex(of: ":") {
+            host = String(host[..<colonIdx])
+        }
+        if host.hasPrefix("www.") {
+            host = String(host.dropFirst(4))
+        }
+        return host
+    }
+
+    public static func domainsMatch(_ a: String, _ b: String) -> Bool {
+        let left = normalizeDomainHost(a)
+        let right = normalizeDomainHost(b)
+        guard !left.isEmpty, !right.isEmpty else { return false }
+        if left == right { return true }
+        return left.hasSuffix(".\(right)") || right.hasSuffix(".\(left)")
+    }
+
+    private func removeDeliveredNotifications(alertIds: [String]) {
+        guard !alertIds.isEmpty, isRunningInAppBundle() else { return }
+        let identifiers = alertIds.map { "kloak.session.\($0)" }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 
     public func applyRemoteSnapshot(

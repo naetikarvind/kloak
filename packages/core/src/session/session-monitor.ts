@@ -358,6 +358,42 @@ export class SessionCoordinator {
     return true;
   }
 
+  public removeSession(sessionId: string): boolean {
+    const existed = this.sessions.delete(sessionId);
+    for (const key of Array.from(this.alerts.keys())) {
+      if (key.startsWith(`${sessionId}:`)) {
+        this.alerts.delete(key);
+      }
+    }
+    this.refreshLocks.delete(sessionId);
+    return existed;
+  }
+
+  public clearSessions(): void {
+    this.sessions.clear();
+    this.alerts.clear();
+    this.refreshLocks.clear();
+  }
+
+  public syncActiveTabs(activeDomains: string[]): { removed: number } {
+    const normalized = activeDomains
+      .map(d => (d || '').toLowerCase().replace(/^www\./, '').trim())
+      .filter(Boolean);
+    const hasMatch = (sessionDomain: string) => {
+      const sd = (sessionDomain || '').toLowerCase().replace(/^www\./, '');
+      return normalized.some(od => od === sd || od.endsWith('.' + sd) || sd.endsWith('.' + od));
+    };
+
+    let removed = 0;
+    for (const [sid, session] of this.sessions.entries()) {
+      if (!hasMatch(session.domain)) {
+        this.removeSession(sid);
+        removed++;
+      }
+    }
+    return { removed };
+  }
+
   public getStatus(): { sessions: TrackedSession[]; alerts: SessionExpiryAlert[] } {
     return {
       sessions: Array.from(this.sessions.values()).sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt)),

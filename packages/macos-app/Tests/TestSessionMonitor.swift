@@ -151,6 +151,65 @@ struct TestSessionMonitor {
         assert(evalRevoked.canSilentRefresh == false, "Revoked token family must forbid silent refresh")
         print("✓ Reuse revocation guard passed.")
 
+        print("\n[5] Testing Closed-Tab Sync, Removal & Domain Matching...")
+        assert(SessionMonitorService.domainsMatch("mail.google.com", "google.com") == true, "Subdomain must match root domain")
+        assert(SessionMonitorService.domainsMatch("www.github.com", "app.github.com") == true, "Sibling subdomains after www strip must match")
+        assert(SessionMonitorService.domainsMatch("github.com", "gitlab.com") == false, "Unrelated domains must not match")
+
+        let ghSess = TrackedSession(
+            id: "github.com:tab-1",
+            appTitle: "GitHub",
+            url: "https://github.com/settings",
+            domain: "github.com"
+        )
+        let googleSess = TrackedSession(
+            id: "mail.google.com:tab-2",
+            appTitle: "Gmail",
+            url: "https://mail.google.com",
+            domain: "mail.google.com"
+        )
+        let closedSess = TrackedSession(
+            id: "linear.app:tab-3",
+            appTitle: "Linear",
+            url: "https://linear.app",
+            domain: "linear.app",
+            status: .expired
+        )
+        let closedAlert = SessionExpiryAlert(
+            id: "alert-linear",
+            sessionId: closedSess.id,
+            itemId: nil,
+            appTitle: "Linear",
+            domain: "linear.app",
+            loginUrl: "https://linear.app/login",
+            severity: "expired",
+            message: "linear.app session expired.",
+            secondsRemaining: 0,
+            createdAt: iso.string(from: now),
+            dismissed: false
+        )
+
+        monitor.applyRemoteSnapshot(
+            sessions: [ghSess, googleSess, closedSess],
+            alerts: [closedAlert],
+            auditLog: [],
+            isMonitoring: false
+        )
+        assert(monitor.trackedSessions.count == 3, "Expected 3 seeded snapshot sessions")
+
+        let prunedCount = monitor.syncActiveTabs(activeDomains: ["app.github.com", "google.com"])
+        assert(prunedCount == 1, "Expected 1 closed-tab session to be pruned")
+        assert(monitor.trackedSessions.count == 2, "Expected 2 open-tab sessions remaining")
+        assert(!monitor.trackedSessions.contains(where: { $0.id == closedSess.id }), "Closed tab session must be removed")
+        assert(!monitor.activeAlerts.contains(where: { $0.sessionId == closedSess.id }), "Alerts for closed tab sessions must be removed")
+
+        assert(monitor.removeSession(id: ghSess.id) == true, "removeSession must delete matching session")
+        assert(monitor.trackedSessions.count == 1, "Expected 1 session remaining after single removal")
+        monitor.clearAllSessions()
+        assert(monitor.trackedSessions.isEmpty, "clearAllSessions must remove all tracked sessions")
+        assert(monitor.activeAlerts.isEmpty, "clearAllSessions must remove all session alerts")
+        print("✓ Closed-tab sync, removal & domain matching passed.")
+
         print("\n✅ All SessionMonitor macOS Tests Passed!")
     }
 }

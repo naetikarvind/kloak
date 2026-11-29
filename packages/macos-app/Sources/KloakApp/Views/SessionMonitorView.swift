@@ -182,6 +182,20 @@ public struct SessionMonitorView: View {
                     .font(.system(size: 10, weight: .bold))
                     .foregroundColor(.secondary)
                 Spacer()
+                if !monitor.trackedSessions.isEmpty {
+                    Button {
+                        monitor.clearAllSessions()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "trash")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text("Clear")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                    }
+                    .buttonStyle(GlassCapsuleButton(isPrimary: false))
+                    .help("Clear all tracked sessions")
+                }
                 Text(vaultStore.settings.sessionMonitorEnabled ? "Monitor Running" : "Monitor Paused in Settings")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(vaultStore.settings.sessionMonitorEnabled ? LiquidGlassTheme.emeraldAccent : LiquidGlassTheme.amberAccent)
@@ -293,6 +307,14 @@ public struct SessionMonitorView: View {
                     }
                     .buttonStyle(GlassCapsuleButton(isPrimary: false))
                 }
+                Button {
+                    monitor.removeSession(id: session.id)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                }
+                .buttonStyle(GlassCapsuleButton(isPrimary: false))
+                .help("Remove this tracked session")
             }
         }
         .padding(12)

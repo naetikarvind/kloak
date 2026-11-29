@@ -3244,10 +3244,10 @@ function checkLoginRedirectOrExpiredPage() {
   const credInputs = getAllCredentialInputs();
   const hasPassword = credInputs.some(i => (i.type || '').toLowerCase() === 'password');
   const bodySnippet = (document.title + ' ' + (document.body?.innerText || '').slice(0, 1500)).toLowerCase();
-  const looksExpiredText =
-    /(session\s*(has\s*)?(expired|timed?\s*out)|you\s*(have\s*been|were)\s*logged\s*out|please\s*(log|sign)\s*in\s*again|inactivity\s*timeout)/i.test(bodySnippet);
+  const explicitTimeoutText =
+    /(your\s+session\s+(has\s+)?(expired|timed?\s*out)|you\s+(have\s+been|were)\s+logged\s+out|inactivity\s+timeout)/i.test(bodySnippet);
 
-  if (hasPassword && (looksExpiredText || (wasAuthed && /\/(login|signin|sign-in|session-expired|auth)/i.test(window.location.pathname)))) {
+  if (hasPassword && (explicitTimeoutText || (wasAuthed && /\/(login|signin|sign-in|session-expired|auth)(\/|$|\?)/i.test(window.location.pathname)))) {
     chrome.runtime.sendMessage({
       type: 'REPORT_WEBAPP_SESSION',
       url: window.location.href,

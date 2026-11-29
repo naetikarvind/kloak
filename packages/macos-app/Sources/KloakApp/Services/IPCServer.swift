@@ -1685,6 +1685,26 @@ public final class IPCServer: ObservableObject {
             SessionMonitorService.shared.dismissAlert(id: alertId)
             reply(.dictionary(["success": .bool(true)]))
 
+        case "session.syncActiveTabs":
+            let activeDomains = params?["activeDomains"]?.arrayValue?.compactMap { $0.stringValue } ?? []
+            let removedCount = SessionMonitorService.shared.syncActiveTabs(activeDomains: activeDomains)
+            reply(.dictionary([
+                "ok": .bool(true),
+                "success": .bool(true),
+                "removed": .int(removedCount),
+                "removedCount": .int(removedCount),
+                "trackedCount": .int(SessionMonitorService.shared.trackedSessions.count)
+            ]))
+
+        case "session.remove":
+            let sessionId = params?["sessionId"]?.stringValue ?? ""
+            let removed = SessionMonitorService.shared.removeSession(id: sessionId)
+            reply(.dictionary(["ok": .bool(true), "success": .bool(true), "removed": .bool(removed)]))
+
+        case "session.clearAll":
+            SessionMonitorService.shared.clearAllSessions()
+            reply(.dictionary(["ok": .bool(true), "success": .bool(true), "cleared": .bool(true)]))
+
         case "session.refresh":
             guard store.isUnlocked else {
                 replyError(-32001, "Vault is locked")
