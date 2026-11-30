@@ -173,12 +173,13 @@ pre,
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 3;
+  z-index: 4;
+  padding: 1.5px;
   background: conic-gradient(
     from var(--beam-angle),
     transparent 0deg,
-    transparent 240deg,
-    var(--beam-from, #7c5cff) 295deg,
+    transparent 230deg,
+    var(--beam-from, #7c5cff) 285deg,
     var(--beam-to, #22d3ee) 335deg,
     transparent 360deg
   );
@@ -186,9 +187,27 @@ pre,
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
   mask-composite: exclude;
   animation: kloakBeamRotate var(--beam-duration, 7s) linear infinite;
-  opacity: 0.78;
+  opacity: 0.72;
+}
+
+.kloak-bg-reveal-layer {
+  -webkit-mask-image: radial-gradient(
+    circle 340px at var(--reveal-x, 50vw) var(--reveal-y, 35vh),
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.5) 45%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    circle 340px at var(--reveal-x, 50vw) var(--reveal-y, 35vh),
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.5) 45%,
+    transparent 100%
+  );
 }
 
 /* Text Gradients */
@@ -367,6 +386,21 @@ pre,
 
 .kloak-vault-swap {
   animation: kloakVaultSwap 0.3s var(--ease-spring);
+}
+
+@keyframes kloakCredDetailFade {
+  from {
+    opacity: 0.2;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.kloak-cred-detail-fade {
+  animation: kloakCredDetailFade 0.22s var(--ease-spring);
 }
 
 /* Smooth CSS Grid Accordion */

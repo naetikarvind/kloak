@@ -10,7 +10,7 @@ import {
   Copy,
 } from 'lucide-react';
 import { ChromeIcon } from './BrandIcons';
-import { BlurText, BorderBeam, MagnetButton, SpotlightCard, useGsapSectionReveal } from './reactbits';
+import { BlurText, MagnetButton, SpotlightCard, useGsapSectionReveal } from './reactbits';
 
 export const DownloadsSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
@@ -40,7 +40,7 @@ export const DownloadsSection: React.FC = () => {
       title: 'Raycast Command Palette Extension',
       steps: [
         'Clone or open packages/raycast-extension from the GitHub repository.',
-        'Run `npm install && npm run dev` to link Kloak commands straight into Raycast.',
+        'Run npm install && npm run dev to link Kloak commands straight into Raycast.',
         'Fuzzy-search credentials, copy TOTP 2FA codes, or generate high-entropy secrets in milliseconds.',
       ],
       cmd: 'cd packages/raycast-extension && npm install && npm run dev',
@@ -99,8 +99,14 @@ export const DownloadsSection: React.FC = () => {
           }}
         >
           {/* Card 1: macOS App */}
-          <SpotlightCard spotlightColor="rgba(124, 92, 255, 0.24)" style={{ padding: '26px', position: 'relative' }}>
-            <BorderBeam colorFrom="#7c5cff" colorTo="#3b82f6" durationSec={7} />
+          <SpotlightCard
+            spotlightColor="rgba(124, 92, 255, 0.24)"
+            borderBeam
+            beamColorFrom="#7c5cff"
+            beamColorTo="#3b82f6"
+            beamDurationSec={7}
+            style={{ padding: '26px', position: 'relative' }}
+          >
             <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between', gap: '20px' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
@@ -136,7 +142,11 @@ export const DownloadsSection: React.FC = () => {
                   macOS Desktop &amp; Helper
                 </h3>
                 <p style={{ color: 'var(--text-muted)', fontSize: '13.8px', lineHeight: 1.6 }}>
-                  Apple Silicon + Intel Universal `.dmg` with Secure Enclave Touch ID and background `KloakHelper` LaunchAgent.
+                  Apple Silicon + Intel Universal{' '}
+                  <code className="font-mono" style={{ color: '#cbd5e1', fontSize: '12.5px' }}>.dmg</code>{' '}
+                  with Secure Enclave Touch ID and background{' '}
+                  <code className="font-mono" style={{ color: '#cbd5e1', fontSize: '12.5px' }}>KloakHelper</code>{' '}
+                  LaunchAgent.
                 </p>
               </div>
 
@@ -162,7 +172,7 @@ export const DownloadsSection: React.FC = () => {
                   rel="noopener noreferrer"
                   style={{ fontSize: '12px', color: 'var(--text-dim)', textDecoration: 'none', textAlign: 'center' }}
                 >
-                  View v1.2.1 Release Checksums &amp; Notes -&gt;
+                  View v1.2.1 Release Checksums &amp; Notes →
                 </a>
               </div>
             </div>
@@ -219,7 +229,7 @@ export const DownloadsSection: React.FC = () => {
                   href="https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.2.1.zip"
                   style={{ fontSize: '12px', color: 'var(--text-dim)', textDecoration: 'none', textAlign: 'center' }}
                 >
-                  Or download manual v1.2.1 .zip -&gt;
+                  Or download manual v1.2.1 .zip →
                 </a>
               </div>
             </div>

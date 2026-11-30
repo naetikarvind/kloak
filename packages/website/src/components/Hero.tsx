@@ -317,17 +317,17 @@ export const Hero: React.FC = () => {
                 </div>
               </div>
 
-              {/* Dynamic Vault Content with Scoped Switch Animation */}
+              {/* Persistent Workspace Container: never remounts switcher buttons on credential change */}
               <div
-                key={`${previewSurface}-${activeCred.id}`}
+                key={previewSurface}
                 className="kloak-vault-swap"
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: previewSurface === 'macos' ? '185px 1fr' : '50px 1fr',
-                  minHeight: '340px',
+                  gridTemplateColumns: previewSurface === 'macos' ? '185px 1fr' : '52px 1fr',
+                  height: '372px',
                 }}
               >
-                {/* Sidebar OR Extension Icon Rail */}
+                {/* Sidebar OR Extension Icon Rail (stationary across credential changes) */}
                 {previewSurface === 'macos' ? (
                   <div
                     style={{
@@ -370,7 +370,7 @@ export const Hero: React.FC = () => {
                             display: 'flex',
                             alignItems: 'center',
                             gap: '9px',
-                            transition: 'all 0.2s var(--ease-spring)',
+                            transition: 'background 0.2s ease, border-color 0.2s ease',
                           }}
                         >
                           <span
@@ -486,57 +486,10 @@ export const Hero: React.FC = () => {
                   </div>
                 )}
 
-                {/* Detail Card Inspector */}
-                <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span
-                        className="font-mono"
-                        style={{
-                          width: '36px',
-                          height: '36px',
-                          borderRadius: '10px',
-                          background: `${activeCred.accent}28`,
-                          border: `1px solid ${activeCred.accent}60`,
-                          color: '#ffffff',
-                          fontWeight: 700,
-                          fontSize: '12px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        {activeCred.initials}
-                      </span>
-                      <div>
-                        <div style={{ fontSize: '15.5px', fontWeight: 750, color: '#ffffff' }}>
-                          {activeCred.name}
-                        </div>
-                        <div className="font-mono" style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                          {activeCred.domain}
-                        </div>
-                      </div>
-                    </div>
-
-                    <span
-                      className="font-mono"
-                      style={{
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        padding: '3px 8px',
-                        borderRadius: '6px',
-                        background: 'rgba(16, 185, 129, 0.14)',
-                        border: '1px solid rgba(16, 185, 129, 0.34)',
-                        color: '#34d399',
-                      }}
-                    >
-                      {activeCred.tag}
-                    </span>
-                  </div>
-
-                  {/* Quick Switch Strip in Extension Mode */}
+                {/* Right Pane: Persistent switcher controls (if Extension) + Jitter-Free Credential Content */}
+                <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0 }}>
                   {previewSurface === 'extension' && (
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', flexShrink: 0 }}>
                       {HERO_CREDENTIALS.map((c) => (
                         <button
                           key={c.id}
@@ -544,13 +497,15 @@ export const Hero: React.FC = () => {
                           onClick={() => setSelectedId(c.id)}
                           style={{
                             fontSize: '11px',
-                            fontWeight: 600,
-                            padding: '4px 9px',
-                            borderRadius: '7px',
-                            border: '1px solid rgba(255,255,255,0.1)',
+                            fontWeight: 650,
+                            padding: '5px 11px',
+                            borderRadius: '8px',
+                            border: '1px solid',
+                            borderColor: c.id === activeCred.id ? 'rgba(124, 92, 255, 0.65)' : 'rgba(255,255,255,0.1)',
                             background: c.id === activeCred.id ? 'rgba(124, 92, 255, 0.25)' : 'rgba(255,255,255,0.04)',
                             color: c.id === activeCred.id ? '#fff' : '#94a3b8',
                             cursor: 'pointer',
+                            transition: 'background 0.18s ease, border-color 0.18s ease, color 0.18s ease',
                           }}
                         >
                           {c.initials}
@@ -559,149 +514,207 @@ export const Hero: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Interactive Credential Box */}
+                  {/* Only the detail values transition cleanly with zero parent resize */}
                   <div
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.03)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
-                      borderRadius: '14px',
-                      padding: '12px 14px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '10px',
-                    }}
+                    key={activeCred.id}
+                    className="kloak-cred-detail-fade"
+                    style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, justifyContent: 'space-between' }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                      <div>
-                        <div style={{ fontSize: '10px', color: 'var(--text-dim)', fontWeight: 700, letterSpacing: '0.06em' }}>
-                          USERNAME
-                        </div>
-                        <div style={{ fontSize: '13px', color: '#f8fafc', fontWeight: 550 }}>
-                          {activeCred.username}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy('user', activeCred.username)}
-                        aria-label="Copy sample username"
-                        style={{
-                          padding: '5px 10px',
-                          borderRadius: '8px',
-                          background: 'rgba(255, 255, 255, 0.05)',
-                          border: '1px solid rgba(255, 255, 255, 0.1)',
-                          color: copiedId === 'user' ? '#34d399' : '#cbd5e1',
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                        }}
-                      >
-                        {copiedId === 'user' ? <Check size={12} /> : <Copy size={12} />}
-                        <span>{copiedId === 'user' ? 'Copied' : 'Copy'}</span>
-                      </button>
-                    </div>
-
-                    <div style={{ height: '1px', background: 'rgba(255, 255, 255, 0.06)' }} />
-
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                      <div>
-                        <div style={{ fontSize: '10px', color: 'var(--text-dim)', fontWeight: 700, letterSpacing: '0.06em' }}>
-                          AES-256-GCM SECRET
-                        </div>
-                        <div className="font-mono" style={{ fontSize: '13px', color: '#e2e8f0', letterSpacing: '0.16em' }}>
-                          ••••••••••••••••
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minHeight: '40px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                        <span
+                          className="font-mono"
+                          style={{
+                            width: '36px',
+                            height: '36px',
+                            borderRadius: '10px',
+                            background: `${activeCred.accent}28`,
+                            border: `1px solid ${activeCred.accent}60`,
+                            color: '#ffffff',
+                            fontWeight: 700,
+                            fontSize: '12px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {activeCred.initials}
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '15.5px', fontWeight: 750, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {activeCred.name}
+                          </div>
+                          <div className="font-mono" style={{ fontSize: '11px', color: 'var(--text-dim)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {activeCred.domain}
+                          </div>
                         </div>
                       </div>
+
                       <span
                         className="font-mono"
                         style={{
-                          fontSize: '10.5px',
+                          fontSize: '10px',
+                          fontWeight: 700,
                           padding: '3px 8px',
                           borderRadius: '6px',
-                          background: 'rgba(124, 92, 255, 0.14)',
-                          border: '1px solid rgba(124, 92, 255, 0.28)',
-                          color: '#c4b5fd',
+                          background: 'rgba(16, 185, 129, 0.14)',
+                          border: '1px solid rgba(16, 185, 129, 0.34)',
+                          color: '#34d399',
+                          flexShrink: 0,
+                          whiteSpace: 'nowrap',
                         }}
                       >
-                        {activeCred.entropy}
+                        {activeCred.tag}
                       </span>
                     </div>
-                  </div>
 
-                  {/* Live TOTP Authenticator */}
-                  <div
-                    style={{
-                      background: 'rgba(16, 185, 129, 0.07)',
-                      border: '1px solid rgba(16, 185, 129, 0.25)',
-                      borderRadius: '14px',
-                      padding: '12px 14px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '12px',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '10px', color: '#34d399', fontWeight: 700, letterSpacing: '0.08em' }}>
-                        BUILT-IN TOTP 2FA
+                    {/* Interactive Credential Box */}
+                    <div
+                      style={{
+                        background: 'rgba(255, 255, 255, 0.03)',
+                        border: '1px solid rgba(255, 255, 255, 0.08)',
+                        borderRadius: '14px',
+                        padding: '12px 14px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '10px', color: 'var(--text-dim)', fontWeight: 700, letterSpacing: '0.06em' }}>
+                            USERNAME
+                          </div>
+                          <div style={{ fontSize: '13px', color: '#f8fafc', fontWeight: 550, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {activeCred.username}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy('user', activeCred.username)}
+                          aria-label="Copy sample username"
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: '8px',
+                            background: 'rgba(255, 255, 255, 0.05)',
+                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                            color: copiedId === 'user' ? '#34d399' : '#cbd5e1',
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {copiedId === 'user' ? <Check size={12} /> : <Copy size={12} />}
+                          <span>{copiedId === 'user' ? 'Copied' : 'Copy'}</span>
+                        </button>
                       </div>
-                      <div
-                        className="font-mono"
-                        style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff', letterSpacing: '0.14em' }}
-                      >
-                        {formattedOtp}
+
+                      <div style={{ height: '1px', background: 'rgba(255, 255, 255, 0.06)' }} />
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                        <div>
+                          <div style={{ fontSize: '10px', color: 'var(--text-dim)', fontWeight: 700, letterSpacing: '0.06em' }}>
+                            AES-256-GCM SECRET
+                          </div>
+                          <div className="font-mono" style={{ fontSize: '13px', color: '#e2e8f0', letterSpacing: '0.16em' }}>
+                            ••••••••••••••••
+                          </div>
+                        </div>
+                        <span
+                          className="font-mono"
+                          style={{
+                            fontSize: '10.5px',
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            background: 'rgba(124, 92, 255, 0.14)',
+                            border: '1px solid rgba(124, 92, 255, 0.28)',
+                            color: '#c4b5fd',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {activeCred.entropy}
+                        </span>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div
-                        className="font-mono"
-                        style={{
-                          width: '34px',
-                          height: '34px',
-                          borderRadius: '50%',
-                          background: `conic-gradient(#10b981 ${(secondsLeft / 30) * 360}deg, rgba(255,255,255,0.08) 0deg)`,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <span
+                    {/* Live 2FA Code Box */}
+                    <div
+                      style={{
+                        background: 'rgba(16, 185, 129, 0.07)',
+                        border: '1px solid rgba(16, 185, 129, 0.25)',
+                        borderRadius: '14px',
+                        padding: '12px 14px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '10px', color: '#34d399', fontWeight: 700, letterSpacing: '0.08em' }}>
+                          LIVE 2FA CODE
+                        </div>
+                        <div
+                          className="font-mono"
+                          style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff', letterSpacing: '0.14em' }}
+                        >
+                          {formattedOtp}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+                        <div
+                          className="font-mono"
                           style={{
-                            width: '27px',
-                            height: '27px',
+                            width: '34px',
+                            height: '34px',
                             borderRadius: '50%',
-                            background: '#081115',
-                            fontSize: '10.5px',
-                            fontWeight: 700,
-                            color: '#6ee7b7',
+                            background: `conic-gradient(#10b981 ${(secondsLeft / 30) * 360}deg, rgba(255,255,255,0.08) 0deg)`,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                           }}
                         >
-                          {secondsLeft}s
-                        </span>
-                      </div>
+                          <span
+                            style={{
+                              width: '27px',
+                              height: '27px',
+                              borderRadius: '50%',
+                              background: '#081115',
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              color: '#6ee7b7',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {secondsLeft}s
+                          </span>
+                        </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleCopy('totp', otpRaw)}
-                        style={{
-                          padding: '6px 11px',
-                          borderRadius: '8px',
-                          background: 'rgba(16, 185, 129, 0.2)',
-                          border: '1px solid rgba(16, 185, 129, 0.42)',
-                          color: '#a7f3d0',
-                          fontSize: '11.5px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {copiedId === 'totp' ? 'Copied!' : 'Copy 2FA'}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy('totp', otpRaw)}
+                          style={{
+                            padding: '6px 11px',
+                            borderRadius: '8px',
+                            background: 'rgba(16, 185, 129, 0.2)',
+                            border: '1px solid rgba(16, 185, 129, 0.42)',
+                            color: '#a7f3d0',
+                            fontSize: '11.5px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {copiedId === 'totp' ? 'Copied!' : 'Copy 2FA'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

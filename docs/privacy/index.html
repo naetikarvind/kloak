@@ -21,38 +21,42 @@
 
   <style>
     :root {
-      --bg-base: #06080f;
-      --bg-surface: #0c111d;
-      --bg-card: rgba(15, 22, 38, 0.70);
-      --bg-card-hover: rgba(23, 33, 56, 0.85);
+      --bg-base: #05070d;
+      --bg-surface: #0b0e18;
+      --bg-elevated: #111626;
+      --bg-card: linear-gradient(180deg, rgba(16, 21, 36, 0.94) 0%, rgba(10, 13, 24, 0.98) 100%);
+      --bg-card-hover: rgba(19, 26, 44, 0.98);
       --border-subtle: rgba(255, 255, 255, 0.08);
-      --border-active: rgba(99, 102, 241, 0.4);
-      --border-glow: rgba(59, 130, 246, 0.35);
+      --border-active: rgba(124, 92, 255, 0.45);
+      --border-glow: rgba(124, 92, 255, 0.35);
 
-      --primary: #3b82f6;
+      --primary: #6d4aff;
+      --primary-bright: #8b6eff;
+      --blue: #3b82f6;
       --primary-hover: #2563eb;
-      --primary-glow: rgba(59, 130, 246, 0.35);
+      --primary-glow: rgba(109, 74, 255, 0.42);
 
       --indigo: #6366f1;
-      --purple: #8b5cf6;
-      --purple-glow: rgba(139, 92, 246, 0.3);
+      --purple: #7c5cff;
+      --purple-glow: rgba(124, 92, 255, 0.35);
 
       --emerald: #10b981;
-      --emerald-glow: rgba(16, 185, 129, 0.25);
+      --emerald-glow: rgba(16, 185, 129, 0.28);
 
       --amber: #f59e0b;
       --rose: #f43f5e;
-      --cyan: #06b6d4;
+      --cyan: #22d3ee;
 
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
       --text-dim: #64748b;
 
-      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+      --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -76,12 +80,12 @@
     }
 
     ::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.16);
-      border-radius: 4px;
+      background: #1e293b;
+      border-radius: 9999px;
     }
 
     ::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.28);
+      background: #334155;
     }
 
     body {
@@ -92,26 +96,56 @@
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
-      min-height: 100vh;
+      min-height: 100dvh;
+      position: relative;
     }
 
-    /* Top Viewport Fade Mask */
-    .top-fade-mask {
+    /* Top Scroll Progress Indicator */
+    .scroll-progress-track {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
-      height: 76px;
-      background: linear-gradient(180deg, #06080f 0%, rgba(6, 8, 15, 0.95) 40%, rgba(6, 8, 15, 0.5) 75%, transparent 100%);
+      height: 2px;
+      z-index: 1200;
       pointer-events: none;
-      z-index: 999;
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
-      -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+      background: rgba(255, 255, 255, 0.04);
     }
 
-    /* Ambient Glow Background */
+    .scroll-progress-bar {
+      height: 100%;
+      width: 100%;
+      transform-origin: left center;
+      transform: scaleX(0);
+      background: linear-gradient(90deg, #7c5cff 0%, #3b82f6 50%, #10b981 100%);
+      box-shadow: 0 0 12px rgba(109, 74, 255, 0.65);
+      will-change: transform;
+    }
+
+    /* Micro-grain film texture & Obsidian Grid */
+    .ambient-noise {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 45;
+      opacity: 0.025;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .ambient-grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+      background-size: 68px 68px;
+      mask-image: radial-gradient(ellipse 75% 60% at 50% 25%, #000 35%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 75% 60% at 50% 25%, #000 35%, transparent 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Ambient Glow + Hover-Reveal Architectural Layer */
     .bg-ambient {
       position: fixed;
       inset: 0;
@@ -122,74 +156,145 @@
 
     .bg-ambient-blob-1 {
       position: absolute;
-      top: -10%;
-      left: 15%;
-      width: 700px;
-      height: 700px;
+      top: -12%;
+      left: 12%;
+      width: 720px;
+      height: 720px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(59, 130, 246, 0.12) 0%, transparent 70%);
-      filter: blur(90px);
+      background: radial-gradient(circle, rgba(109, 74, 255, 0.16) 0%, transparent 70%);
     }
 
     .bg-ambient-blob-2 {
       position: absolute;
-      top: 25%;
-      right: 10%;
-      width: 650px;
-      height: 650px;
+      top: 22%;
+      right: 8%;
+      width: 680px;
+      height: 680px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(139, 92, 246, 0.10) 0%, transparent 70%);
-      filter: blur(100px);
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.13) 0%, transparent 70%);
     }
 
     .bg-ambient-blob-3 {
       position: absolute;
-      bottom: 10%;
+      bottom: 8%;
       left: 20%;
-      width: 600px;
-      height: 600px;
+      width: 620px;
+      height: 620px;
       border-radius: 50%;
       background: radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, transparent 70%);
-      filter: blur(90px);
     }
 
-    /* Floating Capsule Navbar */
-    .floating-nav {
+    .bg-reveal-wrap {
       position: fixed;
-      top: 16px;
-      left: 50%;
-      transform: translate(-50%, 0);
-      width: min(1140px, calc(100% - 32px));
-      background: rgba(12, 17, 29, 0.85);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 20px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(59, 130, 246, 0.1);
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .bg-reveal-frame {
+      position: absolute;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #070a13;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .bg-reveal-frame img {
+      width: 100%;
+      display: block;
+      opacity: 0.04;
+      filter: grayscale(1) contrast(1.1);
+    }
+
+    .bg-reveal-lit {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      -webkit-mask-image: radial-gradient(
+        circle 340px at var(--reveal-x, 50vw) var(--reveal-y, 35vh),
+        rgba(0, 0, 0, 0.96) 0%,
+        rgba(0, 0, 0, 0.5) 45%,
+        transparent 100%
+      );
+      mask-image: radial-gradient(
+        circle 340px at var(--reveal-x, 50vw) var(--reveal-y, 35vh),
+        rgba(0, 0, 0, 0.96) 0%,
+        rgba(0, 0, 0, 0.5) 45%,
+        transparent 100%
+      );
+    }
+
+    .bg-reveal-lit .bg-reveal-frame {
+      border-color: rgba(124, 92, 255, 0.36);
+      box-shadow: 0 22px 54px -12px rgba(0, 0, 0, 0.85), 0 0 32px -6px rgba(109, 74, 255, 0.24);
+    }
+
+    .bg-reveal-lit .bg-reveal-frame img {
+      opacity: 0.52;
+      filter: saturate(1.05) contrast(1.04);
+    }
+
+    .bg-reveal-tag {
+      position: absolute;
+      left: 12px;
+      bottom: 10px;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      background: rgba(5, 7, 13, 0.84);
+      border: 1px solid rgba(124, 92, 255, 0.35);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #c4b5fd;
+    }
+
+    /* Detached Fluid Island Pill Navbar (identical to main site) */
+    .floating-nav-wrap {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
       z-index: 1000;
-      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
-      padding: 10px 20px;
+      padding: 14px 20px;
+      pointer-events: none;
+      transition: padding 0.3s var(--ease-spring), transform 0.35s var(--ease-spring), opacity 0.3s ease;
+    }
+
+    .floating-nav-wrap.nav-hidden {
+      transform: translateY(-130%);
+      opacity: 0;
+    }
+
+    .floating-nav {
+      max-width: 1180px;
+      margin: 0 auto;
+      pointer-events: auto;
+      background: rgba(9, 12, 22, 0.82);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 9999px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.09),
+        0 20px 50px -15px rgba(0, 0, 0, 0.82);
+      padding: 0 10px 0 18px;
+      height: 58px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-    }
-
-    .floating-nav.nav-hidden {
-      transform: translate(-50%, -140%);
-      opacity: 0;
-      pointer-events: none;
+      gap: 14px;
     }
 
     .nav-brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       text-decoration: none;
       color: var(--text-main);
       font-weight: 800;
-      font-size: 19px;
-      letter-spacing: -0.5px;
+      font-size: 18.5px;
+      letter-spacing: -0.03em;
+      flex-shrink: 0;
     }
 
     .nav-brand-logo-wrap {
@@ -201,13 +306,24 @@
     }
 
     .nav-brand-logo-img {
-      width: 34px;
-      height: 34px;
+      width: 32px;
+      height: 32px;
       border-radius: 9px;
       object-fit: contain;
-      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+      box-shadow: 0 4px 14px rgba(109, 74, 255, 0.42);
       border: 1px solid rgba(255, 255, 255, 0.18);
       background: #0f172a;
+    }
+
+    .nav-version-pill {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      background: rgba(109, 74, 255, 0.16);
+      border: 1px solid rgba(109, 74, 255, 0.32);
+      color: #c4b5fd;
     }
 
     .hero-logo-box {
@@ -222,7 +338,7 @@
       position: absolute;
       inset: -14px;
       border-radius: 28px;
-      background: radial-gradient(circle, rgba(59, 130, 246, 0.55) 0%, rgba(99, 102, 241, 0.25) 50%, transparent 80%);
+      background: radial-gradient(circle, rgba(109, 74, 255, 0.55) 0%, rgba(59, 130, 246, 0.25) 50%, transparent 80%);
       filter: blur(16px);
       pointer-events: none;
     }
@@ -233,7 +349,7 @@
       width: 72px;
       height: 72px;
       border-radius: 18px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(59, 130, 246, 0.35);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 22px rgba(109, 74, 255, 0.38);
       border: 1px solid rgba(255, 255, 255, 0.2);
       background: #0f172a;
     }
@@ -248,78 +364,87 @@
       background: #0f172a;
     }
 
-    .nav-brand-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #3b82f6, #6366f1);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-    }
-
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 22px;
+      gap: 2px;
+      padding: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
     }
 
     .nav-link {
       color: var(--text-muted);
       text-decoration: none;
-      font-size: 14px;
-      font-weight: 600;
-      transition: color 0.2s;
+      font-size: 13px;
+      font-weight: 550;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      transition: color 0.2s ease, background 0.2s ease;
       white-space: nowrap;
     }
 
     .nav-link:hover {
-      color: var(--text-main);
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.07);
     }
 
     .nav-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-shrink: 0;
     }
 
     .nav-btn {
-      height: 38px;
-      padding: 0 14px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 600;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 9999px;
+      font-size: 12.5px;
+      font-weight: 650;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       text-decoration: none;
       white-space: nowrap;
-      transition: all 0.2s ease;
+      transition: transform 0.28s var(--ease-spring), background 0.2s ease, border-color 0.2s ease, box-shadow 0.28s ease;
     }
 
     .nav-btn-outline {
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--text-main);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.3);
     }
 
     .nav-btn-outline:hover {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.2);
+      background: rgba(16, 185, 129, 0.24);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #ffffff;
+      transform: translateY(-1px);
     }
 
     .nav-btn-primary {
-      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      padding: 0 5px 0 14px;
+      background: linear-gradient(135deg, #7c5cff 0%, #3b82f6 100%);
       color: #fff;
       border: 1px solid rgba(255, 255, 255, 0.2);
-      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 18px rgba(109, 74, 255, 0.38);
     }
 
     .nav-btn-primary:hover {
-      background: linear-gradient(135deg, #2563eb, #1d4ed8);
-      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.5);
+      transform: translateY(-1px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 24px rgba(109, 74, 255, 0.55);
+    }
+
+    .nav-pill-circle {
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     /* Container */
@@ -328,7 +453,7 @@
       margin: 0 auto;
       padding: 0 24px;
       position: relative;
-      z-index: 1;
+      z-index: 2;
     }
 
     /* Scroll Margin for All Headings & Sections */
@@ -356,24 +481,25 @@
       gap: 8px;
       padding: 6px 14px;
       border-radius: 9999px;
-      background: rgba(59, 130, 246, 0.1);
-      border: 1px solid rgba(59, 130, 246, 0.25);
-      color: #93c5fd;
-      font-size: 13px;
+      background: rgba(109, 74, 255, 0.12);
+      border: 1px solid rgba(109, 74, 255, 0.3);
+      color: #ddd6fe;
+      font-size: 12px;
       font-weight: 600;
-      letter-spacing: 0.3px;
-      backdrop-filter: blur(8px);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
 
     .badge-pill-emerald {
-      background: rgba(16, 185, 129, 0.1);
-      border-color: rgba(16, 185, 129, 0.3);
-      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.32);
+      color: #a7f3d0;
     }
 
     .badge-pill-purple {
-      background: rgba(139, 92, 246, 0.1);
-      border-color: rgba(139, 92, 246, 0.3);
+      background: rgba(124, 92, 255, 0.14);
+      border-color: rgba(124, 92, 255, 0.34);
       color: #c4b5fd;
     }
 
@@ -385,22 +511,36 @@
       box-shadow: 0 0 10px #10b981;
     }
 
+    @keyframes blurReveal {
+      from {
+        opacity: 0;
+        filter: blur(10px);
+        transform: translate3d(0, 12px, 0);
+      }
+      to {
+        opacity: 1;
+        filter: blur(0px);
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
     /* Hero Section */
     .hero {
-      padding-top: 120px;
+      padding-top: 124px;
       padding-bottom: 50px;
       text-align: center;
     }
 
     .hero-title {
-      font-size: clamp(32px, 5vw, 54px);
+      font-size: clamp(36px, 5vw, 56px);
       font-weight: 800;
-      letter-spacing: -1.5px;
-      line-height: 1.15;
+      letter-spacing: -0.038em;
+      line-height: 1.08;
       margin: 18px 0 16px 0;
-      background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 50%, #94a3b8 100%);
+      background: linear-gradient(135deg, #ffffff 0%, #c7d2fe 48%, #8b6eff 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+      animation: blurReveal 0.65s var(--ease-spring) both;
     }
 
     .hero-subtitle {
@@ -439,24 +579,25 @@
     .stat-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 18px;
+      gap: 16px;
       margin-bottom: 56px;
     }
 
     .stat-card {
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
-      border-radius: 16px;
+      border-radius: 22px;
       padding: 24px;
-      backdrop-filter: blur(16px);
-      transition: transform 0.25s ease, border-color 0.25s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 40px -16px rgba(0, 0, 0, 0.72);
+      transition: transform 0.32s var(--ease-spring), border-color 0.24s ease, box-shadow 0.32s var(--ease-spring);
       position: relative;
       overflow: hidden;
     }
 
     .stat-card:hover {
-      transform: translateY(-3px);
-      border-color: rgba(99, 102, 241, 0.3);
+      transform: translateY(-4px);
+      border-color: rgba(124, 92, 255, 0.36);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 52px -14px rgba(0, 0, 0, 0.78);
     }
 
     .stat-icon {
@@ -518,10 +659,10 @@
     .gallery-card {
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
-      border-radius: 18px;
+      border-radius: 22px;
       overflow: hidden;
-      backdrop-filter: blur(16px);
-      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 40px -16px rgba(0, 0, 0, 0.72);
+      transition: transform 0.34s var(--ease-spring), border-color 0.28s ease, box-shadow 0.34s var(--ease-spring);
       display: flex;
       flex-direction: column;
       position: relative;
@@ -529,8 +670,8 @@
 
     .gallery-card:hover {
       transform: translateY(-4px);
-      border-color: rgba(59, 130, 246, 0.4);
-      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4), 0 0 24px rgba(59, 130, 246, 0.15);
+      border-color: rgba(124, 92, 255, 0.42);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 52px -14px rgba(0, 0, 0, 0.78);
     }
 
     .gallery-image-wrapper {
@@ -710,20 +851,19 @@
       }
     }
 
-    /* Sticky Table of Contents Sidebar (Scrollbar-Suppressed & Compact) */
+    /* Sticky Table of Contents Sidebar (Scrollbar-Suppressed & Obsidian) */
     .toc-sidebar {
       position: sticky;
-      top: 96px;
+      top: 92px;
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
-      border-radius: 16px;
-      padding: 16px 14px;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      border-radius: 22px;
+      padding: 18px 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 44px -18px rgba(0, 0, 0, 0.72);
       max-height: calc(100vh - 110px);
       overflow-y: auto;
-      scrollbar-width: none; /* Firefox: completely hide scrollbar */
-      -ms-overflow-style: none; /* IE and Edge */
+      scrollbar-width: none;
+      -ms-overflow-style: none;
     }
 
     .toc-sidebar::-webkit-scrollbar {
@@ -771,8 +911,8 @@
     }
 
     .toc-link.active {
-      background: rgba(59, 130, 246, 0.15);
-      color: #93c5fd;
+      background: rgba(124, 92, 255, 0.16);
+      color: #c4b5fd;
       font-weight: 600;
       border-left: 3px solid var(--primary);
     }
@@ -829,15 +969,16 @@
     .policy-card {
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
-      border-radius: 20px;
+      border-radius: 24px;
       padding: 32px;
-      backdrop-filter: blur(16px);
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-      transition: border-color 0.2s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 20px 44px -18px rgba(0, 0, 0, 0.72);
+      transition: border-color 0.24s ease, transform 0.3s var(--ease-spring);
+      position: relative;
+      overflow: hidden;
     }
 
     .policy-card:hover {
-      border-color: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.15);
     }
 
     .card-header-row {
@@ -853,7 +994,7 @@
       width: 36px;
       height: 36px;
       border-radius: 10px;
-      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      background: linear-gradient(135deg, #7c5cff, #3b82f6);
       color: #fff;
       display: flex;
       align-items: center;
@@ -861,7 +1002,7 @@
       font-weight: 800;
       font-size: 16px;
       flex-shrink: 0;
-      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+      box-shadow: 0 4px 12px rgba(109, 74, 255, 0.38);
     }
 
     .card-heading {
@@ -1070,14 +1211,17 @@
     }
 
     @media (max-width: 768px) {
-      .floating-nav {
-        padding: 8px 14px;
+      .floating-nav-wrap {
+        padding: 10px 14px;
       }
-      .nav-links {
+      .floating-nav {
+        padding: 0 10px 0 14px;
+      }
+      .nav-links, .nav-version-pill {
         display: none;
       }
       .hero-title {
-        font-size: 30px;
+        font-size: 32px;
       }
       .gallery-grid {
         grid-template-columns: 1fr;
@@ -1086,75 +1230,124 @@
         padding: 22px;
       }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hero-title, .stat-card, .gallery-card, .floating-nav-wrap {
+        animation: none !important;
+        transition: none !important;
+      }
+      .bg-reveal-lit {
+        display: none !important;
+      }
+    }
   </style>
 </head>
 <body>
 
-  <!-- Top Viewport Fade Mask to prevent content bleed above floating navbar -->
-  <div class="top-fade-mask" aria-hidden="true"></div>
+  <!-- Scroll Progress Bar matching main website -->
+  <div class="scroll-progress-track" aria-hidden="true">
+    <div class="scroll-progress-bar" id="scrollProgressBar"></div>
+  </div>
 
-  <!-- Ambient Background Atmosphere -->
-  <div class="bg-ambient">
+  <!-- Ambient Background Atmosphere, Obsidian Grid & Micro-Grain -->
+  <div class="bg-ambient" aria-hidden="true">
     <div class="bg-ambient-blob-1"></div>
     <div class="bg-ambient-blob-2"></div>
     <div class="bg-ambient-blob-3"></div>
   </div>
+  <div class="ambient-grid" aria-hidden="true"></div>
+  <div class="ambient-noise" aria-hidden="true"></div>
 
-  <!-- Floating Auto-Hiding Capsule Navbar -->
-  <nav class="floating-nav" id="floatingNav">
-    <a href="../" data-home-link class="nav-brand">
-      <div class="nav-brand-logo-wrap">
-        <img
-          src="kloak-logo.png"
-          srcset="kloak-logo-64.png 64w, kloak-logo-256.png 256w, kloak-logo.png 1024w"
-          sizes="34px"
-          alt="Kloak Logo"
-          width="34"
-          height="34"
-          class="nav-brand-logo-img"
-          onerror="if(this.src.indexOf('kloak-logo.svg')===-1)this.src='kloak-logo.svg';"
-        />
+  <!-- Hover-Reveal macOS App & Browser Extension Backdrop -->
+  <div class="bg-reveal-wrap" aria-hidden="true">
+    <div>
+      <div class="bg-reveal-frame" style="top: 7%; left: 2%; width: clamp(280px, 31vw, 460px); transform: rotate(-4deg);">
+        <img src="screenshots/screenshot-2-vault.png" alt="">
       </div>
-      <div style="display: flex; flex-direction: column;">
-        <span style="font-size: 18px; font-weight: 800; letter-spacing: -0.4px; line-height: 1.1; color: var(--text-main);">
-          Kloak
-        </span>
-        <span style="font-size: 9.5px; color: var(--emerald); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;">
-          Local-First Vault
-        </span>
+      <div class="bg-reveal-frame" style="top: 10%; right: 3%; width: clamp(260px, 28vw, 420px); transform: rotate(3.5deg);">
+        <img src="screenshots/screenshot-1-autofill.png" alt="">
       </div>
-    </a>
-
-    <div class="nav-links">
-      <a href="../" data-home-link class="nav-link">← Overview</a>
-      <a href="../#architecture" data-home-link data-hash="#architecture" class="nav-link">Architecture</a>
-      <a href="#gallery" class="nav-link">Screenshots</a>
-      <a href="#section-2" class="nav-link">Data Collection</a>
-      <a href="#section-6" class="nav-link">Permissions</a>
-      <a href="#section-10" class="nav-link">Contact</a>
+      <div class="bg-reveal-frame" style="top: 46%; left: 4%; width: clamp(270px, 29vw, 430px); transform: rotate(2.5deg);">
+        <img src="screenshots/hero-suite.png" alt="">
+      </div>
+      <div class="bg-reveal-frame" style="bottom: 8%; right: 4%; width: clamp(260px, 28vw, 420px); transform: rotate(-3deg);">
+        <img src="screenshots/screenshot-3-generator.png" alt="">
+      </div>
     </div>
 
-    <div class="nav-actions">
-      <a href="https://chrome.google.com/webstore/detail/kloak-password-manager/hajgkgmajepndkhjhcgjenjnfojlphod" target="_blank" rel="noopener noreferrer" class="nav-btn nav-btn-outline">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"></circle>
-          <circle cx="12" cy="12" r="4"></circle>
-          <line x1="21.17" y1="8" x2="12" y2="8"></line>
-          <line x1="3.95" y1="6.06" x2="8.54" y2="14"></line>
-          <line x1="10.88" y1="21.94" x2="15.46" y2="14"></line>
-        </svg>
-        <span>Extension</span>
-      </a>
-      <a href="https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg" class="nav-btn nav-btn-primary">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        <span>Download .dmg</span>
-      </a>
+    <div class="bg-reveal-lit" id="bgRevealLit">
+      <div class="bg-reveal-frame" style="top: 7%; left: 2%; width: clamp(280px, 31vw, 460px); transform: rotate(-4deg);">
+        <img src="screenshots/screenshot-2-vault.png" alt="">
+        <span class="bg-reveal-tag">macOS Native Vault</span>
+      </div>
+      <div class="bg-reveal-frame" style="top: 10%; right: 3%; width: clamp(260px, 28vw, 420px); transform: rotate(3.5deg);">
+        <img src="screenshots/screenshot-1-autofill.png" alt="">
+        <span class="bg-reveal-tag">Browser Autofill Overlay</span>
+      </div>
+      <div class="bg-reveal-frame" style="top: 46%; left: 4%; width: clamp(270px, 29vw, 430px); transform: rotate(2.5deg);">
+        <img src="screenshots/hero-suite.png" alt="">
+        <span class="bg-reveal-tag">Kloak Multi-Surface Architecture</span>
+      </div>
+      <div class="bg-reveal-frame" style="bottom: 8%; right: 4%; width: clamp(260px, 28vw, 420px); transform: rotate(-3deg);">
+        <img src="screenshots/screenshot-3-generator.png" alt="">
+        <span class="bg-reveal-tag">Extension Generator &amp; Cipher</span>
+      </div>
     </div>
-  </nav>
+  </div>
+
+  <!-- Detached Fluid Island Capsule Navbar -->
+  <div class="floating-nav-wrap" id="floatingNavWrap">
+    <nav class="floating-nav" id="floatingNav">
+      <a href="../" data-home-link class="nav-brand">
+        <div class="nav-brand-logo-wrap">
+          <img
+            src="kloak-logo.png"
+            srcset="kloak-logo-64.png 64w, kloak-logo-256.png 256w, kloak-logo.png 1024w"
+            sizes="32px"
+            alt="Kloak Logo"
+            width="32"
+            height="32"
+            class="nav-brand-logo-img"
+            onerror="if(this.src.indexOf('kloak-logo.svg')===-1)this.src='kloak-logo.svg';"
+          />
+        </div>
+        <span>Kloak</span>
+        <span class="nav-version-pill">v1.2.1</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="../" data-home-link class="nav-link">Overview</a>
+        <a href="../#architecture" data-home-link data-hash="#architecture" class="nav-link">Architecture</a>
+        <a href="#gallery" class="nav-link">Screenshots</a>
+        <a href="#section-2" class="nav-link">Data Collection</a>
+        <a href="#section-6" class="nav-link">Permissions</a>
+        <a href="#section-10" class="nav-link">Contact</a>
+      </div>
+
+      <div class="nav-actions">
+        <a href="https://chrome.google.com/webstore/detail/kloak-password-manager/hajgkgmajepndkhjhcgjenjnfojlphod" target="_blank" rel="noopener noreferrer" class="nav-btn nav-btn-outline">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.94 0 3.68.79 4.94 2.06l-3.28 5.68c-.44-.48-1.02-.74-1.66-.74-1.24 0-2.25 1.01-2.25 2.25 0 .35.09.68.24.98l-3.32 5.74C4.92 19.34 4 17.27 4 15c0-4.41 3.59-8 8-8zm6.71 4.18A7.94 7.94 0 0 1 20 12c0 3.73-2.55 6.86-6 7.75l2.89-5.01c.5-.86.44-1.89-.05-2.73l-.01-.01 1.88-2.82zm-6.71 5.07c.69 0 1.25.56 1.25 1.25s-.56 1.25-1.25 1.25-1.25-.56-1.25-1.25.56-1.25 1.25-1.25z" />
+          </svg>
+          <span>Extension</span>
+        </a>
+        <a href="https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg" class="nav-btn nav-btn-primary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Download</span>
+          <span class="nav-pill-circle">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="7" y1="17" x2="17" y2="7"></line>
+              <polyline points="7 7 17 7 17 17"></polyline>
+            </svg>
+          </span>
+        </a>
+      </div>
+    </nav>
+  </div>
 
   <!-- Main Document Container -->
   <main class="container">
@@ -1867,7 +2060,7 @@
   </div>
 
   <!-- Footer -->
-  <footer>
+  <footer style="border-top: 1px solid rgba(255, 255, 255, 0.08); background: rgba(4, 6, 12, 0.92);">
     <div class="container footer-inner">
       <div class="footer-brand">
         <img
@@ -1881,6 +2074,7 @@
           onerror="if(this.src.indexOf('kloak-logo.svg')===-1)this.src='kloak-logo.svg';"
         />
         <span>Kloak Password Manager</span>
+        <span class="nav-version-pill">v1.2.1</span>
         <span style="font-size: 13px; color: var(--text-dim); margin-left: 6px;">&bull; 100% Local-First &bull; MIT License</span>
       </div>
 
@@ -1888,13 +2082,13 @@
         <a href="../" data-home-link class="footer-link">Home</a>
         <a href="../#architecture" data-home-link data-hash="#architecture" class="footer-link">Architecture</a>
         <a href="../#downloads" data-home-link data-hash="#downloads" class="footer-link">Downloads</a>
-        <a href="./" class="footer-link" style="color: var(--text-main); font-weight: 600;">Privacy Policy</a>
+        <a href="./" class="footer-link" style="color: #34d399; font-weight: 600;">Privacy Policy</a>
         <a href="https://github.com/naetikarvind/kloak" target="_blank" rel="noopener noreferrer" class="footer-link">GitHub</a>
       </div>
     </div>
   </footer>
 
-  <!-- Interactive JavaScript: Floating Navbar & Lightbox Modal -->
+  <!-- Interactive JavaScript: Scroll Progress, Hover Reveal, Floating Navbar & Lightbox -->
   <script>
     // 0. Auto-normalize root links based on path (handles /privacy, /privacy/, and /privacy.html)
     (function normalizeHomeLinks() {
@@ -1907,27 +2101,83 @@
       });
     })();
 
-    // 1. Floating Auto-Hiding Navbar
+    // 1. Scroll Progress Bar + Auto-Hiding Navbar + Active TOC
     let lastScrollY = window.scrollY;
-    const nav = document.getElementById('floatingNav');
-
-    window.addEventListener('scroll', () => {
-      const currentScrollY = window.scrollY;
-      if (currentScrollY > 70 && currentScrollY > lastScrollY) {
-        nav.classList.add('nav-hidden');
-      } else {
-        nav.classList.remove('nav-hidden');
-      }
-      lastScrollY = currentScrollY;
-
-      // Update Active TOC link
-      updateActiveToc();
-    }, { passive: true });
-
-    // 2. Active TOC Highlighting
+    const navWrap = document.getElementById('floatingNavWrap');
+    const progressBar = document.getElementById('scrollProgressBar');
     const tocLinks = document.querySelectorAll('.toc-link');
     const sections = Array.from(document.querySelectorAll('.policy-card'));
 
+    function updateScrollEffects() {
+      const currentScrollY = window.scrollY;
+      if (navWrap) {
+        if (currentScrollY > 90 && currentScrollY > lastScrollY) {
+          navWrap.classList.add('nav-hidden');
+        } else {
+          navWrap.classList.remove('nav-hidden');
+        }
+      }
+      lastScrollY = currentScrollY;
+
+      if (progressBar) {
+        const maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+        const pct = Math.min(Math.max(currentScrollY / maxScroll, 0), 1);
+        progressBar.style.transform = 'scaleX(' + pct.toFixed(4) + ')';
+      }
+
+      updateActiveToc();
+    }
+
+    window.addEventListener('scroll', updateScrollEffects, { passive: true });
+    updateScrollEffects();
+
+    // 2. Interactive Background Hover Reveal (macOS & Extension Showcase)
+    (function initBgHoverReveal() {
+      const revealEl = document.getElementById('bgRevealLit');
+      if (!revealEl) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!window.matchMedia('(pointer: fine)').matches) return;
+
+      let tx = window.innerWidth * 0.5;
+      let ty = window.innerHeight * 0.35;
+      let cx = tx;
+      let cy = ty;
+      let op = 0;
+      let targetOp = 0;
+      let rafId = 0;
+
+      function tick() {
+        cx += (tx - cx) * 0.14;
+        cy += (ty - cy) * 0.14;
+        op += (targetOp - op) * 0.12;
+        revealEl.style.setProperty('--reveal-x', Math.round(cx) + 'px');
+        revealEl.style.setProperty('--reveal-y', Math.round(cy) + 'px');
+        revealEl.style.opacity = op.toFixed(3);
+        if (Math.abs(tx - cx) >= 0.4 || Math.abs(ty - cy) >= 0.4 || Math.abs(targetOp - op) >= 0.01) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+        }
+      }
+
+      function schedule() {
+        if (!rafId) rafId = requestAnimationFrame(tick);
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        tx = e.clientX;
+        ty = e.clientY;
+        targetOp = 1;
+        schedule();
+      }, { passive: true });
+
+      document.addEventListener('mouseleave', () => {
+        targetOp = 0;
+        schedule();
+      }, { passive: true });
+    })();
+
+    // 3. Active TOC Highlighting
     function updateActiveToc() {
       const scrollPos = window.scrollY + 140;
       let currentSectionId = '';

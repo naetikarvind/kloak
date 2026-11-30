@@ -8,7 +8,7 @@ import {
   Sparkles,
   CheckCircle2,
 } from 'lucide-react';
-import { BlurText, BorderBeam, SpotlightCard, useGsapSectionReveal } from './reactbits';
+import { BlurText, SpotlightCard, useGsapSectionReveal } from './reactbits';
 
 export const BentoShowcaseSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
@@ -55,9 +55,12 @@ export const BentoShowcaseSection: React.FC = () => {
           <div data-reveal className="col-span-7">
             <SpotlightCard
               spotlightColor="rgba(124, 92, 255, 0.22)"
+              borderBeam
+              beamColorFrom="#7c5cff"
+              beamColorTo="#3b82f6"
+              beamDurationSec={9}
               style={{ height: '100%', padding: '28px', position: 'relative' }}
             >
-              <BorderBeam colorFrom="#7c5cff" colorTo="#3b82f6" durationSec={9} />
               <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between', gap: '20px' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
@@ -157,7 +160,7 @@ export const BentoShowcaseSection: React.FC = () => {
                     Always-Ready Chrome Bridge
                   </h3>
                   <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.6 }}>
-                    Uses a lightweight macOS LaunchAgent (`com.kloak.helper`) with Native Messaging &amp; UDS IPC so the
+                    Uses a lightweight macOS LaunchAgent (<code className="font-mono" style={{ color: '#67e8f9', fontSize: '12.5px' }}>com.kloak.helper</code>) with Native Messaging &amp; UDS IPC so the
                     browser extension stays ready right after boot — even when the desktop window is closed.
                   </p>
                 </div>

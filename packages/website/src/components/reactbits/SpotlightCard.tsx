@@ -1,4 +1,5 @@
 import React, { useRef, useState, useCallback } from 'react';
+import { BorderBeam } from './BorderBeam';
 import './SpotlightCard.css';
 
 export interface SpotlightCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -6,6 +7,10 @@ export interface SpotlightCardProps extends React.HTMLAttributes<HTMLDivElement>
   className?: string;
   spotlightColor?: string;
   spotlightSize?: number;
+  borderBeam?: boolean;
+  beamColorFrom?: string;
+  beamColorTo?: string;
+  beamDurationSec?: number;
 }
 
 export const SpotlightCard: React.FC<SpotlightCardProps> = ({
@@ -13,6 +18,10 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
   className = '',
   spotlightColor = 'rgba(109, 74, 255, 0.18)',
   spotlightSize = 340,
+  borderBeam = false,
+  beamColorFrom = '#7c5cff',
+  beamColorTo = '#22d3ee',
+  beamDurationSec = 8,
   style,
   ...props
 }) => {
@@ -56,6 +65,13 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
       }
       {...props}
     >
+      {borderBeam && (
+        <BorderBeam
+          colorFrom={beamColorFrom}
+          colorTo={beamColorTo}
+          durationSec={beamDurationSec}
+        />
+      )}
       <div className="reactbits-spotlight-glow" />
       <div className="reactbits-spotlight-content">{children}</div>
     </div>

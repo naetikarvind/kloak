@@ -431,7 +431,7 @@ export const GeneratorDemo: React.FC = () => {
               }}
             >
               <KeyRound size={13} color="#34d399" />
-              <span>Uses hardware `crypto.getRandomValues()` with modulo-bias elimination.</span>
+              <span>Uses hardware <code className="font-mono" style={{ color: '#6ee7b7' }}>crypto.getRandomValues()</code> with modulo-bias elimination.</span>
               <span className="hide-mobile" style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                 <ShieldAlert size={13} color="#a78bfa" />
                 Zero history logging

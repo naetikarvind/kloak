@@ -10,7 +10,7 @@ import {
   ArrowRight,
   Fingerprint,
 } from 'lucide-react';
-import { BlurText, SpotlightCard, BorderBeam, useGsapSectionReveal } from './reactbits';
+import { BlurText, SpotlightCard, useGsapSectionReveal } from './reactbits';
 
 interface ArchLayer {
   id: string;
@@ -41,7 +41,7 @@ const ARCH_LAYERS: ArchLayer[] = [
     title: 'Standalone KloakHelper Background IPC',
     subtitle: 'Always-Active UNIX Domain Socket + Loopback Token Bridge',
     detail:
-      'Installed cleanly as a lightweight LaunchAgent (`com.kloak.helper`), Kloak runs silently from boot so your browser extension and Raycast palette connect even when the macOS GUI window is closed.',
+      'Installed cleanly as a lightweight LaunchAgent (com.kloak.helper), Kloak runs silently from boot so your browser extension and Raycast palette connect even when the macOS GUI window is closed.',
     specs: ['< 8ms IPC Latency', 'UNIX Socket (0600 Perms)', 'Auto-Starts at Login'],
     color: '#22d3ee',
     icon: Cpu,
@@ -175,14 +175,18 @@ export const ArchitectureSection: React.FC = () => {
             <SpotlightCard
               key={activeLayer.id}
               spotlightColor={`${activeLayer.color}26`}
-              className="kloak-vault-swap"
+              borderBeam
+              beamColorFrom={activeLayer.color}
+              beamColorTo="#3b82f6"
+              beamDurationSec={8}
+              className="kloak-cred-detail-fade"
               style={{
                 padding: 'clamp(22px, 3vw, 30px)',
                 borderRadius: '18px',
+                minHeight: '220px',
                 position: 'relative',
               }}
             >
-              <BorderBeam colorFrom={activeLayer.color} colorTo="#3b82f6" durationSec={8} />
               <div
                 style={{
                   display: 'grid',

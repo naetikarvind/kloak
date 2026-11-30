@@ -9,4 +9,5 @@ export * from './BlurText';
 export * from './BorderBeam';
 export * from './ScrollProgressBar';
 export * from './useGsapReveal';
+export * from './BackgroundDesignReveal';
 
