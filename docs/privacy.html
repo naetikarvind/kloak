@@ -184,68 +184,88 @@
       background: radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, transparent 70%);
     }
 
-    .bg-reveal-wrap {
+    /* React Bits GridMotion Tilted Wall + Cursor Spotlight Reveal */
+    .kloak-grid-motion-wrap {
       position: fixed;
       inset: 0;
       pointer-events: none;
       z-index: 1;
       overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    .bg-reveal-frame {
-      position: absolute;
-      border-radius: 18px;
+    .kloak-grid-motion-stage {
+      position: relative;
+      width: 150vw;
+      height: 150vh;
+      display: grid;
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+      grid-template-columns: 100%;
+      gap: 1rem;
+      transform: rotate(-15deg);
+      transform-origin: center center;
+      flex: none;
+    }
+
+    .kloak-grid-motion-row {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 1rem;
+      will-change: transform;
+    }
+
+    .kloak-grid-motion-tile {
+      position: relative;
+      border-radius: 14px;
       overflow: hidden;
-      background: #070a13;
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: #090c16;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    .bg-reveal-frame img {
+    .kloak-grid-motion-img {
       width: 100%;
+      height: 100%;
+      object-fit: cover;
       display: block;
-      opacity: 0.04;
-      filter: grayscale(1) contrast(1.1);
+      opacity: 0.72;
     }
 
-    .bg-reveal-lit {
+    .kloak-grid-motion-badge {
+      position: absolute;
+      left: 10px;
+      bottom: 8px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: rgba(5, 7, 13, 0.82);
+      border: 1px solid rgba(124, 92, 255, 0.32);
+      color: #c4b5fd;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.03em;
+    }
+
+    .kloak-grid-motion-veil {
       position: absolute;
       inset: 0;
-      opacity: 0;
-      -webkit-mask-image: radial-gradient(
-        circle 340px at var(--reveal-x, 50vw) var(--reveal-y, 35vh),
-        rgba(0, 0, 0, 0.96) 0%,
-        rgba(0, 0, 0, 0.5) 45%,
-        transparent 100%
-      );
-      mask-image: radial-gradient(
-        circle 340px at var(--reveal-x, 50vw) var(--reveal-y, 35vh),
-        rgba(0, 0, 0, 0.96) 0%,
-        rgba(0, 0, 0, 0.5) 45%,
-        transparent 100%
-      );
-    }
-
-    .bg-reveal-lit .bg-reveal-frame {
-      border-color: rgba(124, 92, 255, 0.36);
-      box-shadow: 0 22px 54px -12px rgba(0, 0, 0, 0.85), 0 0 32px -6px rgba(109, 74, 255, 0.24);
-    }
-
-    .bg-reveal-lit .bg-reveal-frame img {
-      opacity: 0.52;
-      filter: saturate(1.05) contrast(1.04);
-    }
-
-    .bg-reveal-tag {
-      position: absolute;
-      left: 12px;
-      bottom: 10px;
-      padding: 3px 9px;
-      border-radius: 9999px;
-      background: rgba(5, 7, 13, 0.84);
-      border: 1px solid rgba(124, 92, 255, 0.35);
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: #c4b5fd;
+      pointer-events: none;
+      background:
+        radial-gradient(
+          circle 340px at var(--gm-x, 50vw) var(--gm-y, 35vh),
+          rgba(124, 92, 255, calc(0.12 * var(--gm-active, 0))) 0%,
+          transparent 70%
+        ),
+        radial-gradient(
+          circle 360px at var(--gm-x, 50vw) var(--gm-y, 35vh),
+          rgba(5, 7, 13, calc(0.955 - (0.58 * var(--gm-active, 0)))) 0%,
+          rgba(5, 7, 13, calc(0.955 - (0.24 * var(--gm-active, 0)))) 46%,
+          rgba(5, 7, 13, 0.96) 100%
+        );
     }
 
     /* Detached Fluid Island Pill Navbar (identical to main site) */
@@ -1232,12 +1252,10 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .hero-title, .stat-card, .gallery-card, .floating-nav-wrap {
+      .hero-title, .stat-card, .gallery-card, .floating-nav-wrap, .kloak-grid-motion-row {
         animation: none !important;
         transition: none !important;
-      }
-      .bg-reveal-lit {
-        display: none !important;
+        transform: none !important;
       }
     }
   </style>
@@ -1255,45 +1273,15 @@
     <div class="bg-ambient-blob-2"></div>
     <div class="bg-ambient-blob-3"></div>
   </div>
+
+  <!-- React Bits GridMotion Tilted Wall + Cursor Spotlight Reveal -->
+  <div class="kloak-grid-motion-wrap" aria-hidden="true">
+    <div class="kloak-grid-motion-stage" id="gridMotionStage"></div>
+    <div class="kloak-grid-motion-veil" id="gridMotionVeil"></div>
+  </div>
+
   <div class="ambient-grid" aria-hidden="true"></div>
   <div class="ambient-noise" aria-hidden="true"></div>
-
-  <!-- Hover-Reveal macOS App & Browser Extension Backdrop -->
-  <div class="bg-reveal-wrap" aria-hidden="true">
-    <div>
-      <div class="bg-reveal-frame" style="top: 7%; left: 2%; width: clamp(280px, 31vw, 460px); transform: rotate(-4deg);">
-        <img src="screenshots/screenshot-2-vault.png" alt="">
-      </div>
-      <div class="bg-reveal-frame" style="top: 10%; right: 3%; width: clamp(260px, 28vw, 420px); transform: rotate(3.5deg);">
-        <img src="screenshots/screenshot-1-autofill.png" alt="">
-      </div>
-      <div class="bg-reveal-frame" style="top: 46%; left: 4%; width: clamp(270px, 29vw, 430px); transform: rotate(2.5deg);">
-        <img src="screenshots/hero-suite.png" alt="">
-      </div>
-      <div class="bg-reveal-frame" style="bottom: 8%; right: 4%; width: clamp(260px, 28vw, 420px); transform: rotate(-3deg);">
-        <img src="screenshots/screenshot-3-generator.png" alt="">
-      </div>
-    </div>
-
-    <div class="bg-reveal-lit" id="bgRevealLit">
-      <div class="bg-reveal-frame" style="top: 7%; left: 2%; width: clamp(280px, 31vw, 460px); transform: rotate(-4deg);">
-        <img src="screenshots/screenshot-2-vault.png" alt="">
-        <span class="bg-reveal-tag">macOS Native Vault</span>
-      </div>
-      <div class="bg-reveal-frame" style="top: 10%; right: 3%; width: clamp(260px, 28vw, 420px); transform: rotate(3.5deg);">
-        <img src="screenshots/screenshot-1-autofill.png" alt="">
-        <span class="bg-reveal-tag">Browser Autofill Overlay</span>
-      </div>
-      <div class="bg-reveal-frame" style="top: 46%; left: 4%; width: clamp(270px, 29vw, 430px); transform: rotate(2.5deg);">
-        <img src="screenshots/hero-suite.png" alt="">
-        <span class="bg-reveal-tag">Kloak Multi-Surface Architecture</span>
-      </div>
-      <div class="bg-reveal-frame" style="bottom: 8%; right: 4%; width: clamp(260px, 28vw, 420px); transform: rotate(-3deg);">
-        <img src="screenshots/screenshot-3-generator.png" alt="">
-        <span class="bg-reveal-tag">Extension Generator &amp; Cipher</span>
-      </div>
-    </div>
-  </div>
 
   <!-- Detached Fluid Island Capsule Navbar -->
   <div class="floating-nav-wrap" id="floatingNavWrap">
@@ -2131,29 +2119,87 @@
     window.addEventListener('scroll', updateScrollEffects, { passive: true });
     updateScrollEffects();
 
-    // 2. Interactive Background Hover Reveal (macOS & Extension Showcase)
-    (function initBgHoverReveal() {
-      const revealEl = document.getElementById('bgRevealLit');
-      if (!revealEl) return;
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      if (!window.matchMedia('(pointer: fine)').matches) return;
+    // 2. Interactive React Bits GridMotion (4x7 Tilted Drifting Rows + Cursor Spotlight Veil)
+    (function initGridMotion() {
+      const stage = document.getElementById('gridMotionStage');
+      const veil = document.getElementById('gridMotionVeil');
+      if (!stage || !veil) return;
 
-      let tx = window.innerWidth * 0.5;
-      let ty = window.innerHeight * 0.35;
-      let cx = tx;
-      let cy = ty;
-      let op = 0;
-      let targetOp = 0;
+      const tiles = [
+        { src: 'screenshots/screenshot-2-vault.png', label: 'macOS Vault' },
+        { src: 'screenshots/screenshot-1-autofill.png', label: 'Browser Autofill' },
+        { src: 'screenshots/hero-suite.png', label: 'Kloak Suite' },
+        { src: 'screenshots/screenshot-3-generator.png', label: 'Cipher Generator' },
+        { src: 'screenshots/screenshot-4-aliases.png', label: 'Email Aliases' },
+        { src: 'screenshots/screenshot-5-ai-security.png', label: 'Security Audit' },
+        { src: 'screenshots/raycast-search.png', label: 'Raycast Search' },
+        { src: 'screenshots/raycast-generator.png', label: 'Raycast Generator' },
+      ];
+
+      const rowEls = [];
+      for (let r = 0; r < 4; r++) {
+        const row = document.createElement('div');
+        row.className = 'kloak-grid-motion-row';
+        for (let c = 0; c < 7; c++) {
+          const t = tiles[(r * 5 + c) % tiles.length];
+          const tile = document.createElement('div');
+          tile.className = 'kloak-grid-motion-tile';
+          const img = document.createElement('img');
+          img.src = t.src;
+          img.alt = '';
+          img.className = 'kloak-grid-motion-img';
+          img.loading = r < 2 ? 'eager' : 'lazy';
+          const badge = document.createElement('span');
+          badge.className = 'kloak-grid-motion-badge';
+          badge.textContent = t.label;
+          tile.appendChild(img);
+          tile.appendChild(badge);
+          row.appendChild(tile);
+        }
+        stage.appendChild(row);
+        rowEls.push(row);
+      }
+
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const finePointer = window.matchMedia('(pointer: fine)').matches;
+
+      let mouseX = window.innerWidth * 0.5;
+      let targetX = mouseX;
+      let targetY = window.innerHeight * 0.35;
+      let curX = targetX;
+      let curY = targetY;
+      let curActive = 0;
+      let targetActive = 0;
+      const rowOffsets = [0, 0, 0, 0];
       let rafId = 0;
 
       function tick() {
-        cx += (tx - cx) * 0.14;
-        cy += (ty - cy) * 0.14;
-        op += (targetOp - op) * 0.12;
-        revealEl.style.setProperty('--reveal-x', Math.round(cx) + 'px');
-        revealEl.style.setProperty('--reveal-y', Math.round(cy) + 'px');
-        revealEl.style.opacity = op.toFixed(3);
-        if (Math.abs(tx - cx) >= 0.4 || Math.abs(ty - cy) >= 0.4 || Math.abs(targetOp - op) >= 0.01) {
+        let moving = false;
+        const normX = mouseX / Math.max(window.innerWidth, 1);
+        const maxMove = 260;
+
+        for (let i = 0; i < rowEls.length; i++) {
+          const dir = i % 2 === 0 ? 1 : -1;
+          const targetOffset = (normX * maxMove - maxMove / 2) * dir;
+          const factor = 0.08 / (1 + i * 0.22);
+          rowOffsets[i] += (targetOffset - rowOffsets[i]) * factor;
+          rowEls[i].style.transform = 'translate3d(' + rowOffsets[i].toFixed(2) + 'px, 0, 0)';
+          if (Math.abs(targetOffset - rowOffsets[i]) >= 0.35) moving = true;
+        }
+
+        if (finePointer) {
+          curX += (targetX - curX) * 0.14;
+          curY += (targetY - curY) * 0.14;
+          curActive += (targetActive - curActive) * 0.12;
+          veil.style.setProperty('--gm-x', Math.round(curX) + 'px');
+          veil.style.setProperty('--gm-y', Math.round(curY) + 'px');
+          veil.style.setProperty('--gm-active', curActive.toFixed(3));
+          if (Math.abs(targetX - curX) >= 0.4 || Math.abs(targetY - curY) >= 0.4 || Math.abs(targetActive - curActive) >= 0.01) {
+            moving = true;
+          }
+        }
+
+        if (moving) {
           rafId = requestAnimationFrame(tick);
         } else {
           rafId = 0;
@@ -2164,17 +2210,20 @@
         if (!rafId) rafId = requestAnimationFrame(tick);
       }
 
-      window.addEventListener('pointermove', (e) => {
-        tx = e.clientX;
-        ty = e.clientY;
-        targetOp = 1;
-        schedule();
-      }, { passive: true });
+      if (finePointer) {
+        window.addEventListener('pointermove', (e) => {
+          mouseX = e.clientX;
+          targetX = e.clientX;
+          targetY = e.clientY;
+          targetActive = 1;
+          schedule();
+        }, { passive: true });
 
-      document.addEventListener('mouseleave', () => {
-        targetOp = 0;
-        schedule();
-      }, { passive: true });
+        document.addEventListener('mouseleave', () => {
+          targetActive = 0;
+          schedule();
+        }, { passive: true });
+      }
     })();
 
     // 3. Active TOC Highlighting

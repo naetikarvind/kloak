@@ -10,14 +10,14 @@ import { DownloadsSection } from './components/DownloadsSection';
 import { PrivacySummarySection } from './components/PrivacySummarySection';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
-import { AuroraCanvas, BackgroundDesignReveal, ScrollProgressBar } from './components/reactbits';
+import { AuroraCanvas, GridMotion, ScrollProgressBar } from './components/reactbits';
 
 export const App: React.FC = () => {
   return (
     <div style={{ minHeight: '100dvh', position: 'relative' }}>
       <ScrollProgressBar />
       <AuroraCanvas />
-      <BackgroundDesignReveal />
+      <GridMotion />
       <div className="ambient-grid" aria-hidden="true" />
       <div className="ambient-noise" aria-hidden="true" />
 
