@@ -16,8 +16,9 @@ private enum QuickAutofillLayoutMetrics {
     static let horizontalGridMinWidth: CGFloat = 540
     static let verticalDetailThreshold: CGFloat = 635
     static let verticalSplitHeightThreshold: CGFloat = 635
-    static let splitWidthThreshold: CGFloat = 600
-    static let recommendedSplitWidth: CGFloat = 740
+    static let splitMinWidth: CGFloat = 620
+    static let splitWidthThreshold: CGFloat = 620
+    static let recommendedSplitWidth: CGFloat = 760
 }
 
 private enum ResizeEdge: CaseIterable {
@@ -176,6 +177,9 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
     }
 
     public func isDetailInspectorVisible(for size: CGSize) -> Bool {
+        if size.width < QuickAutofillLayoutMetrics.splitMinWidth {
+            return false
+        }
         if let explicit = inspectorOverride {
             return explicit
         }
@@ -190,18 +194,19 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
     }
 
     public func toggleInspector() {
-        let nextVisible = !isDetailInspectorVisible(for: currentSize)
+        let currentlyVisible = isDetailInspectorVisible(for: currentSize)
+        let nextVisible = !currentlyVisible
         inspectorOverride = nextVisible
 
         guard let p = panel else { return }
         let maxSize = maxScreenPanelSize(for: currentAnchorRect)
         if nextVisible {
-            if currentSize.width < QuickAutofillLayoutMetrics.splitWidthThreshold {
+            if currentSize.width < QuickAutofillLayoutMetrics.recommendedSplitWidth - 40 {
                 if !autoWidenedForSplit {
                     preSplitWidth = currentSize.width
                 }
                 autoWidenedForSplit = true
-                let expandedW = min(maxSize.width, max(QuickAutofillLayoutMetrics.splitWidthThreshold, QuickAutofillLayoutMetrics.recommendedSplitWidth))
+                let expandedW = min(maxSize.width, QuickAutofillLayoutMetrics.recommendedSplitWidth)
                 animatePanelWidth(to: expandedW)
             }
         } else if autoWidenedForSplit {
@@ -382,6 +387,10 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
             // Manual horizontal drags override auto-split memory cleanly.
             autoWidenedForSplit = false
             preSplitWidth = newW
+            // Collapse split smoothly if dragged narrower than readable split floor
+            if newW < QuickAutofillLayoutMetrics.splitMinWidth {
+                inspectorOverride = false
+            }
         }
 
         let targetFrame = NSRect(x: newX, y: newY, width: newW, height: newH)
@@ -399,11 +408,11 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         // then automatically widen once so the Detailed View opens smoothly on the right panel.
         if !modifiesWidth && modifiesHeight && !targetWidthAnimationInFlight {
             if newH >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold &&
-                newW < QuickAutofillLayoutMetrics.splitWidthThreshold &&
+                newW < QuickAutofillLayoutMetrics.recommendedSplitWidth - 40 &&
                 !autoWidenedForSplit {
                 preSplitWidth = newW
                 autoWidenedForSplit = true
-                let expandedW = min(maxW, max(QuickAutofillLayoutMetrics.splitWidthThreshold, QuickAutofillLayoutMetrics.recommendedSplitWidth))
+                let expandedW = min(maxW, QuickAutofillLayoutMetrics.recommendedSplitWidth)
                 animatePanelWidth(to: expandedW)
             } else if newH < QuickAutofillLayoutMetrics.verticalSplitHeightThreshold - 28 && autoWidenedForSplit {
                 autoWidenedForSplit = false
@@ -570,8 +579,8 @@ private final class PanelResizeContainerView: NSView {
 }
 
 private final class PanelResizeEdgeOverlay: NSView {
-    private let edgeThickness: CGFloat = 9
-    private let cornerSize: CGFloat = 20
+    private let edgeThickness: CGFloat = 7
+    private let cornerSize: CGFloat = 18
 
     private var activeEdge: ResizeEdge? = nil
     private var isDraggingHeader: Bool = false
@@ -1098,7 +1107,6 @@ public struct AccessibilityAutofillPopupView: View {
 
     @ViewBuilder
     private func blackDynamicIslandHeader(panelSize: CGSize) -> some View {
-        let isDetailsOpen = panelManager.isDetailInspectorVisible(for: panelSize)
         VStack(spacing: 6) {
             Capsule()
                 .fill(Color.white.opacity(0.18))
@@ -1169,24 +1177,6 @@ public struct AccessibilityAutofillPopupView: View {
                             .background(LiquidGlassTheme.emeraldAccent.opacity(0.16))
                             .clipShape(Capsule())
                     }
-
-                    Button(action: {
-                        panelManager.toggleInspector()
-                    }) {
-                        Image(systemName: isDetailsOpen ? "sidebar.right" : "sidebar.right")
-                            .symbolVariant(isDetailsOpen ? .fill : .none)
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundColor(isDetailsOpen ? .white : .white.opacity(0.72))
-                            .frame(width: 24, height: 24)
-                            .background(
-                                isDetailsOpen
-                                    ? LiquidGlassTheme.primaryAccent.opacity(0.38)
-                                    : Color.white.opacity(0.10)
-                            )
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(isDetailsOpen ? "Hide Credential Details (Space)" : "Show Credential Details (Space)")
                 }
 
                 Button(action: dismissToTargetApp) {
@@ -1219,7 +1209,7 @@ public struct AccessibilityAutofillPopupView: View {
         let cardExpansion = min(1.0, max(0.0, rawProgress))
 
         let availableListWidth: CGFloat = rightDetail
-            ? (size.width >= 960 ? max(380, size.width * 0.50) : max(260, min(335, size.width * 0.44)))
+            ? (size.width >= 960 ? max(380, size.width * 0.50) : max(292, min(338, size.width * 0.43)))
             : size.width
 
         // Horizontal expansion shows multiple columns of password cards simultaneously when Details is collapsed;
@@ -1243,67 +1233,88 @@ public struct AccessibilityAutofillPopupView: View {
     @ViewBuilder
     private func searchAndContentView(panelSize: CGSize) -> some View {
         let config = layoutConfiguration(for: panelSize)
+        let isDetailsOpen = config.showRightDetailPanel
 
         VStack(spacing: 10) {
-            // Clean iOS Spotlight-style Search Pill (no heavy outer stroke)
+            // Search Row: Clean iOS Spotlight-style Search Pill + Details Sidebar Toggle on the right
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundColor(isSearchFocused ? LiquidGlassTheme.primaryAccent : Color.white.opacity(0.55))
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(isSearchFocused ? LiquidGlassTheme.primaryAccent : Color.white.opacity(0.55))
 
-                DynamicIslandSearchField(
-                    text: $searchText,
-                    isFocused: $isSearchFocused,
-                    focusSessionId: autofillService.panelSessionId,
-                    placeholder: "Search accounts, emails, or URLs...",
-                    onMoveUp: {
-                        let count = visibleOrderedItems.count
-                        guard count > 0 else { return }
-                        panelManager.isNavigatedInList = true
-                        withAnimation(.easeOut(duration: 0.14)) {
-                            selectedIndex = (selectedIndex - 1 + count) % count
+                    DynamicIslandSearchField(
+                        text: $searchText,
+                        isFocused: $isSearchFocused,
+                        focusSessionId: autofillService.panelSessionId,
+                        placeholder: "Search accounts, emails, or URLs...",
+                        onMoveUp: {
+                            let count = visibleOrderedItems.count
+                            guard count > 0 else { return }
+                            panelManager.isNavigatedInList = true
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                selectedIndex = (selectedIndex - 1 + count) % count
+                            }
+                        },
+                        onMoveDown: {
+                            let count = visibleOrderedItems.count
+                            guard count > 0 else { return }
+                            panelManager.isNavigatedInList = true
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                selectedIndex = (selectedIndex + 1) % count
+                            }
+                        },
+                        onSubmit: {
+                            if let item = selectedItem {
+                                autofillService.performAutofill(item: item, mode: .all)
+                            }
+                        },
+                        onEscape: {
+                            if !searchText.isEmpty {
+                                searchText = ""
+                            } else {
+                                dismissToTargetApp()
+                            }
                         }
-                    },
-                    onMoveDown: {
-                        let count = visibleOrderedItems.count
-                        guard count > 0 else { return }
-                        panelManager.isNavigatedInList = true
-                        withAnimation(.easeOut(duration: 0.14)) {
-                            selectedIndex = (selectedIndex + 1) % count
-                        }
-                    },
-                    onSubmit: {
-                        if let item = selectedItem {
-                            autofillService.performAutofill(item: item, mode: .all)
-                        }
-                    },
-                    onEscape: {
-                        if !searchText.isEmpty {
-                            searchText = ""
-                        } else {
-                            dismissToTargetApp()
-                        }
-                    }
-                )
-                .frame(height: 20)
+                    )
+                    .frame(height: 20)
 
-                if !searchText.isEmpty {
-                    Text("\(filteredItems.count)")
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .foregroundColor(.white.opacity(0.55))
-
-                    Button(action: { searchText = "" }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 12))
+                    if !searchText.isEmpty {
+                        Text("\(filteredItems.count)")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .foregroundColor(.white.opacity(0.55))
+
+                        Button(action: { searchText = "" }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 12))
+                                .foregroundColor(.white.opacity(0.55))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
+                .padding(.horizontal, 12)
+                .frame(height: 36)
+                .background(Color.white.opacity(isSearchFocused ? 0.11 : 0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                Button(action: {
+                    panelManager.toggleInspector()
+                }) {
+                    Image(systemName: "sidebar.right")
+                        .symbolVariant(isDetailsOpen ? .fill : .none)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundColor(isDetailsOpen ? .white : .white.opacity(0.76))
+                        .frame(width: 36, height: 36)
+                        .background(
+                            isDetailsOpen
+                                ? LiquidGlassTheme.primaryAccent.opacity(0.36)
+                                : Color.white.opacity(0.08)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .help(isDetailsOpen ? "Hide Details Sidebar (Space)" : "Show Details Sidebar (Space)")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(Color.white.opacity(isSearchFocused ? 0.11 : 0.08))
-            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             .padding(.horizontal, 14)
             .padding(.top, 10)
 
@@ -1438,13 +1449,14 @@ public struct AccessibilityAutofillPopupView: View {
         expansion: CGFloat
     ) -> some View {
         let _ = totpTick // refresh live TOTP countdown once per second
-        let paddingAmount = 11 + (expansion * 4)
-        let faviconSize = 26 + (expansion * 7)
-        let titleFontSize = 12.5 + (expansion * 1.5)
+        let horizontalPadding = 10.5 + (expansion * 1.5)
+        let verticalPadding = 10 + (expansion * 3.5)
+        let faviconSize = 26 + (expansion * 5)
+        let titleFontSize = 12.5 + (expansion * 1.2)
 
         VStack(spacing: 7 + (expansion * 2)) {
             // Bento Header Compartment
-            HStack(spacing: 9 + (expansion * 2)) {
+            HStack(spacing: 8 + (expansion * 1.5)) {
                 FaviconView(urls: item.urls, title: item.title, itemType: item.type, size: faviconSize)
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -1453,6 +1465,8 @@ public struct AccessibilityAutofillPopupView: View {
                             .font(.system(size: titleFontSize, weight: .bold))
                             .foregroundColor(.white)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .layoutPriority(1)
 
                         if item.favorite {
                             Image(systemName: "star.fill")
@@ -1466,18 +1480,18 @@ public struct AccessibilityAutofillPopupView: View {
                             .replacingOccurrences(of: "http://", with: "")
                             .components(separatedBy: "/").first ?? ""
                         Text(cleanHost)
-                            .font(.system(size: 10 + (expansion * 1)))
+                            .font(.system(size: 10 + (expansion * 0.8)))
                             .foregroundColor(Color.white.opacity(0.58))
                             .lineLimit(1)
                     } else if let user = item.username, !user.isEmpty {
                         Text(user)
-                            .font(.system(size: 10 + (expansion * 1)))
+                            .font(.system(size: 10 + (expansion * 0.8)))
                             .foregroundColor(Color.white.opacity(0.58))
                             .lineLimit(1)
                     }
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 // Primary 1-Click Master Fill All
                 Button(action: {
@@ -1489,8 +1503,9 @@ public struct AccessibilityAutofillPopupView: View {
                         Text("Fill All")
                             .font(.system(size: 10.5, weight: .bold))
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 9.5)
+                    .padding(.vertical, 4.5)
                     .background(
                         LinearGradient(
                             colors: [LiquidGlassTheme.purpleAccent, LiquidGlassTheme.primaryAccent],
@@ -1574,7 +1589,8 @@ public struct AccessibilityAutofillPopupView: View {
                 }
             }
         }
-        .padding(paddingAmount)
+        .padding(.horizontal, horizontalPadding)
+        .padding(.vertical, verticalPadding)
         .background(
             RoundedRectangle(cornerRadius: 16 + (expansion * 2), style: .continuous)
                 .fill(
@@ -1582,8 +1598,8 @@ public struct AccessibilityAutofillPopupView: View {
                         ? AnyShapeStyle(
                             LinearGradient(
                                 colors: [
-                                    Color.white.opacity(0.14),
-                                    LiquidGlassTheme.primaryAccent.opacity(0.14)
+                                    Color.white.opacity(0.15),
+                                    LiquidGlassTheme.primaryAccent.opacity(0.18)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -1644,6 +1660,7 @@ public struct AccessibilityAutofillPopupView: View {
                 Text("⚡ Fill")
                     .font(.system(size: 9.5, weight: .semibold))
                     .foregroundColor(LiquidGlassTheme.primaryAccent)
+                    .fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2.5)
                     .background(LiquidGlassTheme.primaryAccent.opacity(0.15))
@@ -1785,16 +1802,18 @@ public struct AccessibilityAutofillPopupView: View {
             if let item = item {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                    // Inspector Header (Matches App Detail Pane + Quick Fill All)
-                    HStack(alignment: .center, spacing: 11) {
-                        FaviconView(urls: item.urls, title: item.title, itemType: item.type, size: 38)
+                    // Inspector Header (Title gets full priority; badges scroll smoothly below)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .center, spacing: 11) {
+                            FaviconView(urls: item.urls, title: item.title, itemType: item.type, size: 36)
 
-                        VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 5) {
                                 Text(item.title)
                                     .font(.system(size: 15.5, weight: .bold))
                                     .foregroundColor(.white)
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.82)
+                                    .layoutPriority(1)
 
                                 if item.favorite {
                                     Image(systemName: "star.fill")
@@ -1803,12 +1822,41 @@ public struct AccessibilityAutofillPopupView: View {
                                 }
                             }
 
+                            Spacer(minLength: 6)
+
+                            Button(action: {
+                                autofillService.performAutofill(item: item, mode: .all)
+                            }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "bolt.fill")
+                                        .font(.system(size: 9.5))
+                                    Text("Fill All")
+                                        .font(.system(size: 11, weight: .bold))
+                                }
+                                .fixedSize(horizontal: true, vertical: false)
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 6)
+                                .background(
+                                    LinearGradient(
+                                        colors: [LiquidGlassTheme.purpleAccent, LiquidGlassTheme.primaryAccent],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .foregroundColor(.white)
+                                .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 5) {
                                 Text(item.type.displayName)
                                     .font(.system(size: 9.5, weight: .semibold))
                                     .foregroundColor(.white.opacity(0.75))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2.5)
                                     .background(Color.white.opacity(0.08))
                                     .clipShape(Capsule())
 
@@ -1817,12 +1865,12 @@ public struct AccessibilityAutofillPopupView: View {
                                         Image(systemName: "folder.fill")
                                             .font(.system(size: 8.5))
                                         Text(folder.name)
-                                            .lineLimit(1)
                                     }
                                     .font(.system(size: 9.5, weight: .semibold))
                                     .foregroundColor(LiquidGlassTheme.primaryAccent)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2.5)
                                     .background(LiquidGlassTheme.primaryAccent.opacity(0.16))
                                     .clipShape(Capsule())
                                 }
@@ -1832,42 +1880,17 @@ public struct AccessibilityAutofillPopupView: View {
                                         Image(systemName: "point.3.connected.trianglepath.dotted")
                                             .font(.system(size: 8.5))
                                         Text(tree.displayName)
-                                            .lineLimit(1)
                                     }
                                     .font(.system(size: 9.5, weight: .semibold))
                                     .foregroundColor(LiquidGlassTheme.primaryAccent)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2.5)
                                     .background(LiquidGlassTheme.primaryAccent.opacity(0.16))
                                     .clipShape(Capsule())
                                 }
                             }
                         }
-
-                        Spacer(minLength: 4)
-
-                        Button(action: {
-                            autofillService.performAutofill(item: item, mode: .all)
-                        }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "bolt.fill")
-                                    .font(.system(size: 9.5))
-                                Text("Fill All")
-                                    .font(.system(size: 11, weight: .bold))
-                            }
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 6)
-                            .background(
-                                LinearGradient(
-                                    colors: [LiquidGlassTheme.purpleAccent, LiquidGlassTheme.primaryAccent],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .foregroundColor(.white)
-                            .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
                     }
 
                     // Detailed Fields Group (Clean iOS Inset Compartments)
@@ -1987,13 +2010,17 @@ public struct AccessibilityAutofillPopupView: View {
                                         Text("2FA CODE")
                                             .font(.system(size: 8.5, weight: .bold))
                                             .foregroundColor(.white.opacity(0.52))
+                                            .lineLimit(1)
                                         Text(formatGroupedCode(totp.token))
                                             .font(.system(size: 20, weight: .heavy, design: .monospaced))
                                             .foregroundColor(LiquidGlassTheme.emeraldAccent)
                                             .tracking(1.4)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.72)
+                                            .fixedSize(horizontal: true, vertical: false)
                                     }
 
-                                    Spacer()
+                                    Spacer(minLength: 4)
 
                                     Button(action: {
                                         autofillService.performAutofill(item: item, mode: .totpOnly)
@@ -2001,6 +2028,7 @@ public struct AccessibilityAutofillPopupView: View {
                                         Text("⚡ Fill")
                                             .font(.system(size: 10, weight: .semibold))
                                             .foregroundColor(LiquidGlassTheme.emeraldAccent)
+                                            .fixedSize(horizontal: true, vertical: false)
                                             .padding(.horizontal, 8)
                                             .padding(.vertical, 4)
                                             .background(LiquidGlassTheme.emeraldAccent.opacity(0.15))
@@ -2088,10 +2116,13 @@ public struct AccessibilityAutofillPopupView: View {
                                 Text("CONNECTED ECOSYSTEM & APP TREE")
                                     .font(.system(size: 9, weight: .bold))
                                     .foregroundColor(.white.opacity(0.65))
-                                Spacer()
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.78)
+                                Spacer(minLength: 4)
                                 Text("SSO Auto-Match")
                                     .font(.system(size: 8.5, weight: .semibold))
                                     .foregroundColor(LiquidGlassTheme.emeraldAccent)
+                                    .fixedSize(horizontal: true, vertical: false)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
                                     .background(LiquidGlassTheme.emeraldAccent.opacity(0.14))
@@ -2237,70 +2268,73 @@ public struct AccessibilityAutofillPopupView: View {
         onFill: (() -> Void)?,
         onCopy: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 11))
-                .foregroundColor(LiquidGlassTheme.primaryAccent)
-                .frame(width: 16)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Text(label)
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundColor(.white.opacity(0.5))
 
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 5) {
-                    Text(label)
+                if let badge = badgeText {
+                    Text(badge)
                         .font(.system(size: 8.5, weight: .bold))
-                        .foregroundColor(.white.opacity(0.5))
-
-                    if let badge = badgeText {
-                        Text(badge)
-                            .font(.system(size: 8.5, weight: .bold))
-                            .foregroundColor(badgeColor)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(badgeColor.opacity(0.15))
-                            .clipShape(Capsule())
-                    }
+                        .foregroundColor(badgeColor)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 5.5)
+                        .padding(.vertical, 1.5)
+                        .background(badgeColor.opacity(0.15))
+                        .clipShape(Capsule())
                 }
+            }
+
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 11))
+                    .foregroundColor(LiquidGlassTheme.primaryAccent)
+                    .frame(width: 15)
+
                 Text(value)
-                    .font(isMono ? .system(size: 12, weight: .medium, design: .monospaced) : .system(size: 12))
+                    .font(isMono ? .system(size: 12.5, weight: .medium, design: .monospaced) : .system(size: 12.5))
                     .foregroundColor(.white)
                     .lineLimit(1)
                     .truncationMode(.middle)
-            }
 
-            Spacer()
+                Spacer(minLength: 4)
 
-            if let rev = revealAction {
-                Button(action: rev) {
-                    Image(systemName: isRevealed ? "eye.slash" : "eye")
+                if let rev = revealAction {
+                    Button(action: rev) {
+                        Image(systemName: isRevealed ? "eye.slash" : "eye")
+                            .font(.system(size: 11))
+                            .foregroundColor(.white.opacity(0.65))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if let onFill = onFill {
+                    Button(action: onFill) {
+                        Text("⚡ Fill")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundColor(LiquidGlassTheme.primaryAccent)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(LiquidGlassTheme.primaryAccent.opacity(0.15))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button(action: onCopy) {
+                    Image(systemName: "doc.on.doc")
                         .font(.system(size: 11))
                         .foregroundColor(.white.opacity(0.65))
                 }
                 .buttonStyle(.plain)
             }
-
-            if let onFill = onFill {
-                Button(action: onFill) {
-                    Text("⚡ Fill")
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundColor(LiquidGlassTheme.primaryAccent)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(LiquidGlassTheme.primaryAccent.opacity(0.15))
-                        .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-
-            Button(action: onCopy) {
-                Image(systemName: "doc.on.doc")
-                    .font(.system(size: 11))
-                    .foregroundColor(.white.opacity(0.65))
-            }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8.5)
+            .background(Color.white.opacity(0.06))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(Color.white.opacity(0.05))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func formatGroupedCode(_ token: String) -> String {
@@ -2559,60 +2593,75 @@ public struct AccessibilityAutofillPopupView: View {
     private func footerBar(panelWidth: CGFloat) -> some View {
         let isCompact = panelWidth < 430
         let shortcutText = isCompact
-            ? "↑↓ Select · ␣ Details · ↵ Fill · Esc"
-            : "↑↓ Select  ·  ␣ Details  ·  ↵ Fill  ·  Drag Edges  ·  Esc"
+            ? "↑↓ Select · ␣ Details · ↵ Fill"
+            : "↑↓ Select  ·  ␣ Details  ·  ↵ Fill  ·  Esc"
 
-        footerContainerGroup {
-            HStack(spacing: 10) {
-                // Floating Liquid Glass Container 1: Shortcuts / Toast Status Pill
-                HStack(spacing: 5) {
-                    if let toast = autofillService.toastMessage ?? copiedFeedback {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(LiquidGlassTheme.emeraldAccent)
-                        Text(toast)
-                            .foregroundColor(LiquidGlassTheme.emeraldAccent)
-                    } else {
-                        Text(shortcutText)
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .foregroundColor(.white.opacity(0.92))
-                    }
-                }
-                .font(.system(size: 10.5, weight: .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .modifier(NativeLiquidGlassCapsuleModifier(tint: nil, interactive: false))
-                .animation(.easeOut(duration: 0.16), value: (autofillService.toastMessage ?? copiedFeedback) != nil)
+        ZStack(alignment: .bottom) {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: Color.black.opacity(0.45), location: 0.45),
+                    .init(color: Color.black.opacity(0.72), location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 66)
+            .allowsHitTesting(false)
 
-                Spacer(minLength: 4)
-
-                // Floating Liquid Glass Container 2: Interactive Open Kloak Action Pill
-                LiquidGlassFloatingOpenButton {
-                    let targetItemId = selectedItem?.id
-                    autofillService.hidePanel()
-                    VaultStore.shared.requestOpenCredential(id: targetItemId, preferLoginsTab: true)
-                    NSApp.setActivationPolicy(.regular)
-                    NSApp.activate(ignoringOtherApps: true)
-                    if let mainWin = WindowSizeManager.shared.mainWindow
-                        ?? WindowSizeManager.shared.currentWindow
-                        ?? NSApp.windows.first(where: {
-                            !($0 is NSPanel) &&
-                            $0.canBecomeMain &&
-                            $0.className != "_NSMenuBarExtraWindow" &&
-                            !$0.className.contains("StatusBar") &&
-                            !$0.className.contains("MenuBar")
-                        }) {
-                        if mainWin.isMiniaturized {
-                            mainWin.deminiaturize(nil)
+            footerContainerGroup {
+                HStack(spacing: 10) {
+                    // Floating Liquid Glass Container 1: Shortcuts / Toast Status Pill
+                    HStack(spacing: 5) {
+                        if let toast = autofillService.toastMessage ?? copiedFeedback {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundColor(LiquidGlassTheme.emeraldAccent)
+                            Text(toast)
+                                .foregroundColor(LiquidGlassTheme.emeraldAccent)
+                        } else {
+                            Text(shortcutText)
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .foregroundColor(.white.opacity(0.92))
                         }
-                        mainWin.tabbingMode = .disallowed
-                        mainWin.makeKeyAndOrderFront(nil)
+                    }
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .modifier(NativeLiquidGlassCapsuleModifier(tint: Color.black.opacity(0.42), interactive: false))
+                    .animation(.easeOut(duration: 0.16), value: (autofillService.toastMessage ?? copiedFeedback) != nil)
+
+                    Spacer(minLength: 4)
+
+                    // Floating Liquid Glass Container 2: Interactive Open Kloak Action Pill
+                    LiquidGlassFloatingOpenButton {
+                        let targetItemId = selectedItem?.id
+                        autofillService.hidePanel()
+                        VaultStore.shared.requestOpenCredential(id: targetItemId, preferLoginsTab: true)
+                        NSApp.setActivationPolicy(.regular)
+                        NSApp.activate(ignoringOtherApps: true)
+                        if let mainWin = WindowSizeManager.shared.mainWindow
+                            ?? WindowSizeManager.shared.currentWindow
+                            ?? NSApp.windows.first(where: {
+                                !($0 is NSPanel) &&
+                                $0.canBecomeMain &&
+                                $0.className != "_NSMenuBarExtraWindow" &&
+                                !$0.className.contains("StatusBar") &&
+                                !$0.className.contains("MenuBar")
+                            }) {
+                            if mainWin.isMiniaturized {
+                                mainWin.deminiaturize(nil)
+                            }
+                            mainWin.tabbingMode = .disallowed
+                            mainWin.makeKeyAndOrderFront(nil)
+                        }
                     }
                 }
+                .padding(.leading, 14)
+                .padding(.trailing, 18)
+                .padding(.bottom, 13)
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 12)
         }
     }
 
