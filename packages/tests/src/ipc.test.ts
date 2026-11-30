@@ -213,13 +213,17 @@ describe('Kloak IPC Daemon Protocol', () => {
     assert.ok(panelSource.includes('styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView]'));
     assert.ok(panelSource.includes('PanelResizeEdgeOverlay'));
     assert.ok(panelSource.includes('applyInteractiveResize'));
-    assert.ok(panelSource.includes('verticalDetailThreshold'));
     assert.ok(panelSource.includes('verticalSplitHeightThreshold'));
     assert.ok(panelSource.includes('detailInspectorPane'));
     assert.ok(panelSource.includes('.id(item.id)'));
     assert.ok(panelSource.includes('maskImage'));
     assert.ok(panelSource.includes('LiquidGlassFloatingOpenButton'));
-    assert.ok(panelSource.includes('.ultraThinMaterial'));
+    assert.ok(panelSource.includes('SwiftUI.GlassEffectContainer'));
+    assert.ok(panelSource.includes('.glassEffect('));
+    assert.ok(panelSource.includes('toggleInspector'));
+    assert.ok(panelSource.includes('sidebar.right'));
+    assert.ok(panelSource.includes('DomainTreeService.shared.connectedTree'));
+    assert.ok(panelSource.includes('SESSION EXPIRATION & AUTO-REAUTH'));
     assert.ok(panelSource.includes('requestOpenCredential(id: targetItemId, preferLoginsTab: true)'));
 
     const vaultStorePath = path.resolve(__dirname, '../../macos-app/Sources/KloakApp/Services/VaultStore.swift');
