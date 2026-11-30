@@ -209,34 +209,34 @@ pre,
 
 .kloak-grid-motion-stage {
   position: relative;
-  width: 150vw;
-  height: 150vh;
+  width: 185vw;
+  height: 165vh;
   display: grid;
-  grid-template-rows: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   grid-template-columns: 100%;
-  gap: 1rem;
-  transform: rotate(-15deg);
+  gap: 1.75rem;
+  transform: rotate(-14deg);
   transform-origin: center center;
   flex: none;
 }
 
 .kloak-grid-motion-row {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.75rem;
   will-change: transform;
 }
 
 .kloak-grid-motion-tile {
   position: relative;
-  border-radius: 14px;
+  border-radius: 22px;
   overflow: hidden;
-  background: #090c16;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
+  -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 42%, transparent 98%);
+  mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 42%, transparent 98%);
 }
 
 .kloak-grid-motion-img {
@@ -244,20 +244,8 @@ pre,
   height: 100%;
   object-fit: cover;
   display: block;
-  opacity: 0.72;
-}
-
-.kloak-grid-motion-badge {
-  position: absolute;
-  left: 10px;
-  bottom: 8px;
-  padding: 2px 8px;
-  border-radius: 9999px;
-  background: rgba(5, 7, 13, 0.82);
-  border: 1px solid rgba(124, 92, 255, 0.32);
-  color: #c4b5fd;
-  font-size: 9.5px;
-  letter-spacing: 0.03em;
+  opacity: 0.42;
+  filter: saturate(0.55) brightness(0.72) contrast(1.04);
 }
 
 .kloak-grid-motion-veil {
@@ -266,14 +254,14 @@ pre,
   pointer-events: none;
   background:
     radial-gradient(
-      circle 340px at var(--gm-x, 50vw) var(--gm-y, 35vh),
-      rgba(124, 92, 255, calc(0.12 * var(--gm-active, 0))) 0%,
-      transparent 70%
+      circle 440px at var(--gm-x, 50vw) var(--gm-y, 35vh),
+      rgba(124, 92, 255, calc(0.06 * var(--gm-active, 0))) 0%,
+      transparent 72%
     ),
     radial-gradient(
-      circle 360px at var(--gm-x, 50vw) var(--gm-y, 35vh),
-      rgba(5, 7, 13, calc(0.955 - (0.58 * var(--gm-active, 0)))) 0%,
-      rgba(5, 7, 13, calc(0.955 - (0.24 * var(--gm-active, 0)))) 46%,
+      circle 440px at var(--gm-x, 50vw) var(--gm-y, 35vh),
+      rgba(5, 7, 13, calc(0.945 - (0.38 * var(--gm-active, 0)))) 0%,
+      rgba(5, 7, 13, calc(0.95 - (0.16 * var(--gm-active, 0)))) 50%,
       rgba(5, 7, 13, 0.96) 100%
     );
 }
