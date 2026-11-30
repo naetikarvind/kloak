@@ -225,6 +225,8 @@ describe('Kloak IPC Daemon Protocol', () => {
     assert.ok(panelSource.includes('DomainTreeService.shared.connectedTree'));
     assert.ok(panelSource.includes('SESSION EXPIRATION & AUTO-REAUTH'));
     assert.ok(panelSource.includes('QuickAutofillMoveDirection'));
+    assert.ok(panelSource.includes('beginInteractiveResize'));
+    assert.ok(panelSource.includes('dragStartHadDetailPanel'));
     assert.ok(panelSource.includes('shouldSpaceOpenKloak'));
     assert.ok(panelSource.includes('openKloakToSelectedCredential(preferLoginsTab: false)'));
     assert.ok(panelSource.includes('openKloakToSelectedCredential(preferLoginsTab: true)'));

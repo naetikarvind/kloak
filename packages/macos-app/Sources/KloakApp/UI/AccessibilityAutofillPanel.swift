@@ -174,6 +174,7 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
 
     private var currentAnchorRect: NSRect? = nil
     private var autoWidenedForSplit: Bool = false
+    private var dragStartHadDetailPanel: Bool = false
     private var preSplitWidth: CGFloat = QuickAutofillLayoutMetrics.defaultWidth
     private var targetWidthAnimationInFlight: Bool = false
 
@@ -232,10 +233,13 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
 
     public func show(anchoredTo rect: NSRect?, targetAppName: String) {
         self.currentAnchorRect = rect
-        self.inspectorOverride = nil
         self.isNavigatedInList = false
         self.currentSearchIsEmpty = true
         let initialSize = resolvedInitialSize(for: rect)
+        // If reopening below split width, keep horizontal resizing purely in multi-column password mode
+        // unless the user explicitly toggles the Details sidebar or drags vertically past threshold.
+        self.inspectorOverride = (initialSize.width >= QuickAutofillLayoutMetrics.splitMinWidth &&
+            initialSize.height >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold) ? nil : false
         self.currentSize = initialSize
         let panelRect = calculateFrame(anchoredTo: rect, size: initialSize)
 
@@ -400,7 +404,6 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
             // Manual horizontal drags override auto-split memory cleanly.
             autoWidenedForSplit = false
             preSplitWidth = newW
-            // Collapse split smoothly if dragged narrower than readable split floor
             if newW < QuickAutofillLayoutMetrics.splitMinWidth {
                 inspectorOverride = false
             }
@@ -411,28 +414,48 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         p.invalidateShadow()
         currentSize = targetFrame.size
 
-        if modifiesHeight && inspectorOverride != nil {
-            if newH >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold || newH < QuickAutofillLayoutMetrics.verticalSplitHeightThreshold - 28 {
+        if modifiesWidth && !modifiesHeight {
+            // Increasing or decreasing width horizontally shows more/fewer password columns,
+            // and never spontaneously activates the Detailed Pane when it wasn't open.
+            if !dragStartHadDetailPanel {
+                inspectorOverride = false
+            }
+        } else if !modifiesWidth && modifiesHeight {
+            if newH >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold {
+                inspectorOverride = nil
+                if !targetWidthAnimationInFlight &&
+                    newW < QuickAutofillLayoutMetrics.recommendedSplitWidth - 40 &&
+                    !autoWidenedForSplit {
+                    preSplitWidth = newW
+                    autoWidenedForSplit = true
+                    let expandedW = min(maxW, QuickAutofillLayoutMetrics.recommendedSplitWidth)
+                    animatePanelWidth(to: expandedW)
+                }
+            } else if newH < QuickAutofillLayoutMetrics.verticalSplitHeightThreshold - 28 {
+                inspectorOverride = nil
+                if !targetWidthAnimationInFlight && autoWidenedForSplit {
+                    autoWidenedForSplit = false
+                    let restoredW = min(maxW, max(QuickAutofillLayoutMetrics.minWidth, preSplitWidth))
+                    animatePanelWidth(to: restoredW)
+                }
+            }
+        } else if modifiesWidth && modifiesHeight {
+            // Corner drag: only cross into or out of auto-Details when actually crossing the vertical threshold,
+            // leaving manual horizontal expansion cleanly in multi-column password mode.
+            if !dragStartHadDetailPanel {
+                let crossedVerticalThreshold = startFrame.height < QuickAutofillLayoutMetrics.verticalSplitHeightThreshold &&
+                    newH >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold &&
+                    abs(deltaY) >= abs(deltaX)
+                inspectorOverride = (crossedVerticalThreshold && newW >= QuickAutofillLayoutMetrics.splitMinWidth) ? nil : false
+            } else if startFrame.height >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold &&
+                newH < QuickAutofillLayoutMetrics.verticalSplitHeightThreshold - 28 {
                 inspectorOverride = nil
             }
         }
+    }
 
-        // Keep stacked look while dragging vertically until verticalSplitHeightThreshold is reached,
-        // then automatically widen once so the Detailed View opens smoothly on the right panel.
-        if !modifiesWidth && modifiesHeight && !targetWidthAnimationInFlight {
-            if newH >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold &&
-                newW < QuickAutofillLayoutMetrics.recommendedSplitWidth - 40 &&
-                !autoWidenedForSplit {
-                preSplitWidth = newW
-                autoWidenedForSplit = true
-                let expandedW = min(maxW, QuickAutofillLayoutMetrics.recommendedSplitWidth)
-                animatePanelWidth(to: expandedW)
-            } else if newH < QuickAutofillLayoutMetrics.verticalSplitHeightThreshold - 28 && autoWidenedForSplit {
-                autoWidenedForSplit = false
-                let restoredW = min(maxW, max(QuickAutofillLayoutMetrics.minWidth, preSplitWidth))
-                animatePanelWidth(to: restoredW)
-            }
-        }
+    fileprivate func beginInteractiveResize() {
+        dragStartHadDetailPanel = isDetailInspectorVisible(for: currentSize)
     }
 
     fileprivate func persistCurrentSize() {
@@ -650,6 +673,9 @@ private final class PanelResizeEdgeOverlay: NSView {
         if let edge = detectEdge(at: local) {
             activeEdge = edge
             applyCursor(for: edge)
+            MainActor.assumeIsolated {
+                AccessibilityAutofillPanelManager.shared.beginInteractiveResize()
+            }
         } else {
             isDraggingHeader = true
             NSCursor.closedHand.set()
@@ -2007,7 +2033,7 @@ public struct AccessibilityAutofillPopupView: View {
                                     .clipShape(Capsule())
 
                                 if let folder = item.currentFolder(in: vaultStore.folders),
-                                   folder.name.lowercased() != "bitwarden" {
+                                   !folder.name.lowercased().contains("bitwarden") {
                                     HStack(spacing: 3) {
                                         Image(systemName: "folder.fill")
                                             .font(.system(size: 8.5))
@@ -2330,8 +2356,12 @@ public struct AccessibilityAutofillPopupView: View {
                     }
 
                     let displayTags = item.tags.filter { rawTag in
-                        let lower = rawTag.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                        return !["bitwarden", "imported", "1password", "lastpass", "keepass", "chrome", "safari", "edge", "firefox"].contains(lower)
+                        let normalized = rawTag
+                            .trimmingCharacters(in: .whitespacesAndNewlines)
+                            .trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+                            .lowercased()
+                        return !normalized.contains("bitwarden") &&
+                            !["imported", "1password", "lastpass", "keepass", "chrome", "safari", "edge", "firefox"].contains(normalized)
                     }
                     if !displayTags.isEmpty {
                         HStack(spacing: 6) {
