@@ -3629,7 +3629,7 @@
           </div>
         ` : pageContext.hasOtpField && (!matchedRecovery || recoveryCodes.length === 0) ? `
           <div class="kloak-bento-textbox" id="box-totp-${itemId}">
-            <span class="kloak-bento-label totp">2FA OTP</span>
+            <span class="kloak-bento-label totp">2FA Code</span>
             <span class="kloak-bento-val" style="color: #8C8899; font-size: 9px;">No 2FA secret saved in vault</span>
             <div class="kloak-bento-actions">
               <button class="kloak-bento-btn" id="copy-user-btn-fallback-${itemId}" title="Fill Username">\u{1F464} User</button>

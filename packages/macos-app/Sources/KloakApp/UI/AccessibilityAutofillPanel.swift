@@ -1,13 +1,38 @@
 import SwiftUI
 import AppKit
 
+// MARK: - Resize Geometry & Threshold Constants
+
+private enum QuickAutofillLayoutMetrics {
+    static let minWidth: CGFloat = 340
+    static let minHeight: CGFloat = 340
+    static let defaultWidth: CGFloat = 360
+    static let defaultCompactHeight: CGFloat = 515
+    static let lockedHeight: CGFloat = 340
+
+    // Layout transition thresholds:
+    // - width >= horizontalGridMinWidth (while height < verticalDetailThreshold) -> multi-column passwords
+    // - height >= verticalDetailThreshold -> enlarged cards + detailed view panel
+    // - height >= verticalSplitHeightThreshold (or width >= splitWidthThreshold while detailed) -> right detail panel
+    static let horizontalGridMinWidth: CGFloat = 560
+    static let verticalDetailThreshold: CGFloat = 550
+    static let verticalSplitHeightThreshold: CGFloat = 700
+    static let splitWidthThreshold: CGFloat = 620
+    static let recommendedSplitWidth: CGFloat = 700
+}
+
+private enum ResizeEdge: CaseIterable {
+    case left, right, top, bottom
+    case topLeft, topRight, bottomLeft, bottomRight
+}
+
 // MARK: - Floating Non-Activating Dynamic Island NSPanel
 
 public final class AccessibilityAutofillPanel: NSPanel {
     public init(contentRect: NSRect) {
         super.init(
             contentRect: contentRect,
-            styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
+            styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView, .resizable],
             backing: .buffered,
             defer: false
         )
@@ -21,6 +46,7 @@ public final class AccessibilityAutofillPanel: NSPanel {
         self.isMovableByWindowBackground = false
         self.hidesOnDeactivate = false
         self.tabbingMode = .disallowed
+        self.minSize = NSSize(width: QuickAutofillLayoutMetrics.minWidth, height: QuickAutofillLayoutMetrics.minHeight)
     }
 
     public override var canBecomeKey: Bool {
@@ -54,6 +80,10 @@ public final class AccessibilityAutofillPanel: NSPanel {
         // Forward Cmd+A/C/V/X/Z directly to the active field editor so search typing works seamlessly.
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if mods == .command, let chars = event.charactersIgnoringModifiers?.lowercased() {
+            if chars == "0" {
+                AccessibilityAutofillPanelManager.shared.resetToCompactSize()
+                return true
+            }
             let selector: Selector? = switch chars {
             case "a": #selector(NSText.selectAll(_:))
             case "c": #selector(NSText.copy(_:))
@@ -78,64 +108,112 @@ public final class AccessibilityAutofillPanel: NSPanel {
 // MARK: - Panel Manager
 
 @MainActor
-public final class AccessibilityAutofillPanelManager {
+public final class AccessibilityAutofillPanelManager: ObservableObject {
     public static let shared = AccessibilityAutofillPanelManager()
 
     public private(set) var panel: AccessibilityAutofillPanel? = nil
     private var hostingView: NSHostingView<AccessibilityAutofillPopupView>? = nil
+    private var resizeContainer: PanelResizeContainerView? = nil
 
-    private let panelWidth: CGFloat = 360
-    private var currentHeight: CGFloat = 500
+    @Published public private(set) var currentSize: CGSize = CGSize(
+        width: QuickAutofillLayoutMetrics.defaultWidth,
+        height: 500
+    )
+    @Published public private(set) var hasCustomSize: Bool = false
+
     private var currentAnchorRect: NSRect? = nil
+    private var autoWidenedForSplit: Bool = false
+    private var preSplitWidth: CGFloat = QuickAutofillLayoutMetrics.defaultWidth
+    private var targetWidthAnimationInFlight: Bool = false
 
-    private init() {}
+    private static let savedWidthKey = "kloak.quickAutofill.savedWidth"
+    private static let savedHeightKey = "kloak.quickAutofill.savedHeight"
+
+    private init() {
+        let savedW = UserDefaults.standard.double(forKey: Self.savedWidthKey)
+        let savedH = UserDefaults.standard.double(forKey: Self.savedHeightKey)
+        if savedW >= QuickAutofillLayoutMetrics.minWidth && savedH >= QuickAutofillLayoutMetrics.minHeight {
+            self.currentSize = CGSize(width: savedW, height: savedH)
+            self.hasCustomSize = true
+        }
+    }
 
     public func show(anchoredTo rect: NSRect?, targetAppName: String) {
         self.currentAnchorRect = rect
-
-        let initialHeight = recommendedInitialHeight()
-        self.currentHeight = initialHeight
-        let panelRect = calculateFrame(anchoredTo: rect, height: initialHeight)
+        let initialSize = resolvedInitialSize(for: rect)
+        self.currentSize = initialSize
+        let panelRect = calculateFrame(anchoredTo: rect, size: initialSize)
 
         if panel == nil {
             let newPanel = AccessibilityAutofillPanel(contentRect: panelRect)
+            let container = PanelResizeContainerView(frame: NSRect(origin: .zero, size: initialSize))
+            container.autoresizingMask = [.width, .height]
+
             let view = AccessibilityAutofillPopupView()
             let hosting = NSHostingView(rootView: view)
-            hosting.frame = NSRect(x: 0, y: 0, width: panelWidth, height: initialHeight)
+            hosting.frame = container.bounds
             hosting.autoresizingMask = [.width, .height]
-            newPanel.contentView = hosting
+
+            container.install(contentView: hosting)
+            newPanel.contentView = container
 
             self.panel = newPanel
             self.hostingView = hosting
+            self.resizeContainer = container
         }
 
         guard let p = panel else { return }
-        if let h = hostingView {
-            h.frame = NSRect(x: 0, y: 0, width: panelWidth, height: initialHeight)
-        }
+        resizeContainer?.frame = NSRect(origin: .zero, size: panelRect.size)
+        hostingView?.frame = resizeContainer?.bounds ?? NSRect(origin: .zero, size: panelRect.size)
+        p.maxSize = maxScreenPanelSize(for: rect)
         p.setFrame(panelRect, display: true, animate: false)
         p.orderFrontRegardless()
         p.makeKey()
     }
 
     public func updateHeight(_ newHeight: CGFloat) {
-        let maxAllowed = maxScreenPanelHeight(for: currentAnchorRect)
-        let clamped = max(310, min(maxAllowed, newHeight))
-        guard let p = panel else { return }
-
-        if abs(currentHeight - clamped) <= 3 && abs(p.frame.height - clamped) <= 3 {
+        // Respect explicit user-resized dimensions once the user drags an edge/corner.
+        if hasCustomSize && VaultStore.shared.isUnlocked {
             return
         }
 
-        currentHeight = clamped
-        let newFrame = calculateFrame(anchoredTo: currentAnchorRect, height: clamped)
-        if let h = hostingView {
-            h.frame = NSRect(x: 0, y: 0, width: panelWidth, height: clamped)
+        let maxSize = maxScreenPanelSize(for: currentAnchorRect)
+        let clampedHeight = max(QuickAutofillLayoutMetrics.minHeight, min(maxSize.height, newHeight))
+        let targetWidth = hasCustomSize ? min(maxSize.width, max(QuickAutofillLayoutMetrics.minWidth, currentSize.width)) : QuickAutofillLayoutMetrics.defaultWidth
+        guard let p = panel else { return }
+
+        if abs(currentSize.height - clampedHeight) <= 3 && abs(p.frame.height - clampedHeight) <= 3 {
+            return
         }
+
+        let targetSize = CGSize(width: targetWidth, height: clampedHeight)
+        currentSize = targetSize
+        let newFrame = calculateFrame(anchoredTo: currentAnchorRect, size: targetSize)
+
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.22
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             p.animator().setFrame(newFrame, display: true)
+        }
+    }
+
+    public func resetToCompactSize() {
+        UserDefaults.standard.removeObject(forKey: Self.savedWidthKey)
+        UserDefaults.standard.removeObject(forKey: Self.savedHeightKey)
+        hasCustomSize = false
+        autoWidenedForSplit = false
+        preSplitWidth = QuickAutofillLayoutMetrics.defaultWidth
+
+        let resetHeight = recommendedInitialCompactHeight(for: currentAnchorRect)
+        let targetSize = CGSize(width: QuickAutofillLayoutMetrics.defaultWidth, height: resetHeight)
+        currentSize = targetSize
+        guard let p = panel else { return }
+
+        let anchorFrame = currentTopLeftPinnedFrame(from: p.frame, newSize: targetSize)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.24
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            p.animator().setFrame(anchorFrame, display: true)
         }
     }
 
@@ -144,72 +222,402 @@ public final class AccessibilityAutofillPanelManager {
         panel?.orderOut(nil)
     }
 
-    private func recommendedInitialHeight() -> CGFloat {
-        let maxAllowed = maxScreenPanelHeight(for: currentAnchorRect)
+    // MARK: - Interactive Edge & Header Dragging
+
+    fileprivate func movePanel(from startOrigin: NSPoint, delta: NSPoint) {
+        guard let p = panel else { return }
+        let screen = screenForFrame(p.frame)
+        let visible = screen.visibleFrame
+        let rawX = startOrigin.x + delta.x
+        let rawY = startOrigin.y + delta.y
+
+        let clampedX = min(max(rawX, visible.minX + 8), visible.maxX - p.frame.width - 8)
+        let clampedY = min(max(rawY, visible.minY + 8), visible.maxY - p.frame.height - 8)
+        p.setFrameOrigin(NSPoint(x: clampedX, y: clampedY))
+    }
+
+    fileprivate func applyInteractiveResize(edge: ResizeEdge, startFrame: NSRect, deltaX: CGFloat, deltaY: CGFloat) {
+        guard let p = panel else { return }
+        let screen = screenForFrame(startFrame)
+        let visible = screen.visibleFrame
+        let maxW = min(1180, visible.width - 24)
+        let maxH = min(880, visible.height - 24)
+
+        let modifiesWidth = (edge != .top && edge != .bottom)
+        let modifiesHeight = (edge != .left && edge != .right)
+
+        // Start from live width when dragging purely vertical edges so animated split widening is preserved.
+        var newX = startFrame.origin.x
+        var newY = startFrame.origin.y
+        var newW = modifiesWidth ? startFrame.width : p.frame.width
+        var newH = modifiesHeight ? startFrame.height : p.frame.height
+
+        if edge == .right || edge == .topRight || edge == .bottomRight {
+            newW = min(maxW, max(QuickAutofillLayoutMetrics.minWidth, startFrame.width + deltaX))
+            if newX + newW > visible.maxX - 8 {
+                newW = max(QuickAutofillLayoutMetrics.minWidth, visible.maxX - 8 - newX)
+            }
+        }
+        if edge == .left || edge == .topLeft || edge == .bottomLeft {
+            let maxRight = startFrame.maxX
+            let proposedW = min(maxW, max(QuickAutofillLayoutMetrics.minWidth, startFrame.width - deltaX))
+            newW = proposedW
+            newX = maxRight - proposedW
+            if newX < visible.minX + 8 {
+                newX = visible.minX + 8
+                newW = max(QuickAutofillLayoutMetrics.minWidth, maxRight - newX)
+            }
+        }
+        if edge == .top || edge == .topLeft || edge == .topRight {
+            newH = min(maxH, max(QuickAutofillLayoutMetrics.minHeight, startFrame.height + deltaY))
+            if newY + newH > visible.maxY - 8 {
+                newH = max(QuickAutofillLayoutMetrics.minHeight, visible.maxY - 8 - newY)
+            }
+        }
+        if edge == .bottom || edge == .bottomLeft || edge == .bottomRight {
+            let maxTop = startFrame.maxY
+            let proposedH = min(maxH, max(QuickAutofillLayoutMetrics.minHeight, startFrame.height - deltaY))
+            newH = proposedH
+            newY = maxTop - proposedH
+            if newY < visible.minY + 8 {
+                newY = visible.minY + 8
+                newH = max(QuickAutofillLayoutMetrics.minHeight, maxTop - newY)
+            }
+        }
+
+        hasCustomSize = true
+        if modifiesWidth {
+            // Manual horizontal drags override auto-split memory cleanly.
+            autoWidenedForSplit = false
+            preSplitWidth = newW
+        }
+
+        let targetFrame = NSRect(x: newX, y: newY, width: newW, height: newH)
+        p.setFrame(targetFrame, display: true, animate: false)
+        currentSize = targetFrame.size
+
+        // When dragging purely vertically past the split threshold, automatically widen once
+        // so the Detailed View Panel opens smoothly on the right panel.
+        if !modifiesWidth && modifiesHeight && !targetWidthAnimationInFlight {
+            if newH >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold &&
+                newW < QuickAutofillLayoutMetrics.splitWidthThreshold &&
+                !autoWidenedForSplit {
+                preSplitWidth = newW
+                autoWidenedForSplit = true
+                let expandedW = min(maxW, max(QuickAutofillLayoutMetrics.splitWidthThreshold, QuickAutofillLayoutMetrics.recommendedSplitWidth))
+                animatePanelWidth(to: expandedW)
+            } else if newH < QuickAutofillLayoutMetrics.verticalSplitHeightThreshold - 28 && autoWidenedForSplit {
+                autoWidenedForSplit = false
+                let restoredW = min(maxW, max(QuickAutofillLayoutMetrics.minWidth, preSplitWidth))
+                animatePanelWidth(to: restoredW)
+            }
+        }
+    }
+
+    fileprivate func persistCurrentSize() {
+        guard hasCustomSize else { return }
+        UserDefaults.standard.set(Double(currentSize.width), forKey: Self.savedWidthKey)
+        UserDefaults.standard.set(Double(currentSize.height), forKey: Self.savedHeightKey)
+    }
+
+    private func animatePanelWidth(to targetWidth: CGFloat) {
+        guard let p = panel else { return }
+        targetWidthAnimationInFlight = true
+        let nextSize = CGSize(width: targetWidth, height: p.frame.height)
+        let targetFrame = currentTopLeftPinnedFrame(from: p.frame, newSize: nextSize)
+        currentSize = targetFrame.size
+
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.24
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            p.animator().setFrame(targetFrame, display: true)
+        }, completionHandler: { [weak self] in
+            Task { @MainActor in
+                self?.targetWidthAnimationInFlight = false
+                self?.persistCurrentSize()
+            }
+        })
+    }
+
+    private func currentTopLeftPinnedFrame(from existing: NSRect, newSize: CGSize) -> NSRect {
+        let screen = screenForFrame(existing)
+        let visible = screen.visibleFrame
+        var x = existing.origin.x
+        var y = existing.maxY - newSize.height
+
+        x = min(max(x, visible.minX + 12), visible.maxX - newSize.width - 12)
+        y = min(max(y, visible.minY + 12), visible.maxY - newSize.height - 12)
+        return NSRect(x: x, y: y, width: newSize.width, height: newSize.height)
+    }
+
+    // MARK: - Frame & Screen Helpers
+
+    private func resolvedInitialSize(for targetRect: NSRect?) -> CGSize {
+        let maxSize = maxScreenPanelSize(for: targetRect)
         if !VaultStore.shared.isUnlocked {
-            return min(340, maxAllowed)
+            return CGSize(
+                width: min(maxSize.width, max(QuickAutofillLayoutMetrics.defaultWidth, hasCustomSize ? currentSize.width : QuickAutofillLayoutMetrics.defaultWidth)),
+                height: min(maxSize.height, QuickAutofillLayoutMetrics.lockedHeight)
+            )
         }
-        return min(510, maxAllowed)
+        if hasCustomSize {
+            return CGSize(
+                width: min(maxSize.width, max(QuickAutofillLayoutMetrics.minWidth, currentSize.width)),
+                height: min(maxSize.height, max(QuickAutofillLayoutMetrics.minHeight, currentSize.height))
+            )
+        }
+        return CGSize(
+            width: QuickAutofillLayoutMetrics.defaultWidth,
+            height: recommendedInitialCompactHeight(for: targetRect)
+        )
     }
 
-    private func maxScreenPanelHeight(for targetRect: NSRect?) -> CGFloat {
-        let screens = NSScreen.screens
-        let primaryScreen = screens.first ?? NSScreen.main!
-        let screen: NSScreen
-        if let rect = targetRect {
-            screen = screens.first(where: { NSPointInRect(rect.origin, $0.frame) }) ?? primaryScreen
-        } else {
-            let mouse = NSEvent.mouseLocation
-            screen = screens.first(where: { NSPointInRect(mouse, $0.frame) }) ?? primaryScreen
+    private func recommendedInitialCompactHeight(for targetRect: NSRect?) -> CGFloat {
+        let maxAllowed = maxScreenPanelSize(for: targetRect).height
+        if !VaultStore.shared.isUnlocked {
+            return min(QuickAutofillLayoutMetrics.lockedHeight, maxAllowed)
         }
-        return max(360, min(540, screen.visibleFrame.height - 28))
+        return min(QuickAutofillLayoutMetrics.defaultCompactHeight, maxAllowed)
     }
 
-    private func calculateFrame(anchoredTo targetRect: NSRect?, height: CGFloat? = nil) -> NSRect {
-        let activeHeight = height ?? currentHeight
+    private func maxScreenPanelSize(for targetRect: NSRect?) -> CGSize {
+        let screen = targetScreen(for: targetRect)
+        return CGSize(
+            width: max(QuickAutofillLayoutMetrics.defaultWidth, min(1180, screen.visibleFrame.width - 24)),
+            height: max(360, min(880, screen.visibleFrame.height - 24))
+        )
+    }
+
+    private func targetScreen(for targetRect: NSRect?) -> NSScreen {
         let screens = NSScreen.screens
         let primaryScreen = screens.first ?? NSScreen.main!
+        if let rect = targetRect {
+            return screens.first(where: { NSPointInRect(rect.origin, $0.frame) }) ?? primaryScreen
+        }
+        let mouse = NSEvent.mouseLocation
+        return screens.first(where: { NSPointInRect(mouse, $0.frame) }) ?? primaryScreen
+    }
+
+    private func screenForFrame(_ frame: NSRect) -> NSScreen {
+        let screens = NSScreen.screens
+        let primaryScreen = screens.first ?? NSScreen.main!
+        let center = NSPoint(x: frame.midX, y: frame.midY)
+        return screens.first(where: { NSPointInRect(center, $0.frame) }) ?? primaryScreen
+    }
+
+    private func calculateFrame(anchoredTo targetRect: NSRect?, size: CGSize? = nil) -> NSRect {
+        let activeSize = size ?? currentSize
+        let screen = targetScreen(for: targetRect)
+        let screenFrame = screen.visibleFrame
 
         if let rect = targetRect {
-            // Find which display contains the target field
-            let screen = screens.first(where: { NSPointInRect(rect.origin, $0.frame) }) ?? primaryScreen
-            let screenFrame = screen.visibleFrame
-
             var x = rect.origin.x
-            // Default position: 8pt directly below the focused input field
-            var y = rect.origin.y - activeHeight - 8
+            var y = rect.origin.y - activeSize.height - 8
 
-            // Flip above if panel would clip bottom of screen
             if y < screenFrame.minY + 8 {
                 let aboveY = rect.origin.y + rect.height + 8
-                if aboveY + activeHeight <= screenFrame.maxY - 8 {
+                if aboveY + activeSize.height <= screenFrame.maxY - 8 {
                     y = aboveY
                 } else {
-                    y = max(screenFrame.minY + 12, screenFrame.maxY - activeHeight - 12)
+                    y = max(screenFrame.minY + 12, screenFrame.maxY - activeSize.height - 12)
                 }
             }
 
-            x = min(max(x, screenFrame.minX + 12), screenFrame.maxX - panelWidth - 12)
-            y = min(max(y, screenFrame.minY + 12), screenFrame.maxY - activeHeight - 12)
+            x = min(max(x, screenFrame.minX + 12), screenFrame.maxX - activeSize.width - 12)
+            y = min(max(y, screenFrame.minY + 12), screenFrame.maxY - activeSize.height - 12)
 
-            return NSRect(x: x, y: y, width: panelWidth, height: activeHeight)
+            return NSRect(x: x, y: y, width: activeSize.width, height: activeSize.height)
         } else {
-            // Fallback: place below mouse pointer or cleanly inside visible screen
             let mouse = NSEvent.mouseLocation
-            let screen = screens.first(where: { NSPointInRect(mouse, $0.frame) }) ?? primaryScreen
-            let screenFrame = screen.visibleFrame
-
-            var x = mouse.x - (panelWidth / 2)
-            var y = mouse.y - activeHeight - 12
+            var x = mouse.x - (activeSize.width / 2)
+            var y = mouse.y - activeSize.height - 12
 
             if y < screenFrame.minY + 8 {
                 y = mouse.y + 16
             }
 
-            x = min(max(x, screenFrame.minX + 12), screenFrame.maxX - panelWidth - 12)
-            y = min(max(y, screenFrame.minY + 12), screenFrame.maxY - activeHeight - 12)
+            x = min(max(x, screenFrame.minX + 12), screenFrame.maxX - activeSize.width - 12)
+            y = min(max(y, screenFrame.minY + 12), screenFrame.maxY - activeSize.height - 12)
 
-            return NSRect(x: x, y: y, width: panelWidth, height: activeHeight)
+            return NSRect(x: x, y: y, width: activeSize.width, height: activeSize.height)
+        }
+    }
+}
+
+// MARK: - Borderless Resize Edge Overlay Container (AppKit Screen-Coordinate Tracking)
+
+private final class PanelResizeContainerView: NSView {
+    private var hostedContent: NSView?
+    private let edgeOverlay = PanelResizeEdgeOverlay()
+
+    override var acceptsFirstResponder: Bool { false }
+
+    func install(contentView: NSView) {
+        hostedContent?.removeFromSuperview()
+        edgeOverlay.removeFromSuperview()
+        hostedContent = contentView
+        addSubview(contentView)
+        edgeOverlay.frame = bounds
+        edgeOverlay.autoresizingMask = [.width, .height]
+        addSubview(edgeOverlay)
+    }
+
+    override func layout() {
+        super.layout()
+        hostedContent?.frame = bounds
+        edgeOverlay.frame = bounds
+    }
+}
+
+private final class PanelResizeEdgeOverlay: NSView {
+    private let edgeThickness: CGFloat = 9
+    private let cornerSize: CGFloat = 20
+
+    private var activeEdge: ResizeEdge? = nil
+    private var isDraggingHeader: Bool = false
+    private var dragStartMouse: NSPoint = .zero
+    private var dragStartFrame: NSRect = .zero
+
+    override var acceptsFirstResponder: Bool { false }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas {
+            removeTrackingArea(area)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        guard bounds.contains(local) else { return nil }
+        if detectEdge(at: local) != nil {
+            return self
+        }
+        let isTopGrabberBar = local.y >= bounds.height - 14 && local.x > 48 && local.x < bounds.width - 48
+        if isTopGrabberBar {
+            return self
+        }
+        return nil
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        applyCursor(for: detectEdge(at: local))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if activeEdge == nil {
+            NSCursor.arrow.set()
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let win = self.window else { return }
+        if !win.isKeyWindow { win.makeKey() }
+        dragStartMouse = NSEvent.mouseLocation
+        dragStartFrame = win.frame
+
+        let local = convert(event.locationInWindow, from: nil)
+        if let edge = detectEdge(at: local) {
+            activeEdge = edge
+            applyCursor(for: edge)
+        } else {
+            isDraggingHeader = true
+            NSCursor.closedHand.set()
+        }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let currentMouse = NSEvent.mouseLocation
+        let dx = currentMouse.x - dragStartMouse.x
+        let dy = currentMouse.y - dragStartMouse.y
+
+        if let edge = activeEdge {
+            MainActor.assumeIsolated {
+                AccessibilityAutofillPanelManager.shared.applyInteractiveResize(
+                    edge: edge,
+                    startFrame: dragStartFrame,
+                    deltaX: dx,
+                    deltaY: dy
+                )
+            }
+        } else if isDraggingHeader {
+            MainActor.assumeIsolated {
+                AccessibilityAutofillPanelManager.shared.movePanel(
+                    from: dragStartFrame.origin,
+                    delta: NSPoint(x: dx, y: dy)
+                )
+            }
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if activeEdge != nil {
+            MainActor.assumeIsolated {
+                AccessibilityAutofillPanelManager.shared.persistCurrentSize()
+            }
+        }
+        activeEdge = nil
+        isDraggingHeader = false
+        let local = convert(event.locationInWindow, from: nil)
+        applyCursor(for: detectEdge(at: local))
+    }
+
+    private func detectEdge(at pt: NSPoint) -> ResizeEdge? {
+        let w = bounds.width
+        let h = bounds.height
+
+        let onLeft = pt.x <= edgeThickness
+        let onRight = pt.x >= w - edgeThickness
+        let onBottom = pt.y <= edgeThickness
+        let onTop = pt.y >= h - edgeThickness
+
+        let nearLeft = pt.x <= cornerSize
+        let nearRight = pt.x >= w - cornerSize
+        let nearBottom = pt.y <= cornerSize
+        let nearTop = pt.y >= h - cornerSize
+
+        if (nearLeft && nearBottom) && (onLeft || onBottom) { return .bottomLeft }
+        if (nearRight && nearBottom) && (onRight || onBottom) { return .bottomRight }
+        if (nearLeft && nearTop) && (onLeft || onTop) { return .topLeft }
+        if (nearRight && nearTop) && (onRight || onTop) { return .topRight }
+
+        if onRight { return .right }
+        if onLeft { return .left }
+        if onBottom { return .bottom }
+        if onTop { return .top }
+        return nil
+    }
+
+    private func applyCursor(for edge: ResizeEdge?) {
+        guard let edge = edge else {
+            NSCursor.arrow.set()
+            return
+        }
+        switch edge {
+        case .left, .right:
+            NSCursor.resizeLeftRight.set()
+        case .top, .bottom:
+            NSCursor.resizeUpDown.set()
+        case .bottomRight, .topLeft:
+            if #available(macOS 15.0, *) {
+                NSCursor.frameResize(position: edge == .bottomRight ? .bottomRight : .topLeft, directions: .all).set()
+            } else {
+                NSCursor.crosshair.set()
+            }
+        case .bottomLeft, .topRight:
+            if #available(macOS 15.0, *) {
+                NSCursor.frameResize(position: edge == .bottomLeft ? .bottomLeft : .topRight, directions: .all).set()
+            } else {
+                NSCursor.crosshair.set()
+            }
         }
     }
 }
@@ -353,11 +761,12 @@ private struct DynamicIslandSearchField: NSViewRepresentable {
     }
 }
 
-// MARK: - SwiftUI Overlay Popup View (Expanded iPhone Dynamic Island)
+// MARK: - SwiftUI Overlay Popup View (Adaptive & Resizable Dynamic Island)
 
 public struct AccessibilityAutofillPopupView: View {
     @ObservedObject private var autofillService = AccessibilityAutofillService.shared
     @ObservedObject private var vaultStore = VaultStore.shared
+    @ObservedObject private var panelManager = AccessibilityAutofillPanelManager.shared
 
     @State private var searchText: String = ""
     @State private var isSearchFocused: Bool = false
@@ -367,6 +776,7 @@ public struct AccessibilityAutofillPopupView: View {
     @State private var isUnlocking: Bool = false
     @State private var revealedPasswords: Set<String> = []
     @State private var totpTick: Int = 0
+    @State private var copiedFeedback: String? = nil
 
     private let islandRadius: CGFloat = 28
 
@@ -402,7 +812,6 @@ public struct AccessibilityAutofillPopupView: View {
             }
         }
 
-        // Prioritize title prefix and favorite accounts first when searching
         let queryLower = trimmed.lowercased()
         return matching.sorted { a, b in
             let aStarts = a.title.lowercased().hasPrefix(queryLower)
@@ -432,9 +841,17 @@ public struct AccessibilityAutofillPopupView: View {
         displayedSuggestions + displayedOthers
     }
 
+    private var selectedItem: VaultItem? {
+        let ordered = visibleOrderedItems
+        if ordered.indices.contains(selectedIndex) {
+            return ordered[selectedIndex]
+        }
+        return ordered.first
+    }
+
     private var smartCalculatedHeight: CGFloat {
         if !vaultStore.isUnlocked {
-            return 340
+            return QuickAutofillLayoutMetrics.lockedHeight
         }
         let totalVisible = visibleOrderedItems.count
         if totalVisible == 0 {
@@ -443,55 +860,67 @@ public struct AccessibilityAutofillPopupView: View {
         if totalVisible == 1 {
             return 460
         }
-        return 515
+        return QuickAutofillLayoutMetrics.defaultCompactHeight
     }
 
     public var body: some View {
-        ZStack {
-            // Unified full-capsule frosted glass backdrop fading linearly from pure OLED black at top
-            // into clear translucent Liquid Glass at the bottom.
-            DynamicIslandGlassBackdrop()
+        GeometryReader { geo in
+            let size = geo.size
+            ZStack {
+                // Unified full-capsule frosted glass backdrop fading linearly from pure OLED black at top
+                // into clear translucent Liquid Glass at the bottom.
+                DynamicIslandGlassBackdrop()
 
-            LinearGradient(
-                stops: [
-                    .init(color: .black, location: 0.0),
-                    .init(color: .black, location: 0.56),
-                    .init(color: Color.black.opacity(0.05), location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-
-            VStack(spacing: 0) {
-                blackDynamicIslandHeader
-
-                if !vaultStore.isUnlocked {
-                    lockedVaultView
-                } else {
-                    searchAndContentView
-                }
-
-                footerBar
-            }
-        }
-        .frame(width: 360, height: smartCalculatedHeight)
-        .clipShape(RoundedRectangle(cornerRadius: islandRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: islandRadius, style: .continuous)
-                .stroke(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(0.18),
-                            Color.white.opacity(0.08),
-                            Color.white.opacity(0.28)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 0.9
+                LinearGradient(
+                    stops: [
+                        .init(color: .black, location: 0.0),
+                        .init(color: .black, location: 0.56),
+                        .init(color: Color.black.opacity(0.08), location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
                 )
-        )
-        .shadow(color: Color.black.opacity(0.55), radius: 26, x: 0, y: 12)
+
+                VStack(spacing: 0) {
+                    blackDynamicIslandHeader
+
+                    if !vaultStore.isUnlocked {
+                        lockedVaultView
+                            .frame(maxWidth: 420)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        searchAndContentView(panelSize: size)
+                    }
+
+                    footerBar
+                }
+            }
+            .frame(width: size.width, height: size.height)
+            .clipShape(RoundedRectangle(cornerRadius: islandRadius, style: .continuous))
+            .overlay(alignment: .bottomTrailing) {
+                resizeCornerGrip
+                    .padding(.trailing, 10)
+                    .padding(.bottom, 8)
+                    .allowsHitTesting(false)
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: islandRadius, style: .continuous)
+                    .stroke(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.20),
+                                Color.white.opacity(0.08),
+                                Color.white.opacity(0.28)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.9
+                    )
+            )
+            .shadow(color: Color.black.opacity(0.55), radius: 26, x: 0, y: 12)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: smartCalculatedHeight) { _, newH in
             AccessibilityAutofillPanelManager.shared.updateHeight(newH)
         }
@@ -522,14 +951,25 @@ public struct AccessibilityAutofillPopupView: View {
         }
     }
 
+    // Subtle visual indicator showing the user they can resize from the bottom-right corner
+    private var resizeCornerGrip: some View {
+        Path { p in
+            p.move(to: CGPoint(x: 3, y: 11))
+            p.addLine(to: CGPoint(x: 11, y: 3))
+            p.move(to: CGPoint(x: 7, y: 11))
+            p.addLine(to: CGPoint(x: 11, y: 7))
+        }
+        .stroke(Color.white.opacity(0.26), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+        .frame(width: 12, height: 12)
+    }
+
     // MARK: - Above Part: Pitch Black Dynamic Island Crown
 
     private var blackDynamicIslandHeader: some View {
         VStack(spacing: 6) {
-            // Iconic Dynamic Island top sensor/grabber pill
             Capsule()
-                .fill(Color.white.opacity(0.16))
-                .frame(width: 36, height: 3.5)
+                .fill(Color.white.opacity(0.18))
+                .frame(width: 40, height: 3.5)
                 .padding(.top, 7)
 
             HStack(spacing: 10) {
@@ -570,6 +1010,21 @@ public struct AccessibilityAutofillPopupView: View {
 
                 Spacer()
 
+                if panelManager.hasCustomSize {
+                    Button(action: {
+                        panelManager.resetToCompactSize()
+                    }) {
+                        Image(systemName: "arrow.down.right.and.arrow.up.left")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundColor(.white.opacity(0.72))
+                            .frame(width: 24, height: 24)
+                            .background(Color.white.opacity(0.10))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Reset popup size (⌘0)")
+                }
+
                 if vaultStore.isUnlocked {
                     let matchCount = displayedSuggestions.count
                     if matchCount > 0 && searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -599,9 +1054,49 @@ public struct AccessibilityAutofillPopupView: View {
         }
     }
 
-    // MARK: - Bottom Part: Search & Glass Content View
+    // MARK: - Adaptive Layout Computation
 
-    private var searchAndContentView: some View {
+    private func layoutConfiguration(for size: CGSize) -> (
+        showDetailPanel: Bool,
+        showRightDetailPanel: Bool,
+        cardExpansion: CGFloat,
+        columnCount: Int,
+        listPaneWidth: CGFloat
+    ) {
+        let showDetail = size.height >= QuickAutofillLayoutMetrics.verticalDetailThreshold
+        let rightDetail = showDetail && (
+            size.width >= QuickAutofillLayoutMetrics.splitWidthThreshold ||
+            size.height >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold
+        )
+        let rawProgress = (size.height - QuickAutofillLayoutMetrics.defaultCompactHeight) /
+            max(1, QuickAutofillLayoutMetrics.verticalSplitHeightThreshold - QuickAutofillLayoutMetrics.defaultCompactHeight)
+        let cardExpansion = min(1.0, max(0.0, rawProgress))
+
+        let availableListWidth: CGFloat = rightDetail
+            ? (size.width >= 900 ? max(360, size.width * 0.56) : max(265, size.width * 0.44))
+            : size.width
+
+        // Horizontal expansion shows multiple columns of password cards simultaneously.
+        let minCardColumnWidth: CGFloat = cardExpansion > 0.35 ? 275 : 245
+        let cols: Int = {
+            if availableListWidth >= 880 {
+                return max(3, Int((availableListWidth - 28) / minCardColumnWidth))
+            }
+            if availableListWidth >= 520 {
+                return 2
+            }
+            return 1
+        }()
+
+        return (showDetail, rightDetail, cardExpansion, cols, availableListWidth)
+    }
+
+    // MARK: - Search & Adaptive Content Area
+
+    @ViewBuilder
+    private func searchAndContentView(panelSize: CGSize) -> some View {
+        let config = layoutConfiguration(for: panelSize)
+
         VStack(spacing: 10) {
             // Working AppKit-backed Frosted Glass Search Pill
             HStack(spacing: 8) {
@@ -625,11 +1120,8 @@ public struct AccessibilityAutofillPopupView: View {
                         selectedIndex = (selectedIndex + 1) % count
                     },
                     onSubmit: {
-                        let ordered = visibleOrderedItems
-                        if ordered.indices.contains(selectedIndex) {
-                            autofillService.performAutofill(item: ordered[selectedIndex], mode: .all)
-                        } else if let first = ordered.first {
-                            autofillService.performAutofill(item: first, mode: .all)
+                        if let item = selectedItem {
+                            autofillService.performAutofill(item: item, mode: .all)
                         }
                     },
                     onEscape: {
@@ -667,102 +1159,161 @@ public struct AccessibilityAutofillPopupView: View {
                     )
             )
             .padding(.horizontal, 14)
-            .padding(.top, 12)
+            .padding(.top, 10)
 
             if !autofillService.isAccessibilityTrusted {
                 accessibilityNoticeBanner
             }
 
-            // Items List
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 8) {
-                        let suggestions = displayedSuggestions
-                        let others = displayedOthers
-                        let ordered = visibleOrderedItems
-                        let selectedId = ordered.indices.contains(selectedIndex) ? ordered[selectedIndex].id : nil
+            if config.showRightDetailPanel {
+                HStack(spacing: 0) {
+                    credentialListScrollView(
+                        columnCount: config.columnCount,
+                        cardExpansion: config.cardExpansion
+                    )
+                    .frame(width: config.listPaneWidth)
 
-                        if !suggestions.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "sparkles")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(LiquidGlassTheme.purpleAccent)
-                                    Text("MATCHED FOR \(targetAppName.uppercased())")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(Color.white.opacity(0.65))
-                                }
-                                .padding(.horizontal, 4)
+                    Rectangle()
+                        .fill(Color.white.opacity(0.10))
+                        .frame(width: 1)
 
+                    detailInspectorPane(for: selectedItem)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            } else if config.showDetailPanel {
+                VStack(spacing: 0) {
+                    credentialListScrollView(
+                        columnCount: config.columnCount,
+                        cardExpansion: config.cardExpansion
+                    )
+
+                    Rectangle()
+                        .fill(Color.white.opacity(0.10))
+                        .frame(height: 1)
+
+                    detailInspectorPane(for: selectedItem)
+                        .frame(height: min(260, max(190, panelSize.height * 0.37)))
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            } else {
+                credentialListScrollView(
+                    columnCount: config.columnCount,
+                    cardExpansion: config.cardExpansion
+                )
+            }
+        }
+        .animation(.spring(response: 0.28, dampingFraction: 0.86), value: config.showDetailPanel)
+        .animation(.spring(response: 0.28, dampingFraction: 0.86), value: config.showRightDetailPanel)
+        .animation(.easeOut(duration: 0.18), value: config.columnCount)
+    }
+
+    @ViewBuilder
+    private func credentialListScrollView(columnCount: Int, cardExpansion: CGFloat) -> some View {
+        let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 9, alignment: .top), count: max(1, columnCount))
+
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    let suggestions = displayedSuggestions
+                    let others = displayedOthers
+                    let ordered = visibleOrderedItems
+                    let selectedId = ordered.indices.contains(selectedIndex) ? ordered[selectedIndex].id : nil
+
+                    if !suggestions.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(LiquidGlassTheme.purpleAccent)
+                                Text("MATCHED FOR \(targetAppName.uppercased())")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(Color.white.opacity(0.65))
+                            }
+                            .padding(.horizontal, 4)
+
+                            LazyVGrid(columns: gridColumns, spacing: 8) {
                                 ForEach(suggestions) { item in
                                     autofillItemCard(
                                         item,
                                         isHighlighted: true,
-                                        isSelected: item.id == selectedId
+                                        isSelected: item.id == selectedId,
+                                        expansion: cardExpansion
                                     )
                                     .id(item.id)
                                 }
                             }
                         }
+                    }
 
-                        if !others.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                        ? (suggestions.isEmpty ? "ALL ACCOUNTS (\(others.count))" : "OTHER ACCOUNTS (\(others.count))")
-                                        : "SEARCH RESULTS (\(others.count))")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(Color.white.opacity(0.55))
-                                    Spacer()
-                                }
-                                .padding(.horizontal, 4)
-                                .padding(.top, suggestions.isEmpty ? 0 : 6)
+                    if !others.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                    ? (suggestions.isEmpty ? "ALL ACCOUNTS (\(others.count))" : "OTHER ACCOUNTS (\(others.count))")
+                                    : "SEARCH RESULTS (\(others.count))")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(Color.white.opacity(0.55))
+                                Spacer()
+                            }
+                            .padding(.horizontal, 4)
+                            .padding(.top, suggestions.isEmpty ? 0 : 4)
 
+                            LazyVGrid(columns: gridColumns, spacing: 8) {
                                 ForEach(others) { item in
                                     autofillItemCard(
                                         item,
                                         isHighlighted: false,
-                                        isSelected: item.id == selectedId
+                                        isSelected: item.id == selectedId,
+                                        expansion: cardExpansion
                                     )
                                     .id(item.id)
                                 }
                             }
                         }
-
-                        if suggestions.isEmpty && others.isEmpty {
-                            emptyStateView
-                        }
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 8)
+
+                    if suggestions.isEmpty && others.isEmpty {
+                        emptyStateView
+                    }
                 }
-                .onChange(of: selectedIndex) { _, newIdx in
-                    let ordered = visibleOrderedItems
-                    if ordered.indices.contains(newIdx) {
-                        withAnimation(.easeOut(duration: 0.14)) {
-                            proxy.scrollTo(ordered[newIdx].id, anchor: .center)
-                        }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 10)
+            }
+            .onChange(of: selectedIndex) { _, newIdx in
+                let ordered = visibleOrderedItems
+                if ordered.indices.contains(newIdx) {
+                    withAnimation(.easeOut(duration: 0.14)) {
+                        proxy.scrollTo(ordered[newIdx].id, anchor: .center)
                     }
                 }
             }
         }
     }
 
-    // MARK: - Individual Item Glass Bento Card
+    // MARK: - Individual Item Glass Bento Card (Scales smoothly with vertical expansion)
 
     @ViewBuilder
-    private func autofillItemCard(_ item: VaultItem, isHighlighted: Bool, isSelected: Bool) -> some View {
+    private func autofillItemCard(
+        _ item: VaultItem,
+        isHighlighted: Bool,
+        isSelected: Bool,
+        expansion: CGFloat
+    ) -> some View {
         let _ = totpTick // refresh live TOTP countdown once per second
+        let paddingAmount = 11 + (expansion * 4)
+        let faviconSize = 26 + (expansion * 7)
+        let titleFontSize = 12.5 + (expansion * 1.5)
 
-        VStack(spacing: 7) {
+        VStack(spacing: 7 + (expansion * 2)) {
             // Bento Header Compartment
-            HStack(spacing: 9) {
-                FaviconView(urls: item.urls, title: item.title, itemType: item.type, size: 26)
+            HStack(spacing: 9 + (expansion * 2)) {
+                FaviconView(urls: item.urls, title: item.title, itemType: item.type, size: faviconSize)
 
-                VStack(alignment: .leading, spacing: 1.5) {
+                VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
                         Text(item.title)
-                            .font(.system(size: 12.5, weight: .bold))
+                            .font(.system(size: titleFontSize, weight: .bold))
                             .foregroundColor(.white)
                             .lineLimit(1)
 
@@ -778,12 +1329,12 @@ public struct AccessibilityAutofillPopupView: View {
                             .replacingOccurrences(of: "http://", with: "")
                             .components(separatedBy: "/").first ?? ""
                         Text(cleanHost)
-                            .font(.system(size: 10))
+                            .font(.system(size: 10 + (expansion * 1)))
                             .foregroundColor(Color.white.opacity(0.58))
                             .lineLimit(1)
                     } else if let user = item.username, !user.isEmpty {
                         Text(user)
-                            .font(.system(size: 10))
+                            .font(.system(size: 10 + (expansion * 1)))
                             .foregroundColor(Color.white.opacity(0.58))
                             .lineLimit(1)
                     }
@@ -816,15 +1367,16 @@ public struct AccessibilityAutofillPopupView: View {
                 .buttonStyle(.plain)
             }
 
-            // Horizontal Bento Compartments (User, Password, 2FA OTP, Recovery)
-            VStack(spacing: 5) {
+            // Horizontal Bento Compartments (User, Password, 2FA Code, Recovery)
+            VStack(spacing: 5 + (expansion * 1.5)) {
                 if let user = item.username, !user.isEmpty {
                     bentoCompartmentRow(
                         label: "USER",
                         value: user,
                         isMono: false,
+                        expansion: expansion,
                         onFill: { autofillService.performAutofill(item: item, mode: .usernameOnly) },
-                        onCopy: { copyString(user) }
+                        onCopy: { copyString(user, label: "Username copied") }
                     )
                 }
 
@@ -834,13 +1386,14 @@ public struct AccessibilityAutofillPopupView: View {
                         label: "PASS",
                         value: isRevealed ? pass : "••••••••••••",
                         isMono: true,
+                        expansion: expansion,
                         revealAction: {
                             if isRevealed { revealedPasswords.remove(item.id) }
                             else { revealedPasswords.insert(item.id) }
                         },
                         isRevealed: isRevealed,
                         onFill: { autofillService.performAutofill(item: item, mode: .passwordOnly) },
-                        onCopy: { copyString(pass) }
+                        onCopy: { copyString(pass, label: "Password copied") }
                     )
                 }
 
@@ -849,8 +1402,9 @@ public struct AccessibilityAutofillPopupView: View {
                         bentoTotpRow(
                             code: totp.token,
                             remainingSeconds: totp.secondsRemaining,
+                            expansion: expansion,
                             onFill: { autofillService.performAutofill(item: item, mode: .totpOnly) },
-                            onCopy: { copyString(totp.token) }
+                            onCopy: { copyString(totp.token, label: "2FA code copied") }
                         )
                     }
                 }
@@ -859,25 +1413,56 @@ public struct AccessibilityAutofillPopupView: View {
                     bentoRecoveryCodesRow(item: item)
                 }
             }
+
+            // Additional card context unlocked as vertical card size expands
+            if expansion > 0.35 && (!item.tags.isEmpty || (item.notes != nil && !item.notes!.isEmpty && !item.isRecoveryCode)) {
+                HStack(spacing: 6) {
+                    if let tag = item.tags.first {
+                        Text(tag)
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundColor(LiquidGlassTheme.primaryAccent)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(LiquidGlassTheme.primaryAccent.opacity(0.14))
+                            .clipShape(Capsule())
+                    }
+                    if let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty, !item.isRecoveryCode {
+                        Text(notes)
+                            .font(.system(size: 9.5))
+                            .foregroundColor(.white.opacity(0.52))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    Spacer()
+                }
+            }
         }
-        .padding(11)
+        .padding(paddingAmount)
         .background(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
+            RoundedRectangle(cornerRadius: 15 + (expansion * 2), style: .continuous)
                 .fill(
                     isSelected
                         ? Color.white.opacity(0.11)
                         : (isHighlighted ? Color.white.opacity(0.08) : Color.black.opacity(0.24))
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    RoundedRectangle(cornerRadius: 15 + (expansion * 2), style: .continuous)
                         .stroke(
                             isSelected
-                                ? LiquidGlassTheme.primaryAccent.opacity(0.75)
+                                ? LiquidGlassTheme.primaryAccent.opacity(0.80)
                                 : (isHighlighted ? LiquidGlassTheme.purpleAccent.opacity(0.45) : Color.white.opacity(0.10)),
-                            lineWidth: isSelected ? 1.25 : 0.9
+                            lineWidth: isSelected ? 1.35 : 0.9
                         )
                 )
         )
+        .contentShape(RoundedRectangle(cornerRadius: 15 + (expansion * 2), style: .continuous))
+        .onTapGesture {
+            if let idx = visibleOrderedItems.firstIndex(where: { $0.id == item.id }) {
+                withAnimation(.easeOut(duration: 0.14)) {
+                    selectedIndex = idx
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -885,6 +1470,7 @@ public struct AccessibilityAutofillPopupView: View {
         label: String,
         value: String,
         isMono: Bool,
+        expansion: CGFloat = 0,
         revealAction: (() -> Void)? = nil,
         isRevealed: Bool = false,
         onFill: @escaping () -> Void,
@@ -897,7 +1483,9 @@ public struct AccessibilityAutofillPopupView: View {
                 .frame(width: 34, alignment: .leading)
 
             Text(value)
-                .font(isMono ? .system(size: 11.5, weight: .medium, design: .monospaced) : .system(size: 11.5))
+                .font(isMono
+                    ? .system(size: 11.5 + (expansion * 0.8), weight: .medium, design: .monospaced)
+                    : .system(size: 11.5 + (expansion * 0.8)))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -932,7 +1520,7 @@ public struct AccessibilityAutofillPopupView: View {
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.vertical, 6 + (expansion * 1.5))
         .background(Color.black.opacity(0.28))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
@@ -941,11 +1529,12 @@ public struct AccessibilityAutofillPopupView: View {
     private func bentoTotpRow(
         code: String,
         remainingSeconds: Int,
+        expansion: CGFloat = 0,
         onFill: @escaping () -> Void,
         onCopy: @escaping () -> Void
     ) -> some View {
         HStack(spacing: 6) {
-            Text("2FA OTP")
+            Text("2FA Code")
                 .font(.system(size: 8, weight: .bold))
                 .foregroundColor(LiquidGlassTheme.amberAccent)
                 .padding(.horizontal, 5)
@@ -954,7 +1543,7 @@ public struct AccessibilityAutofillPopupView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 4))
 
             Text(code)
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .font(.system(size: 12 + (expansion * 1), weight: .bold, design: .monospaced))
                 .foregroundColor(LiquidGlassTheme.amberAccent)
 
             Text("\(remainingSeconds)s")
@@ -982,7 +1571,7 @@ public struct AccessibilityAutofillPopupView: View {
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.vertical, 6 + (expansion * 1.5))
         .background(Color.black.opacity(0.28))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
@@ -1028,7 +1617,7 @@ public struct AccessibilityAutofillPopupView: View {
                 .help("Mark code as used")
 
                 Button(action: {
-                    copyString(nextCode)
+                    copyString(nextCode, label: "Recovery code copied")
                     VaultStore.shared.toggleRecoveryCodeUsed(itemId: item.id, index: nextIndex)
                 }) {
                     Text("⚡ Fill")
@@ -1048,9 +1637,409 @@ public struct AccessibilityAutofillPopupView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
-    private func copyString(_ text: String) {
+    // MARK: - Detailed Credential Inspector Panel (Bottom-Stacked or Right Split)
+
+    @ViewBuilder
+    private func detailInspectorPane(for item: VaultItem?) -> some View {
+        let _ = totpTick
+        if let item = item {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    // Inspector Header
+                    HStack(spacing: 11) {
+                        FaviconView(urls: item.urls, title: item.title, itemType: item.type, size: 36)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 5) {
+                                Text(item.title)
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .lineLimit(1)
+
+                                if item.favorite {
+                                    Image(systemName: "star.fill")
+                                        .font(.system(size: 10.5))
+                                        .foregroundColor(LiquidGlassTheme.amberAccent)
+                                }
+                            }
+
+                            HStack(spacing: 6) {
+                                Text(item.type.displayName)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundColor(.white.opacity(0.65))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.white.opacity(0.08))
+                                    .clipShape(Capsule())
+
+                                if item.totpSecret != nil && !(item.totpSecret ?? "").isEmpty {
+                                    Text("2FA Protected")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(LiquidGlassTheme.emeraldAccent)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(LiquidGlassTheme.emeraldAccent.opacity(0.14))
+                                        .clipShape(Capsule())
+                                }
+                            }
+                        }
+
+                        Spacer()
+
+                        Button(action: {
+                            autofillService.performAutofill(item: item, mode: .all)
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "bolt.fill")
+                                    .font(.system(size: 9.5))
+                                Text("Fill All")
+                                    .font(.system(size: 11, weight: .bold))
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(
+                                LinearGradient(
+                                    colors: [LiquidGlassTheme.purpleAccent, LiquidGlassTheme.primaryAccent],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .foregroundColor(.white)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    // Detailed Fields Group
+                    VStack(spacing: 7) {
+                        if let user = item.username, !user.isEmpty {
+                            detailFieldRow(
+                                icon: "person.fill",
+                                label: "USERNAME",
+                                value: user,
+                                isMono: false,
+                                onFill: { autofillService.performAutofill(item: item, mode: .usernameOnly) },
+                                onCopy: { copyString(user, label: "Username copied") }
+                            )
+                        }
+
+                        if let pass = item.password, !pass.isEmpty {
+                            let isRevealed = revealedPasswords.contains(item.id)
+                            let strength = passwordHealthLabel(pass)
+                            detailFieldRow(
+                                icon: "key.fill",
+                                label: "PASSWORD",
+                                value: isRevealed ? pass : "••••••••••••",
+                                isMono: true,
+                                badgeText: strength.label,
+                                badgeColor: strength.color,
+                                revealAction: {
+                                    if isRevealed { revealedPasswords.remove(item.id) }
+                                    else { revealedPasswords.insert(item.id) }
+                                },
+                                isRevealed: isRevealed,
+                                onFill: { autofillService.performAutofill(item: item, mode: .passwordOnly) },
+                                onCopy: { copyString(pass, label: "Password copied") }
+                            )
+                        }
+
+                        if let secret = item.totpSecret, !secret.isEmpty,
+                           let totp = TOTPEngine.shared.generate(secretBase32: secret) {
+                            VStack(spacing: 6) {
+                                HStack(spacing: 8) {
+                                    ZStack {
+                                        Circle()
+                                            .stroke(Color.white.opacity(0.12), lineWidth: 3)
+                                            .frame(width: 30, height: 30)
+                                        Circle()
+                                            .trim(from: 0, to: CGFloat(totp.secondsRemaining) / CGFloat(max(1, totp.period)))
+                                            .stroke(LiquidGlassTheme.amberAccent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                            .frame(width: 30, height: 30)
+                                            .rotationEffect(.degrees(-90))
+                                        Text("\(totp.secondsRemaining)s")
+                                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                            .foregroundColor(.white.opacity(0.8))
+                                    }
+
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text("2FA CODE")
+                                            .font(.system(size: 8.5, weight: .bold))
+                                            .foregroundColor(LiquidGlassTheme.amberAccent)
+                                        Text(formatGroupedCode(totp.token))
+                                            .font(.system(size: 16, weight: .heavy, design: .monospaced))
+                                            .foregroundColor(.white)
+                                    }
+
+                                    Spacer()
+
+                                    Button(action: {
+                                        autofillService.performAutofill(item: item, mode: .totpOnly)
+                                    }) {
+                                        Text("⚡ Fill")
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundColor(LiquidGlassTheme.amberAccent)
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 4)
+                                            .background(LiquidGlassTheme.amberAccent.opacity(0.15))
+                                            .clipShape(Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    Button(action: { copyString(totp.token, label: "2FA code copied") }) {
+                                        Image(systemName: "doc.on.doc")
+                                            .font(.system(size: 11))
+                                            .foregroundColor(.white.opacity(0.65))
+                                            .padding(5)
+                                            .background(Color.white.opacity(0.08))
+                                            .clipShape(Circle())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(10)
+                            .background(LiquidGlassTheme.amberAccent.opacity(0.08))
+                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .stroke(LiquidGlassTheme.amberAccent.opacity(0.28), lineWidth: 0.8)
+                            )
+                        }
+                    }
+
+                    // Websites List
+                    if !item.urls.isEmpty {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("WEBSITES (\(item.urls.count))")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(.white.opacity(0.5))
+
+                            ForEach(item.urls, id: \.self) { urlStr in
+                                HStack(spacing: 6) {
+                                    Image(systemName: "globe")
+                                        .font(.system(size: 10))
+                                        .foregroundColor(LiquidGlassTheme.primaryAccent)
+                                    Text(urlStr)
+                                        .font(.system(size: 11))
+                                        .foregroundColor(.white.opacity(0.88))
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                    Spacer()
+                                    Button(action: { copyString(urlStr, label: "URL copied") }) {
+                                        Image(systemName: "doc.on.doc")
+                                            .font(.system(size: 10))
+                                            .foregroundColor(.white.opacity(0.55))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 6)
+                                .background(Color.white.opacity(0.05))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
+                        }
+                    }
+
+                    // Custom Fields
+                    if let fields = item.customFields, !fields.isEmpty {
+                        detailCustomFieldsSection(fields: fields)
+                    }
+
+                    // Notes or Recovery Codes Summary
+                    if let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Text(item.isRecoveryCode ? "RECOVERY CODES (\(item.recoveryCodesCount - item.usedRecoveryCodes.count)/\(item.recoveryCodesCount) UNUSED)" : "NOTES")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundColor(.white.opacity(0.5))
+                                Spacer()
+                                Button(action: { copyString(notes, label: "Notes copied") }) {
+                                    Text("Copy")
+                                        .font(.system(size: 9.5, weight: .semibold))
+                                        .foregroundColor(.white.opacity(0.65))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            Text(notes)
+                                .font(item.isRecoveryCode ? .system(size: 11, design: .monospaced) : .system(size: 11.5))
+                                .foregroundColor(.white.opacity(0.82))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(9)
+                                .background(Color.black.opacity(0.3))
+                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        }
+                    }
+
+                    if !item.tags.isEmpty {
+                        HStack(spacing: 6) {
+                            ForEach(item.tags.prefix(5), id: \.self) { tag in
+                                Text(tag)
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundColor(LiquidGlassTheme.primaryAccent)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(LiquidGlassTheme.primaryAccent.opacity(0.14))
+                                    .clipShape(Capsule())
+                            }
+                        }
+                    }
+                }
+                .padding(14)
+            }
+            .background(Color.black.opacity(0.22))
+        } else {
+            VStack(spacing: 8) {
+                Spacer()
+                Image(systemName: "rectangle.and.text.magnifyingglass")
+                    .font(.system(size: 24, weight: .light))
+                    .foregroundColor(.white.opacity(0.35))
+                Text("Select a Credential")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.75))
+                Text("Click any card or press ↑↓ to inspect details.")
+                    .font(.system(size: 11))
+                    .foregroundColor(.white.opacity(0.45))
+                Spacer()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.black.opacity(0.22))
+        }
+    }
+
+    @ViewBuilder
+    private func detailCustomFieldsSection(fields: [CustomField]) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("CUSTOM FIELDS")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(.white.opacity(0.5))
+            ForEach(fields) { cf in
+                let isSecret = cf.type.lowercased() == "hidden"
+                let fieldValue = isSecret ? "••••••••" : cf.value
+                detailFieldRow(
+                    icon: "tag.fill",
+                    label: cf.name.uppercased(),
+                    value: fieldValue,
+                    isMono: isSecret,
+                    onFill: nil,
+                    onCopy: { copyString(cf.value, label: "\(cf.name) copied") }
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func detailFieldRow(
+        icon: String,
+        label: String,
+        value: String,
+        isMono: Bool,
+        badgeText: String? = nil,
+        badgeColor: Color = LiquidGlassTheme.emeraldAccent,
+        revealAction: (() -> Void)? = nil,
+        isRevealed: Bool = false,
+        onFill: (() -> Void)?,
+        onCopy: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 11))
+                .foregroundColor(LiquidGlassTheme.primaryAccent)
+                .frame(width: 16)
+
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 5) {
+                    Text(label)
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundColor(.white.opacity(0.5))
+
+                    if let badge = badgeText {
+                        Text(badge)
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundColor(badgeColor)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(badgeColor.opacity(0.15))
+                            .clipShape(Capsule())
+                    }
+                }
+                Text(value)
+                    .font(isMono ? .system(size: 12, weight: .medium, design: .monospaced) : .system(size: 12))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            Spacer()
+
+            if let rev = revealAction {
+                Button(action: rev) {
+                    Image(systemName: isRevealed ? "eye.slash" : "eye")
+                        .font(.system(size: 11))
+                        .foregroundColor(.white.opacity(0.65))
+                }
+                .buttonStyle(.plain)
+            }
+
+            if let onFill = onFill {
+                Button(action: onFill) {
+                    Text("⚡ Fill")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundColor(LiquidGlassTheme.primaryAccent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(LiquidGlassTheme.primaryAccent.opacity(0.15))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            Button(action: onCopy) {
+                Image(systemName: "doc.on.doc")
+                    .font(.system(size: 11))
+                    .foregroundColor(.white.opacity(0.65))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.white.opacity(0.05))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func formatGroupedCode(_ token: String) -> String {
+        if token.count == 6 {
+            let idx = token.index(token.startIndex, offsetBy: 3)
+            return "\(token[..<idx]) \(token[idx...])"
+        }
+        return token
+    }
+
+    private func passwordHealthLabel(_ password: String) -> (label: String, color: Color) {
+        var score = 0
+        if password.count >= 8 { score += 1 }
+        if password.count >= 14 { score += 1 }
+        if password.rangeOfCharacter(from: .uppercaseLetters) != nil &&
+            password.rangeOfCharacter(from: .lowercaseLetters) != nil { score += 1 }
+        if password.rangeOfCharacter(from: .decimalDigits) != nil &&
+            password.rangeOfCharacter(from: .punctuationCharacters.union(.symbols)) != nil { score += 1 }
+        switch score {
+        case 0, 1: return ("Weak", LiquidGlassTheme.roseAccent)
+        case 2: return ("Fair", LiquidGlassTheme.amberAccent)
+        case 3: return ("Good", .yellow)
+        default: return ("Strong", LiquidGlassTheme.emeraldAccent)
+        }
+    }
+
+    private func copyString(_ text: String, label: String? = nil) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+        if let label = label {
+            copiedFeedback = label
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                if self.copiedFeedback == label {
+                    self.copiedFeedback = nil
+                }
+            }
+        }
     }
 
     // MARK: - Empty State
@@ -1273,7 +2262,7 @@ public struct AccessibilityAutofillPopupView: View {
 
     private var footerBar: some View {
         HStack {
-            if let toast = autofillService.toastMessage {
+            if let toast = autofillService.toastMessage ?? copiedFeedback {
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundColor(LiquidGlassTheme.emeraldAccent)
@@ -1282,9 +2271,11 @@ public struct AccessibilityAutofillPopupView: View {
                 }
                 .font(.system(size: 10.5, weight: .semibold))
             } else {
-                Text("↑↓ Select  ·  ↵ Fill  ·  Esc Close")
+                Text("↑↓ Select  ·  ↵ Fill  ·  Drag Edges to Resize  ·  Esc Close")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundColor(.white.opacity(0.75))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                     .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
             }
 

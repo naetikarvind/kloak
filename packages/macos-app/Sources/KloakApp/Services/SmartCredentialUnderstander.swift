@@ -19,7 +19,7 @@ public enum CombinableCredentialRole: String, CaseIterable, Codable, Sendable, H
     public var shortLabel: String {
         switch self {
         case .login: return "Login"
-        case .authenticator: return "2FA OTP"
+        case .authenticator: return "2FA Code"
         case .recoveryCode: return "Recovery"
         case .other: return "Note/Other"
         }
