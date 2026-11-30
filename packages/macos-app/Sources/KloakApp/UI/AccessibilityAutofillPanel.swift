@@ -26,6 +26,10 @@ private enum ResizeEdge: CaseIterable {
     case topLeft, topRight, bottomLeft, bottomRight
 }
 
+public enum QuickAutofillMoveDirection {
+    case left, right, up, down
+}
+
 // MARK: - Floating Non-Activating Dynamic Island NSPanel
 
 public final class AccessibilityAutofillPanel: NSPanel {
@@ -72,22 +76,30 @@ public final class AccessibilityAutofillPanel: NSPanel {
             let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             let manager = AccessibilityAutofillPanelManager.shared
 
-            // Spacebar toggles the Details Inspector when navigating with arrows, cursor click, or empty search
+            // Spacebar opens Kloak main app with the selected credential on the All Items tab
             if event.keyCode == 49 && mods.isEmpty && !event.isARepeat {
-                if manager.shouldSpaceToggleInspector(in: self) {
-                    manager.toggleInspector()
+                if manager.shouldSpaceOpenKloak(in: self) {
+                    manager.onOpenKloakAllItems?()
                     return
                 }
             }
 
-            // When a card was clicked (firstResponder is not an NSTextView), keep ↑↓ / Enter working seamlessly
+            // When a card was clicked (firstResponder is not an NSTextView), keep ←↑↓→ / Enter working seamlessly
             if !(self.firstResponder is NSTextView) {
+                if event.keyCode == 123 { // Left arrow
+                    manager.onMoveSelection?(.left)
+                    return
+                }
+                if event.keyCode == 124 { // Right arrow
+                    manager.onMoveSelection?(.right)
+                    return
+                }
                 if event.keyCode == 126 { // Up arrow
-                    manager.onMoveSelection?(-1)
+                    manager.onMoveSelection?(.up)
                     return
                 }
                 if event.keyCode == 125 { // Down arrow
-                    manager.onMoveSelection?(1)
+                    manager.onMoveSelection?(.down)
                     return
                 }
                 if (event.keyCode == 36 || event.keyCode == 76) && mods.isEmpty && !event.isARepeat { // Return / Enter
@@ -156,8 +168,9 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
 
     public var isNavigatedInList: Bool = false
     public var currentSearchIsEmpty: Bool = true
-    public var onMoveSelection: ((Int) -> Void)?
+    public var onMoveSelection: ((QuickAutofillMoveDirection) -> Void)?
     public var onActivateSelection: (() -> Void)?
+    public var onOpenKloakAllItems: (() -> Void)?
 
     private var currentAnchorRect: NSRect? = nil
     private var autoWidenedForSplit: Bool = false
@@ -186,7 +199,7 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         return size.height >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold
     }
 
-    public func shouldSpaceToggleInspector(in panel: NSPanel) -> Bool {
+    public func shouldSpaceOpenKloak(in panel: NSPanel) -> Bool {
         if !(panel.firstResponder is NSTextView) {
             return true
         }
@@ -798,6 +811,8 @@ private struct DynamicIslandSearchField: NSViewRepresentable {
     var placeholder: String
     var onMoveUp: () -> Void
     var onMoveDown: () -> Void
+    var onMoveLeft: () -> Void
+    var onMoveRight: () -> Void
     var onSubmit: () -> Void
     var onEscape: () -> Void
 
@@ -886,7 +901,24 @@ private struct DynamicIslandSearchField: NSViewRepresentable {
                 parent.onMoveDown()
                 return true
             }
-            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+            if commandSelector == #selector(NSResponder.moveLeft(_:)) {
+                let manager = AccessibilityAutofillPanelManager.shared
+                if manager.currentSearchIsEmpty || manager.isNavigatedInList {
+                    parent.onMoveLeft()
+                    return true
+                }
+                return false
+            }
+            if commandSelector == #selector(NSResponder.moveRight(_:)) {
+                let manager = AccessibilityAutofillPanelManager.shared
+                if manager.currentSearchIsEmpty || manager.isNavigatedInList {
+                    parent.onMoveRight()
+                    return true
+                }
+                return false
+            }
+            if commandSelector == #selector(NSResponder.insertNewline(_:)) ||
+                commandSelector == #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)) {
                 parent.onSubmit()
                 return true
             }
@@ -1060,18 +1092,16 @@ public struct AccessibilityAutofillPopupView: View {
             panelManager.currentSearchIsEmpty = newSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
         .onAppear {
-            panelManager.onMoveSelection = { delta in
-                let count = visibleOrderedItems.count
-                guard count > 0 else { return }
-                panelManager.isNavigatedInList = true
-                withAnimation(.easeOut(duration: 0.14)) {
-                    selectedIndex = (selectedIndex + delta + count) % count
-                }
+            panelManager.onMoveSelection = { direction in
+                moveSelection(direction: direction)
             }
             panelManager.onActivateSelection = {
                 if let item = selectedItem {
                     autofillService.performAutofill(item: item, mode: .all)
                 }
+            }
+            panelManager.onOpenKloakAllItems = {
+                openKloakToSelectedCredential(preferLoginsTab: false)
             }
             AccessibilityAutofillPanelManager.shared.updateHeight(smartCalculatedHeight)
         }
@@ -1081,6 +1111,92 @@ public struct AccessibilityAutofillPopupView: View {
         .onReceive(Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()) { _ in
             totpTick &+= 1
             autofillService.checkAccessibilityPermission()
+        }
+    }
+
+    private func moveSelection(direction: QuickAutofillMoveDirection) {
+        let total = visibleOrderedItems.count
+        guard total > 0 else { return }
+        panelManager.isNavigatedInList = true
+
+        let cols = max(1, layoutConfiguration(for: panelManager.currentSize).columnCount)
+        let current = min(max(0, selectedIndex), total - 1)
+        let nextIndex: Int
+
+        switch direction {
+        case .left:
+            nextIndex = (current - 1 + total) % total
+        case .right:
+            nextIndex = (current + 1) % total
+        case .up, .down:
+            if cols <= 1 {
+                nextIndex = direction == .down ? (current + 1) % total : (current - 1 + total) % total
+            } else {
+                let sugCount = displayedSuggestions.count
+                let othCount = displayedOthers.count
+                let step = direction == .down ? 1 : -1
+
+                // Build unified 2-section coordinate navigation so up/down tracks column alignment cleanly
+                if current < sugCount {
+                    let row = current / cols
+                    let col = current % cols
+                    let totalRows = (sugCount + cols - 1) / cols
+                    let targetRow = row + step
+                    if targetRow >= 0 && targetRow < totalRows {
+                        nextIndex = min(sugCount - 1, targetRow * cols + col)
+                    } else if step > 0 && othCount > 0 {
+                        nextIndex = sugCount + min(othCount - 1, col)
+                    } else if step < 0 && othCount > 0 {
+                        let lastOthRows = (othCount + cols - 1) / cols
+                        nextIndex = sugCount + min(othCount - 1, (lastOthRows - 1) * cols + col)
+                    } else {
+                        nextIndex = direction == .down ? (current + 1) % total : (current - 1 + total) % total
+                    }
+                } else {
+                    let localIdx = current - sugCount
+                    let row = localIdx / cols
+                    let col = localIdx % cols
+                    let totalRows = max(1, (othCount + cols - 1) / cols)
+                    let targetRow = row + step
+                    if targetRow >= 0 && targetRow < totalRows {
+                        nextIndex = sugCount + min(othCount - 1, targetRow * cols + col)
+                    } else if step < 0 && sugCount > 0 {
+                        let lastSugRows = (sugCount + cols - 1) / cols
+                        nextIndex = min(sugCount - 1, (lastSugRows - 1) * cols + col)
+                    } else if step > 0 && sugCount > 0 {
+                        nextIndex = min(sugCount - 1, col)
+                    } else {
+                        nextIndex = direction == .down ? (current + 1) % total : (current - 1 + total) % total
+                    }
+                }
+            }
+        }
+
+        withAnimation(.easeOut(duration: 0.14)) {
+            selectedIndex = nextIndex
+        }
+    }
+
+    private func openKloakToSelectedCredential(preferLoginsTab: Bool) {
+        let targetItemId = selectedItem?.id
+        autofillService.hidePanel()
+        VaultStore.shared.requestOpenCredential(id: targetItemId, preferLoginsTab: preferLoginsTab)
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        if let mainWin = WindowSizeManager.shared.mainWindow
+            ?? WindowSizeManager.shared.currentWindow
+            ?? NSApp.windows.first(where: {
+                !($0 is NSPanel) &&
+                $0.canBecomeMain &&
+                $0.className != "_NSMenuBarExtraWindow" &&
+                !$0.className.contains("StatusBar") &&
+                !$0.className.contains("MenuBar")
+            }) {
+            if mainWin.isMiniaturized {
+                mainWin.deminiaturize(nil)
+            }
+            mainWin.tabbingMode = .disallowed
+            mainWin.makeKeyAndOrderFront(nil)
         }
     }
 
@@ -1249,20 +1365,16 @@ public struct AccessibilityAutofillPopupView: View {
                         focusSessionId: autofillService.panelSessionId,
                         placeholder: "Search accounts, emails, or URLs...",
                         onMoveUp: {
-                            let count = visibleOrderedItems.count
-                            guard count > 0 else { return }
-                            panelManager.isNavigatedInList = true
-                            withAnimation(.easeOut(duration: 0.14)) {
-                                selectedIndex = (selectedIndex - 1 + count) % count
-                            }
+                            moveSelection(direction: .up)
                         },
                         onMoveDown: {
-                            let count = visibleOrderedItems.count
-                            guard count > 0 else { return }
-                            panelManager.isNavigatedInList = true
-                            withAnimation(.easeOut(duration: 0.14)) {
-                                selectedIndex = (selectedIndex + 1) % count
-                            }
+                            moveSelection(direction: .down)
+                        },
+                        onMoveLeft: {
+                            moveSelection(direction: .left)
+                        },
+                        onMoveRight: {
+                            moveSelection(direction: .right)
                         },
                         onSubmit: {
                             if let item = selectedItem {
@@ -1313,7 +1425,7 @@ public struct AccessibilityAutofillPopupView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .help(isDetailsOpen ? "Hide Details Sidebar (Space)" : "Show Details Sidebar (Space)")
+                .help(isDetailsOpen ? "Hide Details Sidebar" : "Show Details Sidebar")
             }
             .padding(.horizontal, 14)
             .padding(.top, 10)
@@ -1606,25 +1718,17 @@ public struct AccessibilityAutofillPopupView: View {
                 }
             }
 
-            // Additional card context unlocked as vertical card size expands
-            if expansion > 0.35 && (!item.tags.isEmpty || (item.notes != nil && !item.notes!.isEmpty && !item.isRecoveryCode)) {
+            // Optional non-recovery note snippet when card size expands vertically
+            if expansion > 0.35,
+               let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !notes.isEmpty,
+               !item.isRecoveryCode {
                 HStack(spacing: 6) {
-                    if let tag = item.tags.first {
-                        Text(tag)
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundColor(LiquidGlassTheme.primaryAccent)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(LiquidGlassTheme.primaryAccent.opacity(0.14))
-                            .clipShape(Capsule())
-                    }
-                    if let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty, !item.isRecoveryCode {
-                        Text(notes)
-                            .font(.system(size: 9.5))
-                            .foregroundColor(.white.opacity(0.52))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
+                    Text(notes)
+                        .font(.system(size: 9.5))
+                        .foregroundColor(.white.opacity(0.52))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                     Spacer()
                 }
             }
@@ -1902,7 +2006,8 @@ public struct AccessibilityAutofillPopupView: View {
                                     .background(Color.white.opacity(0.08))
                                     .clipShape(Capsule())
 
-                                if let folder = item.currentFolder(in: vaultStore.folders) {
+                                if let folder = item.currentFolder(in: vaultStore.folders),
+                                   folder.name.lowercased() != "bitwarden" {
                                     HStack(spacing: 3) {
                                         Image(systemName: "folder.fill")
                                             .font(.system(size: 8.5))
@@ -2224,9 +2329,13 @@ public struct AccessibilityAutofillPopupView: View {
                         }
                     }
 
-                    if !item.tags.isEmpty {
+                    let displayTags = item.tags.filter { rawTag in
+                        let lower = rawTag.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                        return !["bitwarden", "imported", "1password", "lastpass", "keepass", "chrome", "safari", "edge", "firefox"].contains(lower)
+                    }
+                    if !displayTags.isEmpty {
                         HStack(spacing: 6) {
-                            ForEach(item.tags.prefix(5), id: \.self) { tag in
+                            ForEach(displayTags.prefix(5), id: \.self) { tag in
                                 Text(tag)
                                     .font(.system(size: 10, weight: .medium))
                                     .foregroundColor(LiquidGlassTheme.primaryAccent)
@@ -2633,10 +2742,10 @@ public struct AccessibilityAutofillPopupView: View {
 
     @ViewBuilder
     private func footerBar(panelWidth: CGFloat) -> some View {
-        let isCompact = panelWidth < 430
+        let isCompact = panelWidth < 460
         let shortcutText = isCompact
-            ? "↑↓ Select · Space Details · ↵ Fill"
-            : "↑↓ Select  ·  Space Details  ·  ↵ Fill  ·  Esc"
+            ? "Arrows Select · Space Open · ↵ Fill"
+            : "←↑↓→ Select  ·  Space All Items  ·  ↵ Fill  ·  Esc"
 
         ZStack(alignment: .bottom) {
             LinearGradient(
@@ -2678,26 +2787,7 @@ public struct AccessibilityAutofillPopupView: View {
 
                     // Floating Liquid Glass Container 2: Interactive Open Kloak Action Pill
                     LiquidGlassFloatingOpenButton {
-                        let targetItemId = selectedItem?.id
-                        autofillService.hidePanel()
-                        VaultStore.shared.requestOpenCredential(id: targetItemId, preferLoginsTab: true)
-                        NSApp.setActivationPolicy(.regular)
-                        NSApp.activate(ignoringOtherApps: true)
-                        if let mainWin = WindowSizeManager.shared.mainWindow
-                            ?? WindowSizeManager.shared.currentWindow
-                            ?? NSApp.windows.first(where: {
-                                !($0 is NSPanel) &&
-                                $0.canBecomeMain &&
-                                $0.className != "_NSMenuBarExtraWindow" &&
-                                !$0.className.contains("StatusBar") &&
-                                !$0.className.contains("MenuBar")
-                            }) {
-                            if mainWin.isMiniaturized {
-                                mainWin.deminiaturize(nil)
-                            }
-                            mainWin.tabbingMode = .disallowed
-                            mainWin.makeKeyAndOrderFront(nil)
-                        }
+                        openKloakToSelectedCredential(preferLoginsTab: true)
                     }
                 }
                 .padding(.leading, 14)

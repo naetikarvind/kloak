@@ -563,13 +563,16 @@ public struct VaultMainView: View {
 
         let matchedItem = req.itemId.flatMap { targetId in items.first(where: { $0.id == targetId && !$0.trashed }) }
         let targetSection: NavigationSection = {
+            if !req.preferLoginsTab {
+                return .allItems
+            }
             if let item = matchedItem {
                 if item.type == .login {
                     return .category(.login)
                 }
                 return .allItems
             }
-            return req.preferLoginsTab ? .category(.login) : .allItems
+            return .category(.login)
         }()
 
         withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {

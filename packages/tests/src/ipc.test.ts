@@ -224,7 +224,11 @@ describe('Kloak IPC Daemon Protocol', () => {
     assert.ok(panelSource.includes('sidebar.right'));
     assert.ok(panelSource.includes('DomainTreeService.shared.connectedTree'));
     assert.ok(panelSource.includes('SESSION EXPIRATION & AUTO-REAUTH'));
-    assert.ok(panelSource.includes('requestOpenCredential(id: targetItemId, preferLoginsTab: true)'));
+    assert.ok(panelSource.includes('QuickAutofillMoveDirection'));
+    assert.ok(panelSource.includes('shouldSpaceOpenKloak'));
+    assert.ok(panelSource.includes('openKloakToSelectedCredential(preferLoginsTab: false)'));
+    assert.ok(panelSource.includes('openKloakToSelectedCredential(preferLoginsTab: true)'));
+    assert.ok(panelSource.includes('requestOpenCredential(id: targetItemId, preferLoginsTab: preferLoginsTab)'));
 
     const vaultStorePath = path.resolve(__dirname, '../../macos-app/Sources/KloakApp/Services/VaultStore.swift');
     const vaultStoreSource = fs.readFileSync(vaultStorePath, 'utf-8');
@@ -234,6 +238,7 @@ describe('Kloak IPC Daemon Protocol', () => {
     const vaultMainSource = fs.readFileSync(vaultMainPath, 'utf-8');
     assert.ok(vaultMainSource.includes('applyPendingDeepLinkIfNeeded'));
     assert.ok(vaultMainSource.includes('.category(.login)'));
+    assert.ok(vaultMainSource.includes('if !req.preferLoginsTab'));
 
     const itemListPath = path.resolve(__dirname, '../../macos-app/Sources/KloakApp/Views/ItemListView.swift');
     const itemListSource = fs.readFileSync(itemListPath, 'utf-8');
