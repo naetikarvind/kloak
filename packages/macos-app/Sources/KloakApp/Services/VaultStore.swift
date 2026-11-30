@@ -17,8 +17,25 @@ public final class VaultStore: ObservableObject {
     @Published public var ignoredHealthIssueIds: Set<String> = []
     @Published public var isClientMode: Bool = false
     @Published public var isHelperConnected: Bool = false
+    @Published public var deepLinkRequest: DeepLinkRequest? = nil
     public var lastSyncedRevision: UInt64 = 0
     private var lastTouchSentAt: Date = .distantPast
+
+    public struct DeepLinkRequest: Equatable, Sendable {
+        public let id: UUID
+        public let itemId: String?
+        public let preferLoginsTab: Bool
+
+        public init(id: UUID = UUID(), itemId: String?, preferLoginsTab: Bool = true) {
+            self.id = id
+            self.itemId = itemId
+            self.preferLoginsTab = preferLoginsTab
+        }
+    }
+
+    public func requestOpenCredential(id itemId: String?, preferLoginsTab: Bool = true) {
+        self.deepLinkRequest = DeepLinkRequest(itemId: itemId, preferLoginsTab: preferLoginsTab)
+    }
 
     public var ignoredReusedGroupIds: Set<String> {
         get { ignoredHealthIssueIds }

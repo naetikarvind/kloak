@@ -314,6 +314,13 @@ public struct ItemListView: View {
                     .tint(LiquidGlassTheme.primaryAccent)
                     .accentColor(LiquidGlassTheme.primaryAccent)
                     .animation(.spring(response: 0.36, dampingFraction: 0.76), value: items)
+                    .onChange(of: selectedItemId) { _, newId in
+                        if let newId = newId, !is2FASection {
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                proxy.scrollTo(newId, anchor: .center)
+                            }
+                        }
+                    }
                     .onChange(of: currentSection) { _, newSection in
                         if case .twoFASubtype(let sub) = newSection {
                             syncSelectionTag(for: sub)
@@ -337,6 +344,12 @@ public struct ItemListView: View {
                             syncSelectionTag(for: sub)
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                                 performScrollToSubtype(sub, proxy: proxy)
+                            }
+                        } else if let sid = selectedItemId {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                                withAnimation(.easeInOut(duration: 0.22)) {
+                                    proxy.scrollTo(sid, anchor: .center)
+                                }
                             }
                         }
                     }

@@ -205,16 +205,35 @@ describe('Kloak IPC Daemon Protocol', () => {
     assert.strictEqual(popupTs.includes('function renderSettings'), false);
   });
 
-  it('uses "2FA Code" instead of "2FA OTP" and configures resizable responsive Quick Autofill panel', () => {
+  it('uses "2FA Code" instead of "2FA OTP" and configures resizable responsive Quick Autofill panel with Liquid Glass UI and deep-link navigation', () => {
     const panelPath = path.resolve(__dirname, '../../macos-app/Sources/KloakApp/UI/AccessibilityAutofillPanel.swift');
     const panelSource = fs.readFileSync(panelPath, 'utf-8');
     assert.strictEqual(panelSource.includes('2FA OTP'), false);
     assert.ok(panelSource.includes('Text("2FA Code")'));
-    assert.ok(panelSource.includes('.resizable'));
+    assert.ok(panelSource.includes('styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView]'));
+    assert.ok(panelSource.includes('PanelResizeEdgeOverlay'));
     assert.ok(panelSource.includes('applyInteractiveResize'));
     assert.ok(panelSource.includes('verticalDetailThreshold'));
     assert.ok(panelSource.includes('verticalSplitHeightThreshold'));
     assert.ok(panelSource.includes('detailInspectorPane'));
+    assert.ok(panelSource.includes('.id(item.id)'));
+    assert.ok(panelSource.includes('maskImage'));
+    assert.ok(panelSource.includes('LiquidGlassFloatingOpenButton'));
+    assert.ok(panelSource.includes('.ultraThinMaterial'));
+    assert.ok(panelSource.includes('requestOpenCredential(id: targetItemId, preferLoginsTab: true)'));
+
+    const vaultStorePath = path.resolve(__dirname, '../../macos-app/Sources/KloakApp/Services/VaultStore.swift');
+    const vaultStoreSource = fs.readFileSync(vaultStorePath, 'utf-8');
+    assert.ok(vaultStoreSource.includes('requestOpenCredential'));
+
+    const vaultMainPath = path.resolve(__dirname, '../../macos-app/Sources/KloakApp/Views/VaultMainView.swift');
+    const vaultMainSource = fs.readFileSync(vaultMainPath, 'utf-8');
+    assert.ok(vaultMainSource.includes('applyPendingDeepLinkIfNeeded'));
+    assert.ok(vaultMainSource.includes('.category(.login)'));
+
+    const itemListPath = path.resolve(__dirname, '../../macos-app/Sources/KloakApp/Views/ItemListView.swift');
+    const itemListSource = fs.readFileSync(itemListPath, 'utf-8');
+    assert.ok(itemListSource.includes('proxy.scrollTo('));
 
     const understanderPath = path.resolve(__dirname, '../../macos-app/Sources/KloakApp/Services/SmartCredentialUnderstander.swift');
     const understanderSource = fs.readFileSync(understanderPath, 'utf-8');

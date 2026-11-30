@@ -14,10 +14,10 @@ private enum QuickAutofillLayoutMetrics {
     // - width >= horizontalGridMinWidth (while height < verticalDetailThreshold) -> multi-column passwords
     // - height >= verticalDetailThreshold -> enlarged cards + detailed view panel
     // - height >= verticalSplitHeightThreshold (or width >= splitWidthThreshold while detailed) -> right detail panel
-    static let horizontalGridMinWidth: CGFloat = 560
-    static let verticalDetailThreshold: CGFloat = 550
-    static let verticalSplitHeightThreshold: CGFloat = 700
-    static let splitWidthThreshold: CGFloat = 620
+    static let horizontalGridMinWidth: CGFloat = 540
+    static let verticalDetailThreshold: CGFloat = 535
+    static let verticalSplitHeightThreshold: CGFloat = 640
+    static let splitWidthThreshold: CGFloat = 600
     static let recommendedSplitWidth: CGFloat = 700
 }
 
@@ -32,7 +32,9 @@ public final class AccessibilityAutofillPanel: NSPanel {
     public init(contentRect: NSRect) {
         super.init(
             contentRect: contentRect,
-            styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView, .resizable],
+            // Omit `.resizable` because AppKit draws rectangular corner frames on resizable borderless windows;
+            // interactive 8-edge/corner resizing is handled directly by PanelResizeEdgeOverlay.
+            styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
@@ -148,11 +150,15 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
             let newPanel = AccessibilityAutofillPanel(contentRect: panelRect)
             let container = PanelResizeContainerView(frame: NSRect(origin: .zero, size: initialSize))
             container.autoresizingMask = [.width, .height]
+            container.wantsLayer = true
+            container.layer?.backgroundColor = NSColor.clear.cgColor
 
             let view = AccessibilityAutofillPopupView()
             let hosting = NSHostingView(rootView: view)
             hosting.frame = container.bounds
             hosting.autoresizingMask = [.width, .height]
+            hosting.wantsLayer = true
+            hosting.layer?.backgroundColor = NSColor.clear.cgColor
 
             container.install(contentView: hosting)
             newPanel.contentView = container
@@ -167,6 +173,7 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         hostingView?.frame = resizeContainer?.bounds ?? NSRect(origin: .zero, size: panelRect.size)
         p.maxSize = maxScreenPanelSize(for: rect)
         p.setFrame(panelRect, display: true, animate: false)
+        p.invalidateShadow()
         p.orderFrontRegardless()
         p.makeKey()
     }
@@ -190,11 +197,15 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         currentSize = targetSize
         let newFrame = calculateFrame(anchoredTo: currentAnchorRect, size: targetSize)
 
-        NSAnimationContext.runAnimationGroup { context in
+        NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.22
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             p.animator().setFrame(newFrame, display: true)
-        }
+        }, completionHandler: { [weak p] in
+            Task { @MainActor in
+                p?.invalidateShadow()
+            }
+        })
     }
 
     public func resetToCompactSize() {
@@ -210,11 +221,15 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         guard let p = panel else { return }
 
         let anchorFrame = currentTopLeftPinnedFrame(from: p.frame, newSize: targetSize)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.24
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.22
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             p.animator().setFrame(anchorFrame, display: true)
-        }
+        }, completionHandler: { [weak p] in
+            Task { @MainActor in
+                p?.invalidateShadow()
+            }
+        })
     }
 
     public func hide() {
@@ -294,6 +309,7 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
 
         let targetFrame = NSRect(x: newX, y: newY, width: newW, height: newH)
         p.setFrame(targetFrame, display: true, animate: false)
+        p.invalidateShadow()
         currentSize = targetFrame.size
 
         // When dragging purely vertically past the split threshold, automatically widen once
@@ -328,11 +344,12 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         currentSize = targetFrame.size
 
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.24
-            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            context.duration = 0.20
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             p.animator().setFrame(targetFrame, display: true)
-        }, completionHandler: { [weak self] in
+        }, completionHandler: { [weak self, weak p] in
             Task { @MainActor in
+                p?.invalidateShadow()
                 self?.targetWidthAnimationInFlight = false
                 self?.persistCurrentSize()
             }
@@ -622,22 +639,49 @@ private final class PanelResizeEdgeOverlay: NSView {
     }
 }
 
-// MARK: - AppKit Frosted Glass Backing View
+// MARK: - AppKit Frosted Glass Backing View (Rounded Squircle Masked)
 
 private struct DynamicIslandGlassBackdrop: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
+    private static let continuousSquircleMaskImage: NSImage = {
+        let side: CGFloat = 68
+        let inset: CGFloat = 30
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            let layer = CALayer()
+            layer.frame = CGRect(origin: .zero, size: rect.size)
+            layer.backgroundColor = NSColor.black.cgColor
+            layer.cornerRadius = 28
+            layer.cornerCurve = .continuous
+            layer.masksToBounds = true
+            layer.render(in: ctx)
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
+        image.resizingMode = .stretch
+        return image
+    }()
+
+    private func applySquircleStyling(to view: NSVisualEffectView) {
         view.material = .popover
         view.blendingMode = .behindWindow
         view.state = .active
         view.appearance = NSAppearance(named: .darkAqua)
+        view.maskImage = Self.continuousSquircleMaskImage
+        view.wantsLayer = true
+        view.layer?.backgroundColor = NSColor.clear.cgColor
+        view.layer?.cornerRadius = 28
+        view.layer?.cornerCurve = .continuous
+        view.layer?.masksToBounds = true
+    }
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        applySquircleStyling(to: view)
         return view
     }
 
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        nsView.material = .popover
-        nsView.blendingMode = .behindWindow
-        nsView.state = .active
+        applySquircleStyling(to: nsView)
     }
 }
 
@@ -896,19 +940,18 @@ public struct AccessibilityAutofillPopupView: View {
                 }
             }
             .frame(width: size.width, height: size.height)
-            .clipShape(RoundedRectangle(cornerRadius: islandRadius, style: .continuous))
             .overlay(alignment: .bottomTrailing) {
                 resizeCornerGrip
-                    .padding(.trailing, 10)
-                    .padding(.bottom, 8)
+                    .padding(.trailing, 7)
+                    .padding(.bottom, 5)
                     .allowsHitTesting(false)
             }
             .overlay(
                 RoundedRectangle(cornerRadius: islandRadius, style: .continuous)
-                    .stroke(
+                    .strokeBorder(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(0.20),
+                                Color.white.opacity(0.22),
                                 Color.white.opacity(0.08),
                                 Color.white.opacity(0.28)
                             ],
@@ -918,7 +961,7 @@ public struct AccessibilityAutofillPopupView: View {
                         lineWidth: 0.9
                     )
             )
-            .shadow(color: Color.black.opacity(0.55), radius: 26, x: 0, y: 12)
+            .clipShape(RoundedRectangle(cornerRadius: islandRadius, style: .continuous))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: smartCalculatedHeight) { _, newH in
@@ -1179,7 +1222,13 @@ public struct AccessibilityAutofillPopupView: View {
 
                     detailInspectorPane(for: selectedItem)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                        .clipped()
+                        .transition(
+                            .asymmetric(
+                                insertion: .move(edge: .trailing).combined(with: .opacity),
+                                removal: .move(edge: .trailing).combined(with: .opacity)
+                            )
+                        )
                 }
             } else if config.showDetailPanel {
                 VStack(spacing: 0) {
@@ -1194,6 +1243,7 @@ public struct AccessibilityAutofillPopupView: View {
 
                     detailInspectorPane(for: selectedItem)
                         .frame(height: min(260, max(190, panelSize.height * 0.37)))
+                        .clipped()
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             } else {
@@ -1203,9 +1253,10 @@ public struct AccessibilityAutofillPopupView: View {
                 )
             }
         }
-        .animation(.spring(response: 0.28, dampingFraction: 0.86), value: config.showDetailPanel)
-        .animation(.spring(response: 0.28, dampingFraction: 0.86), value: config.showRightDetailPanel)
-        .animation(.easeOut(duration: 0.18), value: config.columnCount)
+        .animation(.spring(response: 0.22, dampingFraction: 0.88), value: config.showDetailPanel)
+        .animation(.spring(response: 0.22, dampingFraction: 0.88), value: config.showRightDetailPanel)
+        .animation(.spring(response: 0.22, dampingFraction: 0.88), value: selectedItem?.id)
+        .animation(.easeOut(duration: 0.16), value: config.columnCount)
     }
 
     @ViewBuilder
@@ -1642,9 +1693,10 @@ public struct AccessibilityAutofillPopupView: View {
     @ViewBuilder
     private func detailInspectorPane(for item: VaultItem?) -> some View {
         let _ = totpTick
-        if let item = item {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+        ZStack {
+            if let item = item {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
                     // Inspector Header
                     HStack(spacing: 11) {
                         FaviconView(urls: item.urls, title: item.title, itemType: item.type, size: 36)
@@ -1885,24 +1937,37 @@ public struct AccessibilityAutofillPopupView: View {
                 }
                 .padding(14)
             }
-            .background(Color.black.opacity(0.22))
-        } else {
-            VStack(spacing: 8) {
-                Spacer()
-                Image(systemName: "rectangle.and.text.magnifyingglass")
-                    .font(.system(size: 24, weight: .light))
-                    .foregroundColor(.white.opacity(0.35))
-                Text("Select a Credential")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.75))
-                Text("Click any card or press ↑↓ to inspect details.")
-                    .font(.system(size: 11))
-                    .foregroundColor(.white.opacity(0.45))
-                Spacer()
+            .id(item.id)
+            .transition(
+                .asymmetric(
+                    insertion: .opacity
+                        .combined(with: .offset(x: 16))
+                        .combined(with: .scale(scale: 0.985, anchor: .leading)),
+                    removal: .opacity
+                        .combined(with: .offset(x: -10))
+                )
+            )
+            } else {
+                VStack(spacing: 8) {
+                    Spacer()
+                    Image(systemName: "rectangle.and.text.magnifyingglass")
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundColor(.white.opacity(0.35))
+                    Text("Select a Credential")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.75))
+                    Text("Click any card or press ↑↓ to inspect details.")
+                        .font(.system(size: 11))
+                        .foregroundColor(.white.opacity(0.45))
+                    Spacer()
+                }
+                .transition(.opacity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black.opacity(0.22))
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(0.22))
+        .clipped()
+        .animation(.spring(response: 0.22, dampingFraction: 0.88), value: item?.id)
     }
 
     @ViewBuilder
@@ -2258,51 +2323,163 @@ public struct AccessibilityAutofillPopupView: View {
         }
     }
 
-    // MARK: - Glass Footer Bar
+    // MARK: - Floating Liquid Glass 2-Container Footer Dock
 
     private var footerBar: some View {
-        HStack {
-            if let toast = autofillService.toastMessage ?? copiedFeedback {
-                HStack(spacing: 5) {
+        HStack(spacing: 10) {
+            // Floating Liquid Glass Container 1: Shortcuts / Toast Status Pill
+            HStack(spacing: 5) {
+                if let toast = autofillService.toastMessage ?? copiedFeedback {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundColor(LiquidGlassTheme.emeraldAccent)
                     Text(toast)
                         .foregroundColor(LiquidGlassTheme.emeraldAccent)
+                } else {
+                    Text("↑↓ Select  ·  ↵ Fill  ·  Drag Edges  ·  Esc")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.84))
                 }
-                .font(.system(size: 10.5, weight: .semibold))
-            } else {
-                Text("↑↓ Select  ·  ↵ Fill  ·  Drag Edges to Resize  ·  Esc Close")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.75))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
             }
+            .font(.system(size: 10.5, weight: .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(
+                ZStack {
+                    Capsule()
+                        .fill(.ultraThinMaterial)
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(0.14),
+                                    Color.white.opacity(0.04)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                }
+            )
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.36),
+                                Color.white.opacity(0.09),
+                                Color.white.opacity(0.22)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.8
+                    )
+            )
+            .shadow(color: Color.black.opacity(0.32), radius: 8, x: 0, y: 3)
+            .animation(.easeOut(duration: 0.16), value: (autofillService.toastMessage ?? copiedFeedback) != nil)
 
-            Spacer()
+            Spacer(minLength: 4)
 
-            Button(action: {
+            // Floating Liquid Glass Container 2: Standalone Open Kloak Action Pill
+            LiquidGlassFloatingOpenButton {
+                let targetItemId = selectedItem?.id
                 autofillService.hidePanel()
+                VaultStore.shared.requestOpenCredential(id: targetItemId, preferLoginsTab: true)
+                NSApp.setActivationPolicy(.regular)
                 NSApp.activate(ignoringOtherApps: true)
-                if let w = NSApp.windows.first {
-                    w.makeKeyAndOrderFront(nil)
+                if let mainWin = WindowSizeManager.shared.mainWindow
+                    ?? WindowSizeManager.shared.currentWindow
+                    ?? NSApp.windows.first(where: {
+                        !($0 is NSPanel) &&
+                        $0.canBecomeMain &&
+                        $0.className != "_NSMenuBarExtraWindow" &&
+                        !$0.className.contains("StatusBar") &&
+                        !$0.className.contains("MenuBar")
+                    }) {
+                    if mainWin.isMiniaturized {
+                        mainWin.deminiaturize(nil)
+                    }
+                    mainWin.tabbingMode = .disallowed
+                    mainWin.makeKeyAndOrderFront(nil)
                 }
-            }) {
-                HStack(spacing: 3) {
-                    Text("Open Kloak")
-                    Image(systemName: "arrow.up.right")
-                }
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundColor(.white.opacity(0.92))
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background(Color.white.opacity(0.14))
-                .clipShape(Capsule())
             }
-            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.top, 8)
-        .padding(.bottom, 12)
+        .padding(.bottom, 14)
+    }
+}
+
+private struct LiquidGlassFloatingOpenButton: View {
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text("Open Kloak")
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 9.5, weight: .bold))
+            }
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundColor(.white.opacity(0.96))
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(
+                ZStack {
+                    Capsule()
+                        .fill(.ultraThinMaterial)
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    LiquidGlassTheme.primaryAccent.opacity(isHovered ? 0.34 : 0.22),
+                                    LiquidGlassTheme.purpleAccent.opacity(isHovered ? 0.26 : 0.16)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(isHovered ? 0.24 : 0.16),
+                                    Color.clear
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                }
+            )
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(isHovered ? 0.54 : 0.42),
+                                Color.white.opacity(0.14),
+                                LiquidGlassTheme.primaryAccent.opacity(0.45)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.85
+                    )
+            )
+            .shadow(color: Color.black.opacity(0.35), radius: 8, x: 0, y: 3)
+            .scaleEffect(isHovered ? 1.03 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: isHovered)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            isHovered = hovering
+        }
     }
 }

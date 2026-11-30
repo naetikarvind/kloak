@@ -22,6 +22,8 @@ public struct VaultMainView: View {
     @State private var requestedTwoFASubtype: TwoFASubtype? = nil
     @State private var isShowingNewItemSheet: Bool = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var preserveSelectionOnNextNavChange: Bool = false
+    @ObservedObject private var vaultStore = VaultStore.shared
     @ObservedObject private var updater = UpdaterService.shared
     @ObservedObject private var sessionMonitor = SessionMonitorService.shared
 
@@ -498,13 +500,24 @@ public struct VaultMainView: View {
             LogoService.shared.prefetchLogos(for: items)
             VaultStore.shared.sanitizeAllItemTitles()
             updater.checkForUpdates(userInitiated: false)
+            applyPendingDeepLinkIfNeeded()
+        }
+        .onChange(of: vaultStore.deepLinkRequest) { _, _ in
+            applyPendingDeepLinkIfNeeded()
         }
         .onChange(of: selection) { _, newSel in
             VaultStore.shared.recordUserActivity()
-            selectedItemId = nil
-            focus2FAOnItemId = nil
-            searchText = ""
-            triggerWindowResize(for: newSel, selectedId: nil, animated: true)
+            if preserveSelectionOnNextNavChange {
+                preserveSelectionOnNextNavChange = false
+                focus2FAOnItemId = nil
+                searchText = ""
+                triggerWindowResize(for: newSel, selectedId: selectedItemId, animated: true)
+            } else {
+                selectedItemId = nil
+                focus2FAOnItemId = nil
+                searchText = ""
+                triggerWindowResize(for: newSel, selectedId: nil, animated: true)
+            }
         }
         .onChange(of: selectedItemId) { oldId, newId in
             VaultStore.shared.recordUserActivity()
@@ -540,6 +553,33 @@ public struct VaultMainView: View {
         }
         .sheet(isPresented: $updater.showUpdateSheet) {
             UpdateSheet()
+        }
+    }
+
+    private func applyPendingDeepLinkIfNeeded() {
+        guard let req = vaultStore.deepLinkRequest else { return }
+        vaultStore.deepLinkRequest = nil
+        searchText = ""
+
+        let matchedItem = req.itemId.flatMap { targetId in items.first(where: { $0.id == targetId && !$0.trashed }) }
+        let targetSection: NavigationSection = {
+            if let item = matchedItem {
+                if item.type == .login {
+                    return .category(.login)
+                }
+                return .allItems
+            }
+            return req.preferLoginsTab ? .category(.login) : .allItems
+        }()
+
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+            if selection != targetSection {
+                preserveSelectionOnNextNavChange = true
+                selection = targetSection
+            }
+            if let item = matchedItem {
+                selectedItemId = item.id
+            }
         }
     }
 
