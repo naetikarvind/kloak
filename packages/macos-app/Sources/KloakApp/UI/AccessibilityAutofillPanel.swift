@@ -1358,8 +1358,6 @@ public struct AccessibilityAutofillPopupView: View {
 
     @ViewBuilder
     private func credentialListScrollView(columnCount: Int, cardExpansion: CGFloat) -> some View {
-        let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 9, alignment: .top), count: max(1, columnCount))
-
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
@@ -1380,17 +1378,13 @@ public struct AccessibilityAutofillPopupView: View {
                             }
                             .padding(.horizontal, 4)
 
-                            LazyVGrid(columns: gridColumns, spacing: 8) {
-                                ForEach(suggestions) { item in
-                                    autofillItemCard(
-                                        item,
-                                        isHighlighted: true,
-                                        isSelected: item.id == selectedId,
-                                        expansion: cardExpansion
-                                    )
-                                    .id(item.id)
-                                }
-                            }
+                            credentialGridSection(
+                                items: suggestions,
+                                columnCount: columnCount,
+                                selectedId: selectedId,
+                                isHighlighted: true,
+                                cardExpansion: cardExpansion
+                            )
                         }
                     }
 
@@ -1407,17 +1401,13 @@ public struct AccessibilityAutofillPopupView: View {
                             .padding(.horizontal, 4)
                             .padding(.top, suggestions.isEmpty ? 0 : 4)
 
-                            LazyVGrid(columns: gridColumns, spacing: 8) {
-                                ForEach(others) { item in
-                                    autofillItemCard(
-                                        item,
-                                        isHighlighted: false,
-                                        isSelected: item.id == selectedId,
-                                        expansion: cardExpansion
-                                    )
-                                    .id(item.id)
-                                }
-                            }
+                            credentialGridSection(
+                                items: others,
+                                columnCount: columnCount,
+                                selectedId: selectedId,
+                                isHighlighted: false,
+                                cardExpansion: cardExpansion
+                            )
                         }
                     }
 
@@ -1433,6 +1423,56 @@ public struct AccessibilityAutofillPopupView: View {
                 if ordered.indices.contains(newIdx) {
                     withAnimation(.easeOut(duration: 0.14)) {
                         proxy.scrollTo(ordered[newIdx].id, anchor: .center)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func credentialGridSection(
+        items: [VaultItem],
+        columnCount: Int,
+        selectedId: String?,
+        isHighlighted: Bool,
+        cardExpansion: CGFloat
+    ) -> some View {
+        let cols = max(1, columnCount)
+        if cols == 1 {
+            LazyVStack(spacing: 8) {
+                ForEach(items) { item in
+                    autofillItemCard(
+                        item,
+                        isHighlighted: isHighlighted,
+                        isSelected: item.id == selectedId,
+                        expansion: cardExpansion
+                    )
+                    .id(item.id)
+                }
+            }
+        } else {
+            let rows: [[VaultItem]] = stride(from: 0, to: items.count, by: cols).map { start in
+                Array(items[start..<min(start + cols, items.count)])
+            }
+            Grid(alignment: .topLeading, horizontalSpacing: 9, verticalSpacing: 8) {
+                ForEach(rows, id: \.first!.id) { rowItems in
+                    GridRow(alignment: .top) {
+                        ForEach(rowItems) { item in
+                            autofillItemCard(
+                                item,
+                                isHighlighted: isHighlighted,
+                                isSelected: item.id == selectedId,
+                                expansion: cardExpansion
+                            )
+                            .id(item.id)
+                        }
+                        if rowItems.count < cols {
+                            ForEach(0..<(cols - rowItems.count), id: \.self) { _ in
+                                Color.clear
+                                    .frame(maxWidth: .infinity)
+                                    .gridCellUnsizedAxes([.vertical])
+                            }
+                        }
                     }
                 }
             }
@@ -1536,7 +1576,7 @@ public struct AccessibilityAutofillPopupView: View {
                     let isRevealed = revealedPasswords.contains(item.id)
                     bentoCompartmentRow(
                         label: "PASS",
-                        value: isRevealed ? pass : "••••••••••••",
+                        value: isRevealed ? pass : "••••••••",
                         isMono: true,
                         expansion: expansion,
                         revealAction: {
@@ -1591,6 +1631,7 @@ public struct AccessibilityAutofillPopupView: View {
         }
         .padding(.horizontal, horizontalPadding)
         .padding(.vertical, verticalPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(
             RoundedRectangle(cornerRadius: 16 + (expansion * 2), style: .continuous)
                 .fill(
@@ -1643,7 +1684,8 @@ public struct AccessibilityAutofillPopupView: View {
                     : .system(size: 11.5 + (expansion * 0.8)))
                 .foregroundColor(.white)
                 .lineLimit(1)
-                .truncationMode(.middle)
+                .minimumScaleFactor((revealAction != nil && !isRevealed) ? 0.75 : 1.0)
+                .truncationMode((revealAction != nil && !isRevealed) ? .tail : .middle)
 
             Spacer()
 
@@ -1912,7 +1954,7 @@ public struct AccessibilityAutofillPopupView: View {
                             detailFieldRow(
                                 icon: "key.fill",
                                 label: "PASSWORD",
-                                value: isRevealed ? pass : "••••••••••••",
+                                value: isRevealed ? pass : "••••••••",
                                 isMono: true,
                                 badgeText: strength.label,
                                 badgeColor: strength.color,
@@ -2593,8 +2635,8 @@ public struct AccessibilityAutofillPopupView: View {
     private func footerBar(panelWidth: CGFloat) -> some View {
         let isCompact = panelWidth < 430
         let shortcutText = isCompact
-            ? "↑↓ Select · ␣ Details · ↵ Fill"
-            : "↑↓ Select  ·  ␣ Details  ·  ↵ Fill  ·  Esc"
+            ? "↑↓ Select · Space Details · ↵ Fill"
+            : "↑↓ Select  ·  Space Details  ·  ↵ Fill  ·  Esc"
 
         ZStack(alignment: .bottom) {
             LinearGradient(
@@ -2620,7 +2662,7 @@ public struct AccessibilityAutofillPopupView: View {
                                 .foregroundColor(LiquidGlassTheme.emeraldAccent)
                         } else {
                             Text(shortcutText)
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .font(.system(size: 10.5, weight: .medium))
                                 .foregroundColor(.white.opacity(0.92))
                         }
                     }
