@@ -2500,16 +2500,52 @@
     pill.style.transform = `translateY(${Math.round(topOffset)}px)`;
     pill.style.opacity = "1";
   }
-  document.getElementById("detail-pane")?.addEventListener("mousemove", (evt) => {
-    const card = evt.target?.closest(
-      ".card, .settings-card, .io-provider-card, .gen-main-card, .io-export-card"
-    );
+  var SPOTLIGHT_CARD_SELECTOR = ".card, .settings-card, .io-provider-card, .gen-main-card, .io-export-card";
+  var activeSpotlightCard = null;
+  function clearSpotlight(card = activeSpotlightCard) {
+    if (!card) return;
+    card.classList.remove("spotlight-active");
+    card.style.removeProperty("--mx");
+    card.style.removeProperty("--my");
+    if (card === activeSpotlightCard) {
+      activeSpotlightCard = null;
+    }
+  }
+  function handleSpotlightMove(evt) {
+    const detailPane = document.getElementById("detail-pane");
+    const target = evt.target;
+    const card = target && detailPane?.contains(target) ? target.closest(SPOTLIGHT_CARD_SELECTOR) : null;
+    if (activeSpotlightCard && (!activeSpotlightCard.isConnected || activeSpotlightCard !== card)) {
+      clearSpotlight(activeSpotlightCard);
+    }
     if (!card) return;
     const rect = card.getBoundingClientRect();
     card.style.setProperty("--mx", `${Math.round(evt.clientX - rect.left)}px`);
     card.style.setProperty("--my", `${Math.round(evt.clientY - rect.top)}px`);
+    card.classList.add("spotlight-active");
+    activeSpotlightCard = card;
+  }
+  var detailPaneEl = document.getElementById("detail-pane");
+  document.addEventListener("pointermove", handleSpotlightMove, { passive: true });
+  document.addEventListener("mousemove", handleSpotlightMove, { passive: true });
+  detailPaneEl?.addEventListener("pointerleave", () => clearSpotlight());
+  detailPaneEl?.addEventListener("mouseleave", () => clearSpotlight());
+  detailPaneEl?.addEventListener("scroll", () => clearSpotlight(), { passive: true });
+  document.addEventListener("pointerout", (evt) => {
+    if (!evt.relatedTarget) clearSpotlight();
+  });
+  document.addEventListener("mouseout", (evt) => {
+    if (!evt.relatedTarget) clearSpotlight();
+  });
+  document.addEventListener("pointerleave", () => clearSpotlight());
+  document.addEventListener("mouseleave", () => clearSpotlight());
+  document.documentElement.addEventListener("mouseleave", () => clearSpotlight());
+  window.addEventListener("blur", () => clearSpotlight());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearSpotlight();
   });
   function setWorkspaceMode(mode) {
+    clearSpotlight();
     const prevWorkspace = activeWorkspace;
     activeWorkspace = mode;
     isGeneratorOpen = mode === "generator";

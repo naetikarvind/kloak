@@ -256,5 +256,29 @@ describe('Kloak IPC Daemon Protocol', () => {
     assert.strictEqual(contentSource.includes('2FA OTP'), false);
     assert.ok(contentSource.includes('2FA Code'));
   });
+
+  it('clears extension popup card spotlight highlight on cursor exit and window blur', () => {
+    const popupTsPath = path.resolve(__dirname, '../../browser-extension/src/popup.ts');
+    const popupHtmlPath = path.resolve(__dirname, '../../browser-extension/popup/popup.html');
+    const popupTs = fs.readFileSync(popupTsPath, 'utf-8');
+    const popupHtml = fs.readFileSync(popupHtmlPath, 'utf-8');
+
+    assert.ok(popupTs.includes('clearSpotlight'));
+    assert.ok(popupTs.includes("classList.add('spotlight-active')"));
+    assert.ok(popupTs.includes("classList.remove('spotlight-active')"));
+    assert.ok(popupTs.includes("removeProperty('--mx')"));
+    assert.ok(popupTs.includes("removeProperty('--my')"));
+    assert.ok(popupTs.includes('pointerleave'));
+    assert.ok(popupTs.includes('mouseleave'));
+    assert.ok(popupTs.includes("window.addEventListener('blur'"));
+
+    assert.ok(popupHtml.includes('.card.spotlight-active'));
+    assert.ok(popupHtml.includes('.gen-main-card.spotlight-active'));
+    assert.ok(popupHtml.includes('.io-provider-card.spotlight-active'));
+    assert.ok(popupHtml.includes('.io-export-card.spotlight-active'));
+    assert.ok(popupHtml.includes('.settings-card.spotlight-active'));
+    assert.strictEqual(popupHtml.includes('var(--mx, 50%)'), false);
+    assert.strictEqual(popupHtml.includes('var(--my, 0%)'), false);
+  });
 });
 
