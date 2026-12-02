@@ -1,8 +1,11 @@
 import SwiftUI
 import AppKit
+import Combine
 
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var userActivityEventMonitor: Any? = nil
+    private var statusItem: NSStatusItem? = nil
+    private var vaultStatusCancellable: AnyCancellable? = nil
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -17,6 +20,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Start system-wide accessibility autofill service & hotkey monitor
         AccessibilityAutofillService.shared.start()
+        setupStatusBarItem()
 
         // Relay remote autofill requests triggered by external clients through KloakHelper
         DistributedNotificationCenter.default().addObserver(
@@ -75,11 +79,54 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             self.sanitizeTabOverview()
-            if let window = NSApp.windows.first {
+            if let window = NSApp.windows.first(where: {
+                !($0 is NSPanel) &&
+                $0.canBecomeMain &&
+                !$0.className.contains("StatusBar") &&
+                !$0.className.contains("MenuBar")
+            }) {
                 window.tabbingMode = .disallowed
                 window.makeKeyAndOrderFront(nil)
             }
         }
+    }
+
+    @MainActor
+    private func setupStatusBarItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = item.button {
+            button.image = KloakLogoView.menuBarTemplateImage(isUnlocked: VaultStore.shared.isUnlocked)
+            button.toolTip = "Kloak Quick Autofill"
+            button.setAccessibilityLabel("Kloak")
+            button.target = self
+            button.action = #selector(handleStatusItemClick(_:))
+            button.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        }
+        self.statusItem = item
+
+        AccessibilityAutofillService.shared.menuBarAnchorProvider = { [weak self] in
+            MainActor.assumeIsolated {
+                self?.menuBarButtonScreenRect()
+            }
+        }
+
+        self.vaultStatusCancellable = VaultStore.shared.$isUnlocked
+            .receive(on: RunLoop.main)
+            .sink { [weak self] isUnlocked in
+                self?.statusItem?.button?.image = KloakLogoView.menuBarTemplateImage(isUnlocked: isUnlocked)
+            }
+    }
+
+    @MainActor
+    private func menuBarButtonScreenRect() -> NSRect? {
+        guard let button = statusItem?.button, let buttonWindow = button.window else { return nil }
+        let rectInWindow = button.convert(button.bounds, to: nil)
+        return buttonWindow.convertToScreen(rectInWindow)
+    }
+
+    @MainActor
+    @objc private func handleStatusItemClick(_ sender: Any?) {
+        AccessibilityAutofillService.shared.toggleFromMenuBar(anchorRect: menuBarButtonScreenRect())
     }
 
     private func sanitizeTabOverview() {
@@ -118,7 +165,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag {
-            if let window = sender.windows.first(where: { $0.canBecomeKey }) ?? sender.windows.first {
+            let mainCandidates = sender.windows.filter {
+                !($0 is NSPanel) &&
+                $0.canBecomeMain &&
+                !$0.className.contains("StatusBar") &&
+                !$0.className.contains("MenuBar")
+            }
+            if let window = mainCandidates.first(where: { $0.canBecomeKey }) ?? mainCandidates.first {
                 window.tabbingMode = .disallowed
                 window.makeKeyAndOrderFront(nil)
             }
@@ -285,14 +338,6 @@ public struct KloakApp: App {
                 .keyboardShortcut("z", modifiers: [.command, .shift])
             }
         }
-
-        MenuBarExtra {
-            MenuBarView(vaultStore: vaultStore)
-        } label: {
-            Image(nsImage: KloakLogoView.menuBarTemplateImage(isUnlocked: vaultStore.isUnlocked))
-                .accessibilityLabel("Kloak")
-        }
-        .menuBarExtraStyle(.window)
     }
 }
 

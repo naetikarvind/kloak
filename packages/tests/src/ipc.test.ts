@@ -231,6 +231,20 @@ describe('Kloak IPC Daemon Protocol', () => {
     assert.ok(panelSource.includes('openKloakToSelectedCredential(preferLoginsTab: false)'));
     assert.ok(panelSource.includes('openKloakToSelectedCredential(preferLoginsTab: true)'));
     assert.ok(panelSource.includes('requestOpenCredential(id: targetItemId, preferLoginsTab: preferLoginsTab)'));
+    assert.ok(panelSource.includes('centerAtAnchor'));
+
+    const appPath = path.resolve(__dirname, '../../macos-app/Sources/KloakApp/KloakApp.swift');
+    const appSource = fs.readFileSync(appPath, 'utf-8');
+    assert.ok(appSource.includes('NSStatusBar.system.statusItem'));
+    assert.ok(appSource.includes('toggleFromMenuBar'));
+    assert.ok(appSource.includes('menuBarAnchorProvider'));
+    assert.strictEqual(appSource.includes('MenuBarExtra'), false);
+
+    const autofillSvcPath = path.resolve(__dirname, '../../macos-app/Sources/KloakApp/Services/AccessibilityAutofillService.swift');
+    const autofillSvcSource = fs.readFileSync(autofillSvcPath, 'utf-8');
+    assert.ok(autofillSvcSource.includes('toggleFromMenuBar'));
+    assert.ok(autofillSvcSource.includes('isClickOnMenuBarButton'));
+    assert.ok(autofillSvcSource.includes('anchorOverride'));
 
     const vaultStorePath = path.resolve(__dirname, '../../macos-app/Sources/KloakApp/Services/VaultStore.swift');
     const vaultStoreSource = fs.readFileSync(vaultStorePath, 'utf-8');

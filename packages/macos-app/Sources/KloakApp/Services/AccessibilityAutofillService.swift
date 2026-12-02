@@ -31,6 +31,8 @@ public final class AccessibilityAutofillService: ObservableObject, @unchecked Se
     private var globalEventMonitor: Any? = nil
     private var localEventMonitor: Any? = nil
     private var mouseClickMonitor: Any? = nil
+    private var localClickOutsideMonitor: Any? = nil
+    public var menuBarAnchorProvider: (() -> NSRect?)? = nil
 
     // Carbon Global HotKey
     private var carbonHotKeyRef: EventHotKeyRef?
@@ -308,9 +310,18 @@ public final class AccessibilityAutofillService: ObservableObject, @unchecked Se
 
     // MARK: - Trigger Autofill
 
-    public func toggleAutofill() {
+    public func toggleFromMenuBar(anchorRect: NSRect? = nil) {
+        let resolvedAnchor = anchorRect ?? menuBarAnchorProvider?()
+        toggleAutofill(anchorOverride: resolvedAnchor, centerAtAnchor: true, debounceSeconds: 0.2)
+    }
+
+    public func toggleAutofill(
+        anchorOverride: NSRect? = nil,
+        centerAtAnchor: Bool = false,
+        debounceSeconds: TimeInterval = 0.25
+    ) {
         let now = Date()
-        guard now.timeIntervalSince(lastTriggerTime) > 0.25 else { return }
+        guard now.timeIntervalSince(lastTriggerTime) > debounceSeconds else { return }
         lastTriggerTime = now
 
         Task { @MainActor [weak self] in
@@ -326,12 +337,16 @@ public final class AccessibilityAutofillService: ObservableObject, @unchecked Se
                     NSLog("[Kloak] toggleAutofill: stale isPanelVisible — resetting to false before trigger")
                     self.isPanelVisible = false
                 }
-                self.triggerAutofill()
+                self.triggerAutofill(anchorOverride: anchorOverride, centerAtAnchor: centerAtAnchor)
             }
         }
     }
 
-    public func triggerAutofill(preferredApp: NSRunningApplication? = nil) {
+    public func triggerAutofill(
+        preferredApp: NSRunningApplication? = nil,
+        anchorOverride: NSRect? = nil,
+        centerAtAnchor: Bool = false
+    ) {
         checkAccessibilityPermission()
 
         let trusted = Self.isProcessTrusted()
@@ -365,7 +380,7 @@ public final class AccessibilityAutofillService: ObservableObject, @unchecked Se
         self.currentContext = context
 
         // 3. Inspect Focused Accessibility Element Coordinates (BEFORE showing key NSPanel)
-        var targetRect: NSRect? = nil
+        var targetRect: NSRect? = anchorOverride
         var fieldRole: String? = nil
 
         if let app = targetApp, Self.isProcessTrusted() {
@@ -385,27 +400,29 @@ public final class AccessibilityAutofillService: ObservableObject, @unchecked Se
                     fieldRole = r
                 }
 
-                // Extract Position & Size
-                var posRef: CFTypeRef?
-                var sizeRef: CFTypeRef?
-                var point = CGPoint.zero
-                var size = CGSize.zero
+                // Extract Position & Size only when not explicitly anchored (e.g. menu bar button)
+                if anchorOverride == nil {
+                    var posRef: CFTypeRef?
+                    var sizeRef: CFTypeRef?
+                    var point = CGPoint.zero
+                    var size = CGSize.zero
 
-                if AXUIElementCopyAttributeValue(focusedElement, kAXPositionAttribute as CFString, &posRef) == .success,
-                   let pRef = posRef, AXValueGetType(pRef as! AXValue) == .cgPoint {
-                    AXValueGetValue(pRef as! AXValue, .cgPoint, &point)
-                }
+                    if AXUIElementCopyAttributeValue(focusedElement, kAXPositionAttribute as CFString, &posRef) == .success,
+                       let pRef = posRef, AXValueGetType(pRef as! AXValue) == .cgPoint {
+                        AXValueGetValue(pRef as! AXValue, .cgPoint, &point)
+                    }
 
-                if AXUIElementCopyAttributeValue(focusedElement, kAXSizeAttribute as CFString, &sizeRef) == .success,
-                   let sRef = sizeRef, AXValueGetType(sRef as! AXValue) == .cgSize {
-                    AXValueGetValue(sRef as! AXValue, .cgSize, &size)
-                }
+                    if AXUIElementCopyAttributeValue(focusedElement, kAXSizeAttribute as CFString, &sizeRef) == .success,
+                       let sRef = sizeRef, AXValueGetType(sRef as! AXValue) == .cgSize {
+                        AXValueGetValue(sRef as! AXValue, .cgSize, &size)
+                    }
 
-                if size.width > 0 && size.height > 0 {
-                    // Convert AX top-left coordinates to Cocoa screen bottom-left coordinates
-                    let primaryHeight = NSScreen.screens.first?.frame.height ?? 1080
-                    let cocoaY = primaryHeight - point.y - size.height
-                    targetRect = NSRect(x: point.x, y: cocoaY, width: size.width, height: size.height)
+                    if size.width > 0 && size.height > 0 {
+                        // Convert AX top-left coordinates to Cocoa screen bottom-left coordinates
+                        let primaryHeight = NSScreen.screens.first?.frame.height ?? 1080
+                        let cocoaY = primaryHeight - point.y - size.height
+                        targetRect = NSRect(x: point.x, y: cocoaY, width: size.width, height: size.height)
+                    }
                 }
             }
         }
@@ -414,6 +431,7 @@ public final class AccessibilityAutofillService: ObservableObject, @unchecked Se
 
         // 4. Populate smart suggestions on MainActor BEFORE presenting panel so height & cards render immediately
         let resolvedRect = targetRect
+        let shouldCenterAtAnchor = centerAtAnchor && resolvedRect != nil
         let appDisplayName = targetApp?.localizedName ?? context.appName
         Task { @MainActor [weak self] in
             guard let self = self else { return }
@@ -421,7 +439,11 @@ public final class AccessibilityAutofillService: ObservableObject, @unchecked Se
             let matches = ActiveContextService.shared.findSmartSuggestions(in: items, context: context)
             self.smartSuggestions = matches
             self.panelSessionId = UUID()
-            AccessibilityAutofillPanelManager.shared.show(anchoredTo: resolvedRect, targetAppName: appDisplayName)
+            AccessibilityAutofillPanelManager.shared.show(
+                anchoredTo: resolvedRect,
+                targetAppName: appDisplayName,
+                centerAtAnchor: shouldCenterAtAnchor
+            )
             self.isPanelVisible = true
             self.startClickOutsideMonitor()
         }
@@ -436,13 +458,29 @@ public final class AccessibilityAutofillService: ObservableObject, @unchecked Se
             NSEvent.removeMonitor(m)
             mouseClickMonitor = nil
         }
+        if let m = localClickOutsideMonitor {
+            NSEvent.removeMonitor(m)
+            localClickOutsideMonitor = nil
+        }
+    }
+
+    private func isClickOnMenuBarButton(at point: NSPoint) -> Bool {
+        if let rect = menuBarAnchorProvider?(), NSPointInRect(point, rect) {
+            return true
+        }
+        return false
     }
 
     private func startClickOutsideMonitor() {
         if let m = mouseClickMonitor { NSEvent.removeMonitor(m) }
+        if let m = localClickOutsideMonitor { NSEvent.removeMonitor(m) }
+
         mouseClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             guard let self = self, self.isPanelVisible else { return }
             let mouseLoc = NSEvent.mouseLocation
+            if self.isClickOnMenuBarButton(at: mouseLoc) {
+                return
+            }
             DispatchQueue.main.async {
                 if let panel = AccessibilityAutofillPanelManager.shared.panel {
                     if !NSPointInRect(mouseLoc, panel.frame) {
@@ -450,6 +488,23 @@ public final class AccessibilityAutofillService: ObservableObject, @unchecked Se
                     }
                 }
             }
+        }
+
+        localClickOutsideMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            guard let self = self, self.isPanelVisible else { return event }
+            let mouseLoc = NSEvent.mouseLocation
+            let eventWindowNumber = event.windowNumber
+            if self.isClickOnMenuBarButton(at: mouseLoc) {
+                return event
+            }
+            DispatchQueue.main.async {
+                if let panel = AccessibilityAutofillPanelManager.shared.panel,
+                   eventWindowNumber != panel.windowNumber,
+                   !NSPointInRect(mouseLoc, panel.frame) {
+                    self.hidePanel()
+                }
+            }
+            return event
         }
     }
 

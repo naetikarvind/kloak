@@ -173,6 +173,7 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
     public var onOpenKloakAllItems: (() -> Void)?
 
     private var currentAnchorRect: NSRect? = nil
+    private var centerAtAnchor: Bool = false
     private var autoWidenedForSplit: Bool = false
     private var dragStartHadDetailPanel: Bool = false
     private var preSplitWidth: CGFloat = QuickAutofillLayoutMetrics.defaultWidth
@@ -231,8 +232,9 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         p.invalidateShadow()
     }
 
-    public func show(anchoredTo rect: NSRect?, targetAppName: String) {
+    public func show(anchoredTo rect: NSRect?, targetAppName: String, centerAtAnchor: Bool = false) {
         self.currentAnchorRect = rect
+        self.centerAtAnchor = centerAtAnchor
         self.isNavigatedInList = false
         self.currentSearchIsEmpty = true
         let initialSize = resolvedInitialSize(for: rect)
@@ -556,10 +558,12 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         let screenFrame = screen.visibleFrame
 
         if let rect = targetRect {
-            var x = rect.origin.x
-            var y = rect.origin.y - activeSize.height - 8
+            var x = centerAtAnchor ? (rect.midX - (activeSize.width / 2)) : rect.origin.x
+            var y = rect.origin.y - activeSize.height - (centerAtAnchor ? 6 : 8)
 
-            if y < screenFrame.minY + 8 {
+            if centerAtAnchor {
+                y = min(y, screenFrame.maxY - activeSize.height - 6)
+            } else if y < screenFrame.minY + 8 {
                 let aboveY = rect.origin.y + rect.height + 8
                 if aboveY + activeSize.height <= screenFrame.maxY - 8 {
                     y = aboveY
@@ -568,8 +572,9 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
                 }
             }
 
+            let topPadding: CGFloat = centerAtAnchor ? 6 : 12
             x = min(max(x, screenFrame.minX + 12), screenFrame.maxX - activeSize.width - 12)
-            y = min(max(y, screenFrame.minY + 12), screenFrame.maxY - activeSize.height - 12)
+            y = min(max(y, screenFrame.minY + 12), screenFrame.maxY - activeSize.height - topPadding)
 
             return NSRect(x: x, y: y, width: activeSize.width, height: activeSize.height)
         } else {
