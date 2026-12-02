@@ -276,7 +276,9 @@ public final class SessionMonitorService: ObservableObject {
         // do not fabricate phantom tracked sessions for unopened vault items.
         for idx in trackedSessions.indices {
             let sid = trackedSessions[idx].id
-            guard let itemId = trackedSessions[idx].itemId ?? sid.split(separator: ":").last.map(String.init),
+            let parts = sid.split(separator: ":").map(String.init)
+            let parsedItemId = parts.count >= 2 ? parts[1] : parts.last
+            guard let itemId = trackedSessions[idx].itemId ?? parsedItemId,
                   let item = store.items.first(where: { $0.id == itemId && !$0.trashed }) else {
                 continue
             }
@@ -322,11 +324,22 @@ public final class SessionMonitorService: ObservableObject {
         let existing = existingIdx.map { trackedSessions[$0] }
         let policy = matchedItem?.sessionPolicy
 
+        let canReuseExistingExpiry: Bool = {
+            guard status != .expired,
+                  existing?.status != .expired,
+                  existing?.status != .revoked,
+                  let prevExp = existing?.expiresAt,
+                  let prevDate = iso.date(from: prevExp) else {
+                return false
+            }
+            return prevDate > now
+        }()
+
         var effectiveExpires = expiresAt
         if effectiveExpires == nil, let ttl = ttlSeconds, ttl > 0 {
             effectiveExpires = iso.string(from: now.addingTimeInterval(Double(ttl)))
-        } else if effectiveExpires == nil, status != .expired, let prevExp = existing?.expiresAt {
-            effectiveExpires = prevExp
+        } else if effectiveExpires == nil, canReuseExistingExpiry {
+            effectiveExpires = existing?.expiresAt
         } else if effectiveExpires == nil, status != .expired, let pTtl = policy?.sessionTtlMinutes, pTtl > 0 {
             effectiveExpires = iso.string(from: now.addingTimeInterval(Double(pTtl * 60)))
         }
@@ -439,15 +452,21 @@ public final class SessionMonitorService: ObservableObject {
     }
 
     @discardableResult
-    public func syncActiveTabs(activeDomains: [String]) -> Int {
+    public func syncActiveTabs(activeDomains: [String], activeSessionIds: [String]? = nil) -> Int {
         let normalizedDomains = Set(
             activeDomains
                 .map { Self.normalizeDomainHost($0) }
                 .filter { !$0.isEmpty }
         )
+        let activeIdSet = activeSessionIds.map { Set($0) }
 
         let before = trackedSessions.count
         trackedSessions.removeAll { session in
+            if let ids = activeIdSet,
+               session.id.range(of: ":tab-\\d+$", options: .regularExpression) != nil,
+               !ids.contains(session.id) {
+                return true
+            }
             let host = Self.normalizeDomainHost(session.domain)
             guard !host.isEmpty else { return true }
             return !normalizedDomains.contains(host)

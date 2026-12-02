@@ -526,7 +526,10 @@ export class IpcSocketServer {
         return { dismissed: this.vaultManager.sessions.dismissAlert(params.alertId || '') };
 
       case 'session.syncActiveTabs':
-        return this.vaultManager.sessions.syncActiveTabs(Array.isArray(params.activeDomains) ? params.activeDomains : []);
+        return this.vaultManager.sessions.syncActiveTabs(
+          Array.isArray(params.activeDomains) ? params.activeDomains : [],
+          Array.isArray(params.activeSessionIds) ? params.activeSessionIds : undefined
+        );
 
       case 'session.remove':
         return { removed: this.vaultManager.sessions.removeSession(params.sessionId || '') };

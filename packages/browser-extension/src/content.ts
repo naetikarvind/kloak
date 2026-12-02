@@ -6,7 +6,7 @@
 
 import { renderFavicon } from './favicon-service';
 import { evaluateCredentialRisk, renderCircumferenceSvg } from './risk-assessment';
-import { extractDomainHost, isLoginPageUrl, isLogoutPageUrl, shouldSuppressSessionAlert, tryExtractJwtExpMs } from './session-guardian';
+import { domainsMatch, extractDomainHost, isLoginPageUrl, isLogoutPageUrl, shouldSuppressSessionAlert, tryExtractJwtExpMs } from './session-guardian';
 
 interface FormContext {
   form: HTMLFormElement | null;
@@ -2898,6 +2898,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     sendResponse({ success: true });
   } else if (message.type === 'SESSION_STATUS_ALERT') {
+    const currentDomain = extractDomainHost(window.location.href);
+    const alertDomain = message.session?.domain || message.alert?.domain || '';
+    if (alertDomain && currentDomain && !domainsMatch(currentDomain, alertDomain)) {
+      sendResponse({ success: true, ignored: true });
+      return;
+    }
     if (isCurrentlySigningIn()) {
       dismissSessionAlertBar();
     } else {
@@ -2911,7 +2917,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
     }
     sendResponse({ success: true });
+  } else if (message.type === 'SESSION_DISMISS_ALERT') {
+    const currentDomain = extractDomainHost(window.location.href);
+    const matchesDomain =
+      !message.domain || !currentDomain || domainsMatch(currentDomain, message.domain);
+    const matchesSession = !message.sessionId || message.sessionId === activeSessionId;
+    const matchesShared =
+      !message.sharedDedupKey || message.sharedDedupKey === activeSharedDedupKey;
+    if (matchesDomain && matchesSession && matchesShared) {
+      dismissSessionAlertBar();
+    }
+    sendResponse({ success: true });
   } else if (message.type === 'SESSION_RENEWED') {
+    const currentDomain = extractDomainHost(window.location.href);
+    const renewedDomain = message.session?.domain || '';
+    if (renewedDomain && currentDomain && !domainsMatch(currentDomain, renewedDomain)) {
+      sendResponse({ success: true, ignored: true });
+      return;
+    }
     dismissSessionAlertBar();
     markSiteAuthenticated();
     dispatchWebAppSessionUpdate('kloak:session-renewed', {
@@ -2999,6 +3022,8 @@ const SESSION_BAR_STYLES = `
 `;
 
 let activeSessionBar: HTMLElement | null = null;
+let activeSessionId: string | null = null;
+let activeSharedDedupKey: string | null = null;
 let sessionCountdownTimer: number | null = null;
 
 function dispatchWebAppSessionUpdate(eventName: string, detail: Record<string, any>) {
@@ -3094,10 +3119,12 @@ function markSiteAuthenticated() {
     sessionStorage.removeItem(`kloak_login_pending_${domain}`);
     sessionStorage.setItem(`kloak_site_authed_${domain}`, '1');
   } catch {}
+  dismissSessionAlertBar();
   chrome.runtime.sendMessage({
     type: 'REPORT_WEBAPP_SESSION',
     url: window.location.href,
     domain,
+    signalScope: 'tab',
     status: 'active',
     source: 'item_timer',
   }, () => {});
@@ -3172,6 +3199,8 @@ function dismissSessionAlertBar() {
     activeSessionBar.remove();
     activeSessionBar = null;
   }
+  activeSessionId = null;
+  activeSharedDedupKey = null;
 }
 
 function showSessionAlertBar(alert: any, session: any) {
@@ -3184,6 +3213,8 @@ function showSessionAlertBar(alert: any, session: any) {
 
   dismissSessionAlertBar();
   savePageFormDraft();
+  activeSessionId = session?.id || alert?.sessionId || null;
+  activeSharedDedupKey = alert?.sharedDedupKey || null;
 
   const isExpired = alert.severity === 'expired' || alert.severity === 'security_revoked';
   const bar = document.createElement('div');
@@ -3284,6 +3315,7 @@ function scanPageTokenAndMetaSignals() {
           type: 'REPORT_WEBAPP_SESSION',
           url: window.location.href,
           domain,
+          signalScope: 'tab',
           status: parsedMs <= Date.now() ? 'expired' : 'active',
           source: 'webapp_hook',
           expiresAt: new Date(parsedMs).toISOString(),
@@ -3296,13 +3328,19 @@ function scanPageTokenAndMetaSignals() {
   try {
     const jwtKeys = ['access_token', 'id_token', 'token', 'auth_token', 'jwt'];
     let earliestExp: number | null = null;
-    for (const store of [window.localStorage, window.sessionStorage]) {
+    let earliestScope: 'tab' | 'store' = 'store';
+    const sources: { store: Storage | undefined; scope: 'tab' | 'store' }[] = [
+      { store: window.sessionStorage, scope: 'tab' },
+      { store: window.localStorage, scope: 'store' },
+    ];
+    for (const { store, scope } of sources) {
       for (const k of jwtKeys) {
         const val = store?.getItem(k);
         if (!val) continue;
         const expMs = tryExtractJwtExpMs(val);
         if (expMs && (!earliestExp || expMs < earliestExp)) {
           earliestExp = expMs;
+          earliestScope = scope;
         }
       }
     }
@@ -3311,6 +3349,7 @@ function scanPageTokenAndMetaSignals() {
         type: 'REPORT_WEBAPP_SESSION',
         url: window.location.href,
         domain,
+        signalScope: earliestScope,
         status: earliestExp <= Date.now() ? 'expired' : 'active',
         source: 'jwt_claim',
         authMechanism: 'oauth2_oidc',
@@ -3339,6 +3378,7 @@ function checkLoginRedirectOrExpiredPage() {
       type: 'REPORT_WEBAPP_SESSION',
       url: window.location.href,
       domain,
+      signalScope: 'tab',
       status: 'expired',
       source: 'login_redirect',
     }, (res) => {
@@ -3364,6 +3404,7 @@ function initWebAppSessionMonitor() {
       url: window.location.href,
       domain: extractDomainHost(window.location.href),
       appTitle: detail.appName || document.title,
+      signalScope: 'tab',
       status: detail.state === 'expired' ? 'expired' : (detail.state === 'expiring' ? 'expiring_soon' : 'active'),
       source: detail.source || 'webapp_hook',
       authMechanism: detail.authMechanism || 'oauth2_oidc',
@@ -3381,6 +3422,7 @@ function initWebAppSessionMonitor() {
       url: window.location.href,
       domain: extractDomainHost(window.location.href),
       appTitle: d.appName || document.title,
+      signalScope: 'tab',
       status: d.state === 'expired' ? 'expired' : (d.state === 'expiring' ? 'expiring_soon' : 'active'),
       source: d.signalSource || 'webapp_hook',
       authMechanism: d.authMechanism,

@@ -439,7 +439,18 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
       Object,
     });
 
-    const { isAuthSessionCookie, isLoginPageUrl, isLogoutPageUrl, isExactHostMatch, domainsMatch, shouldSuppressSessionAlert } = mod.exports;
+    const {
+      isAuthSessionCookie,
+      isLoginPageUrl,
+      isLogoutPageUrl,
+      isExactHostMatch,
+      domainsMatch,
+      shouldSuppressSessionAlert,
+      buildTrackedSessionId,
+      parseTabIdFromSessionId,
+      isSharedStoreSignalSource,
+      getSharedAlertDedupKey,
+    } = mod.exports;
 
     // Non-auth noise cookies must NOT create sessions
     assert.strictEqual(isAuthSessionCookie('__Secure-ENID'), false);
@@ -498,7 +509,29 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
     assert.strictEqual(isLogoutPageUrl('https://accounts.google.com/Logout'), true);
     assert.strictEqual(domainsMatch('github.com', 'gitlab.com'), false);
 
-    // Verify background worker & content script wire sign-in suppression, cookie removal, bfcache & tab hooks
+    // Per-tab session IDs & shared-store alert dedup helpers
+    const sidTab1 = buildTrackedSessionId({ domain: 'www.replit.com', itemId: 'rep-1', tabId: 101 });
+    const sidTab2 = buildTrackedSessionId({ domain: 'replit.com', itemId: 'rep-1', tabId: 102 });
+    assert.strictEqual(sidTab1, 'replit.com:rep-1:tab-101');
+    assert.strictEqual(sidTab2, 'replit.com:rep-1:tab-102');
+    assert.notStrictEqual(sidTab1, sidTab2);
+    assert.strictEqual(parseTabIdFromSessionId(sidTab1), 101);
+    assert.strictEqual(parseTabIdFromSessionId('replit.com:rep-1'), undefined);
+
+    assert.strictEqual(isSharedStoreSignalSource('cookie_expiry'), true);
+    assert.strictEqual(isSharedStoreSignalSource('jwt_claim', 'store'), true);
+    assert.strictEqual(isSharedStoreSignalSource('jwt_claim', 'tab'), false);
+    assert.strictEqual(isSharedStoreSignalSource('login_redirect'), false);
+    assert.strictEqual(
+      getSharedAlertDedupKey({ domain: 'www.replit.com', cookieStoreId: '0', severity: 'warning' }),
+      '0:replit.com:warning'
+    );
+    assert.notStrictEqual(
+      getSharedAlertDedupKey({ domain: 'replit.com', cookieStoreId: '0', severity: 'warning' }),
+      getSharedAlertDedupKey({ domain: 'replit.com', cookieStoreId: 'firefox-container-1', severity: 'warning' })
+    );
+
+    // Verify background worker & content script isolate multi-tab sessions cleanly
     const backgroundPath = path.resolve(__dirname, '../../browser-extension/src/background.ts');
     const backgroundSrc = fs.readFileSync(backgroundPath, 'utf8');
     assert.ok(backgroundSrc.includes('chrome.tabs.onRemoved.addListener'));
@@ -506,10 +539,96 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
     assert.ok(backgroundSrc.includes('ensureSessionStorageLoaded'));
     assert.ok(backgroundSrc.includes('reconcileSessionsWithOpenTabs'));
     assert.ok(backgroundSrc.includes("case 'SIGNIN_IN_PROGRESS'"));
+    assert.ok(backgroundSrc.includes('buildTrackedSessionId'));
+    assert.ok(backgroundSrc.includes('selectSharedAlertTargetTab'));
+    assert.ok(backgroundSrc.includes('kloak_session_alerts'));
+    assert.ok(backgroundSrc.includes('kloak_dismissed_shared_alerts'));
+    assert.strictEqual(backgroundSrc.includes('broadcastToDomainTabs'), false);
     const contentPath = path.resolve(__dirname, '../../browser-extension/src/content.ts');
     const contentSrc = fs.readFileSync(contentPath, 'utf8');
     assert.ok(contentSrc.includes('markSignInAttemptStarted'));
     assert.ok(contentSrc.includes('shouldSuppressSessionAlert'));
     assert.ok(contentSrc.includes("'pageshow'"));
+    assert.ok(contentSrc.includes('SESSION_DISMISS_ALERT'));
+    assert.ok(contentSrc.includes('signalScope'));
+  });
+
+  it('isolates per-tab sessions on the same website and avoids carrying stale expiry onto fresh logins', () => {
+    const coordinator = new SessionCoordinator();
+    const settings = manager.getSettings();
+    const siteItem: VaultItem = {
+      id: 'item-replit',
+      type: 'login',
+      title: 'Replit',
+      urls: ['https://replit.com'],
+      tags: [],
+      favorite: false,
+      trashed: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const tab1Expired = coordinator.reportEvent(
+      {
+        sessionId: 'replit.com:item-replit:tab-101',
+        url: 'https://replit.com/@user/proj1',
+        domain: 'replit.com',
+        source: 'login_redirect',
+        status: 'expired',
+      },
+      siteItem,
+      settings
+    );
+    const tab2Healthy = coordinator.reportEvent(
+      {
+        sessionId: 'replit.com:item-replit:tab-102',
+        url: 'https://replit.com/@user/proj2',
+        domain: 'replit.com',
+        source: 'cookie_expiry',
+        status: 'active',
+        ttlSeconds: 3600,
+      },
+      siteItem,
+      settings
+    );
+
+    assert.strictEqual(tab1Expired.session.status, 'expired');
+    assert.strictEqual(tab2Healthy.session.status, 'active');
+    assert.strictEqual(coordinator.getStatus().sessions.length, 2);
+
+    // Closing tab-101 while tab-102 remains open on replit.com must prune only tab-101
+    const pruned = coordinator.syncActiveTabs(['replit.com'], ['replit.com:item-replit:tab-102']);
+    assert.strictEqual(pruned.removed, 1);
+    assert.deepStrictEqual(
+      coordinator.getStatus().sessions.map(s => s.id),
+      ['replit.com:item-replit:tab-102']
+    );
+
+    // Re-authenticating a previously expired tab without expiresAt must NOT carry forward stale expiry
+    coordinator.reportEvent(
+      {
+        sessionId: 'replit.com:item-replit:tab-103',
+        url: 'https://replit.com/home',
+        domain: 'replit.com',
+        source: 'cookie_expiry',
+        status: 'active',
+        expiresAt: new Date(Date.now() - 10_000).toISOString(),
+      },
+      siteItem,
+      settings
+    );
+    const recovered = coordinator.reportEvent(
+      {
+        sessionId: 'replit.com:item-replit:tab-103',
+        url: 'https://replit.com/home',
+        domain: 'replit.com',
+        source: 'item_timer',
+        status: 'active',
+      },
+      siteItem,
+      settings
+    );
+    assert.strictEqual(recovered.session.status, 'active');
+    assert.strictEqual(recovered.evaluation.decision, 'HEALTHY');
   });
 });

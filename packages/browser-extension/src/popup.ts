@@ -4234,7 +4234,7 @@ function showSessionsView() {
               </div>
               <div style="display: flex; gap: 5px; flex-shrink: 0;">
                 ${a.canOAuthRefresh ? `<button class="btn-pill btn-sess-refresh" data-sid="${escHtml(a.sessionId)}" data-iid="${escHtml(a.itemId || '')}" data-dom="${escHtml(a.domain)}" style="background: #10B981; color: #fff; font-size: 11px;">Renew</button>` : ''}
-                <button class="btn-pill btn-sess-relogin" data-url="${escHtml(a.loginUrl)}" style="background: var(--accent); color: #fff; font-size: 11px;">Sign In</button>
+                <button class="btn-pill btn-sess-relogin" data-url="${escHtml(a.loginUrl)}" data-tid="${a.tabId ?? ''}" data-nav="1" style="background: var(--accent); color: #fff; font-size: 11px;">Sign In</button>
                 <button class="btn-pill btn-sess-dismiss" data-aid="${escHtml(a.id)}" style="font-size: 11px;">✕</button>
               </div>
             </div>
@@ -4242,8 +4242,25 @@ function showSessionsView() {
         </div>
       ` : '';
 
+      const domainCounts = new Map<string, number>();
+      for (const s of sessions) {
+        const d = (s.domain || '').toLowerCase();
+        if (d) domainCounts.set(d, (domainCounts.get(d) || 0) + 1);
+      }
+
       const sessionsHtml = sessions.length > 0 ? sessions.map(s => {
         const color = (s.status === 'expired' || s.status === 'revoked') ? '#fb7185' : (s.status === 'expiring_soon' ? '#fbbf24' : '#34d399');
+        const hasSiblingTabs = (domainCounts.get((s.domain || '').toLowerCase()) || 0) > 1;
+        let pathHint = '';
+        if (hasSiblingTabs && s.url) {
+          try {
+            const p = new URL(s.url).pathname;
+            if (p && p !== '/') pathHint = p.length > 20 ? `${p.slice(0, 18)}…` : p;
+          } catch {}
+        }
+        const tabBadge = hasSiblingTabs && typeof s.tabId === 'number'
+          ? `Tab ${s.tabId}${pathHint ? ` · ${pathHint}` : ''}`
+          : '';
         return `
           <div class="card" style="padding: 11px; margin-bottom: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
@@ -4252,13 +4269,14 @@ function showSessionsView() {
                   <span style="width: 7px; height: 7px; border-radius: 50%; background: ${color}; flex-shrink: 0;"></span>
                   <span style="font-size: 13px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escHtml(s.appTitle || s.domain)}</span>
                   <span style="font-size: 10px; color: var(--text-muted);">${escHtml(s.domain)}</span>
+                  ${tabBadge ? `<span style="font-size: 9.5px; color: #a78bfa; background: rgba(139, 92, 246, 0.14); border: 1px solid rgba(139, 92, 246, 0.25); padding: 1px 6px; border-radius: 999px; flex-shrink: 0;">${escHtml(tabBadge)}</span>` : ''}
                 </div>
                 <div style="font-size: 11px; color: ${color}; margin-top: 3px;">${fmtLeft(s.expiresAt, s.status)}</div>
                 <div style="font-size: 10px; color: var(--text-subtle); margin-top: 2px;">Mode: ${escHtml(s.reauthMode || 'notify_only')} · Signal: ${escHtml(s.source || 'cookie')}</div>
               </div>
               <div style="display: flex; gap: 5px; flex-shrink: 0;">
                 ${s.reauthMode === 'auto_oauth_refresh' && s.itemId ? `<button class="btn-pill btn-sess-refresh" data-sid="${escHtml(s.id)}" data-iid="${escHtml(s.itemId)}" data-dom="${escHtml(s.domain)}" style="font-size: 11px;">↻ Renew</button>` : ''}
-                <button class="btn-pill btn-sess-relogin" data-url="${escHtml(s.url)}" style="font-size: 11px;">Open</button>
+                <button class="btn-pill btn-sess-relogin" data-url="${escHtml(s.url)}" data-tid="${s.tabId ?? ''}" data-nav="0" style="font-size: 11px;">Open</button>
                 <button class="btn-pill btn-sess-remove" data-sid="${escHtml(s.id)}" title="Remove session" style="font-size: 11px;">✕</button>
               </div>
             </div>
@@ -4294,7 +4312,14 @@ function showSessionsView() {
       chrome.runtime.sendMessage({ type: 'REMOVE_SESSION', sessionId: sid }, syncSessionsList);
     } else if (btn.classList.contains('btn-sess-relogin')) {
       const u = btn.dataset.url || '';
-      chrome.runtime.sendMessage({ type: 'OPEN_LOGIN_AND_REAUTH', loginUrl: u });
+      const tid = btn.dataset.tid ? parseInt(btn.dataset.tid, 10) : undefined;
+      const navigate = btn.dataset.nav !== '0';
+      chrome.runtime.sendMessage({
+        type: 'OPEN_LOGIN_AND_REAUTH',
+        loginUrl: u,
+        ...(Number.isFinite(tid) ? { tabId: tid } : {}),
+        navigate,
+      });
     } else if (btn.classList.contains('btn-sess-refresh')) {
       chrome.runtime.sendMessage({
         type: 'REFRESH_SESSION_OAUTH',

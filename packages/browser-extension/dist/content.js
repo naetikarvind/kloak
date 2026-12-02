@@ -2053,11 +2053,20 @@
       return LOGOUT_PAGE_PATH_PATTERN.test(urlStr);
     }
   }
+  function normalizeDomainHost(domain) {
+    return (domain || "").trim().toLowerCase().replace(/^www\./, "");
+  }
   function shouldSuppressSessionAlert(params) {
     if (isLoginPageUrl(params.url)) return true;
     if (params.isPendingSignIn && (params.hasPasswordForm || params.hasVerificationStep)) return true;
     if ((params.hasPasswordForm || params.hasVerificationStep) && !params.wasAuthed) return true;
     return false;
+  }
+  function domainsMatch(domainA, domainB) {
+    const a = normalizeDomainHost(domainA);
+    const b = normalizeDomainHost(domainB);
+    if (!a || !b) return false;
+    return a === b || a.endsWith("." + b) || b.endsWith("." + a);
   }
   function tryExtractJwtExpMs(rawValue) {
     if (!rawValue || typeof rawValue !== "string") return null;
@@ -4658,6 +4667,12 @@
       }
       sendResponse({ success: true });
     } else if (message.type === "SESSION_STATUS_ALERT") {
+      const currentDomain = extractDomainHost(window.location.href);
+      const alertDomain = message.session?.domain || message.alert?.domain || "";
+      if (alertDomain && currentDomain && !domainsMatch(currentDomain, alertDomain)) {
+        sendResponse({ success: true, ignored: true });
+        return;
+      }
       if (isCurrentlySigningIn()) {
         dismissSessionAlertBar();
       } else {
@@ -4671,7 +4686,22 @@
         });
       }
       sendResponse({ success: true });
+    } else if (message.type === "SESSION_DISMISS_ALERT") {
+      const currentDomain = extractDomainHost(window.location.href);
+      const matchesDomain = !message.domain || !currentDomain || domainsMatch(currentDomain, message.domain);
+      const matchesSession = !message.sessionId || message.sessionId === activeSessionId;
+      const matchesShared = !message.sharedDedupKey || message.sharedDedupKey === activeSharedDedupKey;
+      if (matchesDomain && matchesSession && matchesShared) {
+        dismissSessionAlertBar();
+      }
+      sendResponse({ success: true });
     } else if (message.type === "SESSION_RENEWED") {
+      const currentDomain = extractDomainHost(window.location.href);
+      const renewedDomain = message.session?.domain || "";
+      if (renewedDomain && currentDomain && !domainsMatch(currentDomain, renewedDomain)) {
+        sendResponse({ success: true, ignored: true });
+        return;
+      }
       dismissSessionAlertBar();
       markSiteAuthenticated();
       dispatchWebAppSessionUpdate("kloak:session-renewed", {
@@ -4754,6 +4784,8 @@
   .kloak-session-btn.ghost { background: rgba(255,255,255,0.08); color: #cbd5e1; }
 `;
   var activeSessionBar = null;
+  var activeSessionId = null;
+  var activeSharedDedupKey = null;
   var sessionCountdownTimer = null;
   function dispatchWebAppSessionUpdate(eventName, detail) {
     try {
@@ -4843,10 +4875,12 @@
       sessionStorage.setItem(`kloak_site_authed_${domain}`, "1");
     } catch {
     }
+    dismissSessionAlertBar();
     chrome.runtime.sendMessage({
       type: "REPORT_WEBAPP_SESSION",
       url: window.location.href,
       domain,
+      signalScope: "tab",
       status: "active",
       source: "item_timer"
     }, () => {
@@ -4918,6 +4952,8 @@
       activeSessionBar.remove();
       activeSessionBar = null;
     }
+    activeSessionId = null;
+    activeSharedDedupKey = null;
   }
   function showSessionAlertBar(alert, session) {
     if (!alert || isCurrentlySigningIn()) {
@@ -4928,6 +4964,8 @@
     ensureShadowStyle(root, "kloak-session-bar-style", SESSION_BAR_STYLES);
     dismissSessionAlertBar();
     savePageFormDraft();
+    activeSessionId = session?.id || alert?.sessionId || null;
+    activeSharedDedupKey = alert?.sharedDedupKey || null;
     const isExpired = alert.severity === "expired" || alert.severity === "security_revoked";
     const bar = document.createElement("div");
     bar.className = `kloak-session-bar ${isExpired ? "expired" : "warning"}`;
@@ -5006,6 +5044,7 @@
             type: "REPORT_WEBAPP_SESSION",
             url: window.location.href,
             domain,
+            signalScope: "tab",
             status: parsedMs <= Date.now() ? "expired" : "active",
             source: "webapp_hook",
             expiresAt: new Date(parsedMs).toISOString()
@@ -5016,13 +5055,19 @@
     try {
       const jwtKeys = ["access_token", "id_token", "token", "auth_token", "jwt"];
       let earliestExp = null;
-      for (const store of [window.localStorage, window.sessionStorage]) {
+      let earliestScope = "store";
+      const sources = [
+        { store: window.sessionStorage, scope: "tab" },
+        { store: window.localStorage, scope: "store" }
+      ];
+      for (const { store, scope } of sources) {
         for (const k of jwtKeys) {
           const val = store?.getItem(k);
           if (!val) continue;
           const expMs = tryExtractJwtExpMs(val);
           if (expMs && (!earliestExp || expMs < earliestExp)) {
             earliestExp = expMs;
+            earliestScope = scope;
           }
         }
       }
@@ -5031,6 +5076,7 @@
           type: "REPORT_WEBAPP_SESSION",
           url: window.location.href,
           domain,
+          signalScope: earliestScope,
           status: earliestExp <= Date.now() ? "expired" : "active",
           source: "jwt_claim",
           authMechanism: "oauth2_oidc",
@@ -5054,6 +5100,7 @@
         type: "REPORT_WEBAPP_SESSION",
         url: window.location.href,
         domain,
+        signalScope: "tab",
         status: "expired",
         source: "login_redirect"
       }, (res) => {
@@ -5077,6 +5124,7 @@
         url: window.location.href,
         domain: extractDomainHost(window.location.href),
         appTitle: detail.appName || document.title,
+        signalScope: "tab",
         status: detail.state === "expired" ? "expired" : detail.state === "expiring" ? "expiring_soon" : "active",
         source: detail.source || "webapp_hook",
         authMechanism: detail.authMechanism || "oauth2_oidc",
@@ -5092,6 +5140,7 @@
         url: window.location.href,
         domain: extractDomainHost(window.location.href),
         appTitle: d.appName || document.title,
+        signalScope: "tab",
         status: d.state === "expired" ? "expired" : d.state === "expiring" ? "expiring_soon" : "active",
         source: d.signalSource || "webapp_hook",
         authMechanism: d.authMechanism,

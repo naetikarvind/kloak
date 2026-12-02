@@ -1687,7 +1687,11 @@ public final class IPCServer: ObservableObject {
 
         case "session.syncActiveTabs":
             let activeDomains = params?["activeDomains"]?.arrayValue?.compactMap { $0.stringValue } ?? []
-            let removedCount = SessionMonitorService.shared.syncActiveTabs(activeDomains: activeDomains)
+            let activeSessionIds = params?["activeSessionIds"]?.arrayValue?.compactMap { $0.stringValue }
+            let removedCount = SessionMonitorService.shared.syncActiveTabs(
+                activeDomains: activeDomains,
+                activeSessionIds: activeSessionIds
+            )
             reply(.dictionary([
                 "ok": .bool(true),
                 "success": .bool(true),

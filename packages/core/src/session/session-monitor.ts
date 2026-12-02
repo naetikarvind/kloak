@@ -236,12 +236,23 @@ export class SessionCoordinator {
     const hardMaxMin = policy?.hardMaxLifetimeMinutes ?? settings?.defaultHardMaxLifetimeMinutes ?? 480;
     const ttlMin = policy?.sessionTtlMinutes ?? settings?.defaultSessionTtlMinutes ?? 0;
 
+    const canReuseExistingExpiry =
+      input.status !== 'expired' &&
+      existing?.status !== 'expired' &&
+      existing?.status !== 'revoked' &&
+      Boolean(existing?.expiresAt && Date.parse(existing.expiresAt) > nowMs);
+
     let expiresAt = input.expiresAt;
     if (!expiresAt && input.ttlSeconds && input.ttlSeconds > 0) {
       expiresAt = new Date(nowMs + input.ttlSeconds * 1000).toISOString();
-    } else if (!expiresAt && existing?.expiresAt && input.status !== 'expired') {
-      expiresAt = existing.expiresAt;
-    } else if (!expiresAt && item?.oauth?.expiresAt && input.status !== 'expired') {
+    } else if (!expiresAt && canReuseExistingExpiry) {
+      expiresAt = existing!.expiresAt;
+    } else if (
+      !expiresAt &&
+      item?.oauth?.expiresAt &&
+      input.status !== 'expired' &&
+      (input.source === 'oauth_token' || Date.parse(item.oauth.expiresAt) > nowMs)
+    ) {
       expiresAt = item.oauth.expiresAt;
     } else if (!expiresAt && ttlMin > 0 && input.status !== 'expired') {
       expiresAt = new Date(nowMs + ttlMin * 60_000).toISOString();
@@ -375,12 +386,13 @@ export class SessionCoordinator {
     this.refreshLocks.clear();
   }
 
-  public syncActiveTabs(activeDomains: string[]): { removed: number } {
+  public syncActiveTabs(activeDomains: string[], activeSessionIds?: string[]): { removed: number } {
     const normalized = new Set(
       activeDomains
         .map(d => (d || '').toLowerCase().replace(/^www\./, '').trim())
         .filter(Boolean)
     );
+    const activeIdSet = Array.isArray(activeSessionIds) ? new Set(activeSessionIds) : null;
     const hasMatch = (sessionDomain: string) => {
       const sd = (sessionDomain || '').toLowerCase().replace(/^www\./, '').trim();
       return Boolean(sd && normalized.has(sd));
@@ -388,7 +400,8 @@ export class SessionCoordinator {
 
     let removed = 0;
     for (const [sid, session] of this.sessions.entries()) {
-      if (!hasMatch(session.domain)) {
+      const staleTabScopedSession = activeIdSet !== null && /:tab-\d+$/.test(sid) && !activeIdSet.has(sid);
+      if (!hasMatch(session.domain) || staleTabScopedSession) {
         this.removeSession(sid);
         removed++;
       }

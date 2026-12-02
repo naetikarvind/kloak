@@ -1062,6 +1062,31 @@
     const b = normalizeDomainHost(domainB);
     return Boolean(a && b && a === b);
   }
+  function buildTrackedSessionId(params) {
+    if (params.explicitSessionId) return params.explicitSessionId;
+    const host = normalizeDomainHost(params.domain) || "site";
+    const base = `${host}:${params.itemId || "site"}`;
+    if (typeof params.tabId === "number" && Number.isFinite(params.tabId) && params.tabId >= 0) {
+      return `${base}:tab-${Math.trunc(params.tabId)}`;
+    }
+    return base;
+  }
+  function parseTabIdFromSessionId(sessionId) {
+    const match = /:tab-(\d+)$/.exec(sessionId || "");
+    if (!match) return void 0;
+    const parsed = parseInt(match[1], 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : void 0;
+  }
+  function isSharedStoreSignalSource(source, signalScope) {
+    if (signalScope === "tab") return false;
+    if (signalScope === "store") return true;
+    return source === "cookie_expiry" || source === "oauth_token";
+  }
+  function getSharedAlertDedupKey(params) {
+    const storeKey = params.cookieStoreId || "default";
+    const host = normalizeDomainHost(params.domain) || "site";
+    return `${storeKey}:${host}:${params.severity}`;
+  }
   function domainsMatch(domainA, domainB) {
     const a = normalizeDomainHost(domainA);
     const b = normalizeDomainHost(domainB);
@@ -1187,6 +1212,7 @@
   var sessionRegistry = /* @__PURE__ */ new Map();
   var sessionAlerts = /* @__PURE__ */ new Map();
   var deliveredBrowserNotificationIds = /* @__PURE__ */ new Set();
+  var dismissedSharedAlertKeys = /* @__PURE__ */ new Set();
   var browserNotificationTargets = /* @__PURE__ */ new Map();
   var sessionRefreshLocks = /* @__PURE__ */ new Set();
   var recentlyClosedTabIds = /* @__PURE__ */ new Set();
@@ -1423,7 +1449,9 @@
         "kloak_session_warn_minutes",
         "kloak_auto_oauth_refresh",
         "kloak_session_desktop_notifications",
-        "kloak_tracked_sessions"
+        "kloak_tracked_sessions",
+        "kloak_session_alerts",
+        "kloak_dismissed_shared_alerts"
       ]);
       if (stored.kloak_session_monitor !== void 0) sessionSettings.enabled = Boolean(stored.kloak_session_monitor);
       if (typeof stored.kloak_session_warn_minutes === "number") sessionSettings.warnMinutes = stored.kloak_session_warn_minutes;
@@ -1436,6 +1464,18 @@
           if (s?.id) sessionRegistry.set(s.id, s);
         }
       }
+      if (Array.isArray(stored.kloak_session_alerts)) {
+        for (const a of stored.kloak_session_alerts) {
+          if (a?.id && a?.sessionId && sessionRegistry.has(a.sessionId)) {
+            sessionAlerts.set(a.id, a);
+          }
+        }
+      }
+      if (Array.isArray(stored.kloak_dismissed_shared_alerts)) {
+        for (const key of stored.kloak_dismissed_shared_alerts) {
+          if (typeof key === "string" && key) dismissedSharedAlertKeys.add(key);
+        }
+      }
     } catch {
     }
   }
@@ -1443,18 +1483,23 @@
     try {
       await chrome.storage.local.set({
         kloak_tracked_sessions: Array.from(sessionRegistry.values()).slice(0, 60),
-        kloak_session_alerts: Array.from(sessionAlerts.values()).filter((a) => !a.dismissed).slice(0, 30)
+        kloak_session_alerts: Array.from(sessionAlerts.values()).filter((a) => sessionRegistry.has(a.sessionId)).slice(0, 60),
+        kloak_dismissed_shared_alerts: Array.from(dismissedSharedAlertKeys).slice(0, 60)
       });
     } catch {
     }
   }
-  async function focusOrOpenLoginTab(loginUrl, tabId, armAssistedReauth = true) {
+  async function focusOrOpenLoginTab(loginUrl, tabId, armAssistedReauth = true, navigateUrl = true) {
     const safeUrl = /^https?:\/\//i.test(loginUrl) ? loginUrl : `https://${loginUrl}`;
     try {
       if (typeof tabId === "number") {
         const tab = await chrome.tabs.get(tabId).catch(() => null);
         if (tab?.id) {
-          await chrome.tabs.update(tab.id, { active: true, url: safeUrl });
+          const updateProps = { active: true };
+          if (navigateUrl) {
+            updateProps.url = safeUrl;
+          }
+          await chrome.tabs.update(tab.id, updateProps);
           if (tab.windowId) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {
           });
           if (armAssistedReauth) {
@@ -1484,18 +1529,65 @@
     const matches = strictMatch(cachedItems, urlStr);
     return matches[0];
   }
+  async function resolveTabCookieStoreId(tabId) {
+    if (typeof tabId !== "number") return void 0;
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    return tab?.cookieStoreId;
+  }
+  function sendSessionMessageToTab(tabId, payload) {
+    if (typeof tabId !== "number") return;
+    chrome.tabs.sendMessage(tabId, payload).catch(() => {
+    });
+  }
+  async function selectSharedAlertTargetTab(session) {
+    try {
+      const tabs = await chrome.tabs.query({});
+      const matchingTabs = tabs.filter((tab) => {
+        if (typeof tab.id !== "number" || !tab.url) return false;
+        if (!tab.url.startsWith("http://") && !tab.url.startsWith("https://")) return false;
+        if (isLoginPageUrl(tab.url)) return false;
+        const tabStoreId = tab.cookieStoreId;
+        if (session.cookieStoreId && tabStoreId && tabStoreId !== session.cookieStoreId) return false;
+        return isExactHostMatch(extractDomainHost(tab.url), session.domain);
+      });
+      if (matchingTabs.length === 0) {
+        return { targetTabId: session.tabId, siblingTabIds: [] };
+      }
+      const activeMatch = (typeof lastActiveTabId === "number" ? matchingTabs.find((t) => t.id === lastActiveTabId) : void 0) || matchingTabs.find((t) => t.active) || (typeof session.tabId === "number" ? matchingTabs.find((t) => t.id === session.tabId) : void 0) || matchingTabs[0];
+      const targetTabId = activeMatch?.id;
+      const siblingTabIds = matchingTabs.map((t) => t.id).filter((id) => id !== targetTabId);
+      return { targetTabId, siblingTabIds };
+    } catch {
+      return { targetTabId: session.tabId, siblingTabIds: [] };
+    }
+  }
+  function clearDismissedSharedKeysForSession(domain, cookieStoreId) {
+    for (const sev of ["warning", "expired", "security_revoked"]) {
+      dismissedSharedAlertKeys.delete(
+        getSharedAlertDedupKey({ domain, cookieStoreId, severity: sev })
+      );
+    }
+  }
   async function processSessionSignal(signal) {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const domain = (signal.domain || extractDomainHost(signal.url)).toLowerCase();
+    const domain = normalizeDomainHost(signal.domain || extractDomainHost(signal.url));
     const matchedItem = findMatchedVaultItemForSession(signal.url, signal.itemId);
-    const sid = signal.sessionId || `${domain}:${matchedItem?.id || "site"}`;
+    const effectiveTabId = typeof signal.tabId === "number" ? signal.tabId : void 0;
+    const sid = buildTrackedSessionId({
+      domain,
+      itemId: matchedItem?.id,
+      tabId: effectiveTabId,
+      explicitSessionId: signal.sessionId
+    });
     const existing = sessionRegistry.get(sid);
     const policy = matchedItem?.sessionPolicy;
+    const cookieStoreId = signal.cookieStoreId || existing?.cookieStoreId || (typeof effectiveTabId === "number" ? await resolveTabCookieStoreId(effectiveTabId) : void 0);
+    const canReuseExistingExpiry = signal.status !== "expired" && existing?.status !== "expired" && existing?.status !== "revoked" && Boolean(existing?.expiresAt && Date.parse(existing.expiresAt) > nowMs);
     let expiresAt = signal.expiresAt;
     if (!expiresAt && signal.ttlSeconds && signal.ttlSeconds > 0) {
       expiresAt = new Date(nowMs + signal.ttlSeconds * 1e3).toISOString();
-    } else if (!expiresAt && signal.status !== "expired" && existing?.expiresAt) {
+    } else if (!expiresAt && canReuseExistingExpiry) {
       expiresAt = existing.expiresAt;
     } else if (!expiresAt && signal.status !== "expired" && matchedItem?.oauth?.expiresAt && (signal.source === "oauth_token" || Date.parse(matchedItem.oauth.expiresAt) > nowMs)) {
       expiresAt = matchedItem.oauth.expiresAt;
@@ -1511,7 +1603,9 @@
       appTitle: signal.appTitle || matchedItem?.title || existing?.appTitle || domain,
       url: signal.url || existing?.url || matchedItem?.urls?.[0] || `https://${domain}`,
       domain,
-      tabId: signal.tabId ?? existing?.tabId,
+      tabId: effectiveTabId ?? existing?.tabId ?? parseTabIdFromSessionId(sid),
+      cookieStoreId,
+      signalScope: signal.signalScope ?? existing?.signalScope,
       authMechanism: signal.authMechanism || policy?.authMechanism || (matchedItem?.oauth?.refreshToken ? "oauth2_oidc" : existing?.authMechanism || "cookie_timer"),
       reauthMode: policy?.reauthMode || existing?.reauthMode || "notify_only",
       status: signal.status || existing?.status || "active",
@@ -1561,6 +1655,7 @@
   }
   async function handleSessionDecisionSideEffects(session, evaluation, matchedItem) {
     if (!sessionSettings.enabled) return;
+    const isSharedStore = isSharedStoreSignalSource(session.source, session.signalScope);
     if (evaluation.decision === "AUTO_REFRESH" && matchedItem && !sessionRefreshLocks.has(session.id)) {
       sessionRefreshLocks.add(session.id);
       try {
@@ -1576,15 +1671,28 @@
           session.refreshCount += 1;
           session.lastError = void 0;
           sessionRegistry.set(session.id, session);
+          clearDismissedSharedKeysForSession(session.domain, session.cookieStoreId);
           for (const sev of ["warning", "expired", "security_revoked"]) {
             sessionAlerts.delete(`${session.id}:${sev}`);
+            deliveredBrowserNotificationIds.delete(`${session.id}:${sev}`);
+            deliveredBrowserNotificationIds.delete(
+              getSharedAlertDedupKey({ domain: session.domain, cookieStoreId: session.cookieStoreId, severity: sev })
+            );
           }
           await refreshVaultState();
-          await broadcastToDomainTabs(session.domain, {
-            type: "SESSION_RENEWED",
-            session,
-            rotated: Boolean(refreshRes.rotated)
-          });
+          if (isSharedStore) {
+            await broadcastToMatchingStoreTabs(session.domain, session.cookieStoreId, {
+              type: "SESSION_RENEWED",
+              session,
+              rotated: Boolean(refreshRes.rotated)
+            });
+          } else {
+            sendSessionMessageToTab(session.tabId, {
+              type: "SESSION_RENEWED",
+              session,
+              rotated: Boolean(refreshRes.rotated)
+            });
+          }
           return;
         }
         session.status = refreshRes?.reuseDetected ? "revoked" : "expired";
@@ -1599,7 +1707,17 @@
     if (evaluation.decision === "WARN_PRE_EXPIRY" || evaluation.decision === "PROMPT_EXPIRED" || evaluation.decision === "REVOKE_SECURITY" || session.status === "expired" || session.status === "revoked") {
       const severity = session.status === "revoked" || evaluation.decision === "REVOKE_SECURITY" ? "security_revoked" : session.status === "expired" || evaluation.decision === "PROMPT_EXPIRED" ? "expired" : "warning";
       const alertKey = `${session.id}:${severity}`;
+      const sharedDedupKey = isSharedStore ? getSharedAlertDedupKey({
+        domain: session.domain,
+        cookieStoreId: session.cookieStoreId,
+        severity
+      }) : void 0;
       const existingAlert = sessionAlerts.get(alertKey);
+      const sharedWasDismissed = Boolean(
+        sharedDedupKey && (dismissedSharedAlertKeys.has(sharedDedupKey) || Array.from(sessionAlerts.values()).some(
+          (a) => a.sharedDedupKey === sharedDedupKey && a.dismissed
+        ))
+      );
       const loginUrl = matchedItem?.sessionPolicy?.loginUrl || matchedItem?.urls?.[0] || session.url;
       const msg = severity === "security_revoked" ? `${session.appTitle} refresh token was revoked or reused. Sign in interactively.` : severity === "expired" ? `${session.appTitle} session expired. Sign back in to continue.` : `${session.appTitle} session expires in ${Math.max(1, Math.ceil(evaluation.secondsRemaining / 60))}m.`;
       const alert = {
@@ -1608,28 +1726,55 @@
         itemId: session.itemId,
         appTitle: session.appTitle,
         domain: session.domain,
+        tabId: session.tabId,
+        cookieStoreId: session.cookieStoreId,
+        sharedDedupKey,
         loginUrl,
         reauthMode: session.reauthMode,
         severity,
         message: msg,
         secondsRemaining: Math.max(0, evaluation.secondsRemaining),
         createdAt: existingAlert?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
-        dismissed: existingAlert?.dismissed ?? false,
+        dismissed: Boolean(existingAlert?.dismissed || sharedWasDismissed),
         canOAuthRefresh: evaluation.canSilentRefresh
       };
       sessionAlerts.set(alertKey, alert);
       if (!alert.dismissed) {
-        await broadcastToDomainTabs(session.domain, {
-          type: "SESSION_STATUS_ALERT",
-          session,
-          alert
-        });
-        if (sessionSettings.desktopNotifications && !deliveredBrowserNotificationIds.has(alertKey)) {
-          deliveredBrowserNotificationIds.add(alertKey);
-          const notifId = `kloak-session-${alertKey}`;
+        let deliveryTabId = session.tabId;
+        if (isSharedStore) {
+          const { targetTabId, siblingTabIds } = await selectSharedAlertTargetTab(session);
+          deliveryTabId = targetTabId;
+          for (const siblingId of siblingTabIds) {
+            sendSessionMessageToTab(siblingId, {
+              type: "SESSION_DISMISS_ALERT",
+              domain: session.domain,
+              sharedDedupKey
+            });
+          }
+          if (typeof deliveryTabId === "number" && deliveryTabId === session.tabId) {
+            sendSessionMessageToTab(deliveryTabId, {
+              type: "SESSION_STATUS_ALERT",
+              session,
+              alert
+            });
+          }
+        } else if (typeof deliveryTabId === "number") {
+          const targetTab = await chrome.tabs.get(deliveryTabId).catch(() => null);
+          if (!targetTab?.url || !isLoginPageUrl(targetTab.url)) {
+            sendSessionMessageToTab(deliveryTabId, {
+              type: "SESSION_STATUS_ALERT",
+              session,
+              alert
+            });
+          }
+        }
+        const notifDedupKey = sharedDedupKey || alertKey;
+        if (sessionSettings.desktopNotifications && !deliveredBrowserNotificationIds.has(notifDedupKey)) {
+          deliveredBrowserNotificationIds.add(notifDedupKey);
+          const notifId = `kloak-session-${notifDedupKey}`;
           browserNotificationTargets.set(notifId, {
             loginUrl,
-            tabId: session.tabId,
+            tabId: deliveryTabId ?? session.tabId,
             domain: session.domain,
             reauthMode: session.reauthMode
           });
@@ -1647,20 +1792,33 @@
         }
       }
     } else if (session.status === "active") {
+      clearDismissedSharedKeysForSession(session.domain, session.cookieStoreId);
       for (const sev of ["warning", "expired", "security_revoked"]) {
-        sessionAlerts.delete(`${session.id}:${sev}`);
-        deliveredBrowserNotificationIds.delete(`${session.id}:${sev}`);
+        const alertKey = `${session.id}:${sev}`;
+        const prev = sessionAlerts.get(alertKey);
+        sessionAlerts.delete(alertKey);
+        deliveredBrowserNotificationIds.delete(alertKey);
+        if (prev?.sharedDedupKey) {
+          deliveredBrowserNotificationIds.delete(prev.sharedDedupKey);
+        }
       }
+      sendSessionMessageToTab(session.tabId, {
+        type: "SESSION_DISMISS_ALERT",
+        sessionId: session.id,
+        domain: session.domain
+      });
     }
   }
-  async function broadcastToDomainTabs(domain, payload) {
+  async function broadcastToMatchingStoreTabs(domain, cookieStoreId, payload) {
     try {
       const tabs = await chrome.tabs.query({});
       for (const tab of tabs) {
         if (!tab.id || !tab.url) continue;
         if (payload?.type === "SESSION_STATUS_ALERT" && isLoginPageUrl(tab.url)) continue;
+        const tabStoreId = tab.cookieStoreId;
+        if (cookieStoreId && tabStoreId && tabStoreId !== cookieStoreId) continue;
         const tabDomain = extractDomainHost(tab.url);
-        if (domainsMatch(tabDomain, domain)) {
+        if (isExactHostMatch(tabDomain, domain)) {
           chrome.tabs.sendMessage(tab.id, payload).catch(() => {
           });
         }
@@ -1669,9 +1827,15 @@
     }
   }
   function deleteSessionAndAlerts(sid, notifyNative = true) {
+    const existing = sessionRegistry.get(sid);
     const existed = sessionRegistry.delete(sid);
+    const removedSharedKeys = [];
     for (const sev of ["warning", "expired", "security_revoked"]) {
       const alertKey = `${sid}:${sev}`;
+      const alertObj = sessionAlerts.get(alertKey);
+      if (alertObj?.sharedDedupKey) {
+        removedSharedKeys.push(alertObj.sharedDedupKey);
+      }
       sessionAlerts.delete(alertKey);
       deliveredBrowserNotificationIds.delete(alertKey);
       const notifId = `kloak-session-${alertKey}`;
@@ -1682,19 +1846,68 @@
       } catch {
       }
     }
+    for (const sharedKey of removedSharedKeys) {
+      const stillUsedByAnotherSession = Array.from(sessionAlerts.values()).some(
+        (a) => a.sharedDedupKey === sharedKey
+      );
+      if (!stillUsedByAnotherSession) {
+        deliveredBrowserNotificationIds.delete(sharedKey);
+        const sharedNotifId = `kloak-session-${sharedKey}`;
+        browserNotificationTargets.delete(sharedNotifId);
+        try {
+          chrome.notifications?.clear(sharedNotifId, () => {
+          });
+        } catch {
+        }
+      }
+    }
+    if (existing && typeof existing.tabId === "number") {
+      sendSessionMessageToTab(existing.tabId, {
+        type: "SESSION_DISMISS_ALERT",
+        sessionId: sid,
+        domain: existing.domain
+      });
+    }
     if (existed && notifyNative) {
       sendNativeRequest("session.remove", { sessionId: sid }).catch(() => {
       });
     }
     return existed;
   }
+  async function pruneSessionsForTab(tabId) {
+    await ensureSessionStorageLoaded();
+    if (typeof tabId !== "number") return 0;
+    let removed = 0;
+    for (const [sid, session] of Array.from(sessionRegistry.entries())) {
+      const sessionTabId = session.tabId ?? parseTabIdFromSessionId(sid);
+      if (sessionTabId !== tabId) continue;
+      if (deleteSessionAndAlerts(sid, true)) {
+        removed += 1;
+      }
+    }
+    if (removed > 0) {
+      await persistSessionsToStorage();
+      if (lastActiveTabId && lastActiveUrl) {
+        await updateBadgeForTab(lastActiveTabId, lastActiveUrl);
+      }
+    }
+    return removed;
+  }
   async function pruneSessionsForHost(rawHost, options) {
     await ensureSessionStorageLoaded();
     const normalizedHost = normalizeDomainHost(rawHost);
     if (!normalizedHost) return 0;
+    if (!options?.tabId) {
+      clearDismissedSharedKeysForSession(normalizedHost, options?.cookieStoreId);
+    }
     let removed = 0;
     for (const [sid, session] of Array.from(sessionRegistry.entries())) {
       if (!isExactHostMatch(session.domain, normalizedHost)) continue;
+      if (options?.cookieStoreId && session.cookieStoreId && session.cookieStoreId !== options.cookieStoreId) continue;
+      if (typeof options?.tabId === "number") {
+        const sessionTabId = session.tabId ?? parseTabIdFromSessionId(sid);
+        if (sessionTabId !== options.tabId) continue;
+      }
       if (options?.onlySources && !options.onlySources.has(session.source)) continue;
       if (deleteSessionAndAlerts(sid, true)) {
         removed += 1;
@@ -1741,22 +1954,23 @@
     };
     let changed = false;
     for (const [sid, session] of Array.from(sessionRegistry.entries())) {
-      const ownedTabDomain = typeof session.tabId === "number" ? openTabDomains.get(session.tabId) : void 0;
-      const ownedTabMatches = ownedTabDomain !== void 0 && isExactHostMatch(ownedTabDomain, session.domain);
-      if (ownedTabMatches) {
-        continue;
-      }
-      const alternateTabId = findOpenTabForHost(session.domain);
-      if (alternateTabId !== void 0) {
-        if (session.tabId !== alternateTabId) {
-          session.tabId = alternateTabId;
-          sessionRegistry.set(sid, session);
+      const effectiveTabId = typeof session.tabId === "number" ? session.tabId : parseTabIdFromSessionId(sid);
+      if (typeof effectiveTabId === "number") {
+        const ownedTabDomain = openTabDomains.get(effectiveTabId);
+        const ownedTabMatches = ownedTabDomain !== void 0 && isExactHostMatch(ownedTabDomain, session.domain);
+        if (ownedTabMatches) {
+          continue;
+        }
+        if (deleteSessionAndAlerts(sid, true)) {
           changed = true;
         }
         continue;
       }
-      if (deleteSessionAndAlerts(sid, false)) {
-        changed = true;
+      const legacyTabId = findOpenTabForHost(session.domain);
+      if (legacyTabId === void 0) {
+        if (deleteSessionAndAlerts(sid, true)) {
+          changed = true;
+        }
       }
     }
     for (const [alertKey, alert] of Array.from(sessionAlerts.entries())) {
@@ -1774,28 +1988,37 @@
     }
     if (options?.syncNative !== false) {
       await sendNativeRequest("session.syncActiveTabs", {
-        activeDomains: Array.from(openDomains)
+        activeDomains: Array.from(openDomains),
+        activeSessionIds: Array.from(sessionRegistry.keys())
       }).catch(() => {
       });
     }
     return { openDomains, openTabDomains };
   }
-  async function inspectTabCookiesAndSession(tabId, urlStr) {
+  async function inspectTabCookiesAndSession(tabId, urlStr, cookieStoreId) {
     await ensureSessionStorageLoaded();
     if (!sessionSettings.enabled) return;
     try {
       const parsed = new URL(urlStr);
       if (!parsed.protocol.startsWith("http")) return;
       const host = extractDomainHost(urlStr);
+      const storeId = cookieStoreId ?? await resolveTabCookieStoreId(tabId);
       if (isLogoutPageUrl(urlStr)) {
-        await pruneSessionsForHost(host);
+        await pruneSessionsForHost(host, { cookieStoreId: storeId });
         return;
       }
-      const cookies = await chrome.cookies?.getAll({ url: urlStr }).catch(() => []);
+      const cookieQuery = { url: urlStr };
+      if (storeId) cookieQuery.storeId = storeId;
+      const cookies = await chrome.cookies?.getAll(cookieQuery).catch(() => []);
       const allAuthCookies = Array.isArray(cookies) ? cookies.filter((c) => isAuthSessionCookie(c.name)) : [];
       if (isLoginPageUrl(urlStr)) {
         if (allAuthCookies.length === 0) {
-          await pruneSessionsForHost(host, { onlySources: /* @__PURE__ */ new Set(["cookie_expiry", "jwt_claim", "item_timer"]) });
+          await pruneSessionsForHost(host, {
+            cookieStoreId: storeId,
+            onlySources: /* @__PURE__ */ new Set(["cookie_expiry", "jwt_claim", "item_timer"])
+          });
+        } else {
+          await pruneSessionsForTab(tabId);
         }
         return;
       }
@@ -1803,7 +2026,7 @@
       const authCookies = allAuthCookies.filter((c) => typeof c.expirationDate === "number" && c.expirationDate > nowSec);
       if (authCookies.length === 0) {
         const staleSources = allAuthCookies.length === 0 ? /* @__PURE__ */ new Set(["cookie_expiry", "jwt_claim"]) : /* @__PURE__ */ new Set(["cookie_expiry"]);
-        await pruneSessionsForHost(host, { onlySources: staleSources });
+        await pruneSessionsForHost(host, { cookieStoreId: storeId, onlySources: staleSources });
         return;
       }
       let earliestMs = Math.min(...authCookies.map((c) => c.expirationDate * 1e3));
@@ -1819,6 +2042,8 @@
         url: urlStr,
         domain: host,
         tabId,
+        cookieStoreId: storeId,
+        signalScope: "store",
         status: "active",
         source: signalSource,
         expiresAt: new Date(earliestMs).toISOString()
@@ -1872,16 +2097,23 @@
       if (!isAuthSessionCookie(changeInfo.cookie?.name || "")) return;
       const cookieDomain = normalizeDomainHost(changeInfo.cookie.domain?.replace(/^\./, "") || "");
       if (!cookieDomain) return;
+      const changedStoreId = changeInfo.cookie.storeId;
       await ensureSessionStorageLoaded();
       let changed = false;
       for (const [sid, session] of Array.from(sessionRegistry.entries())) {
         if (!domainsMatch(session.domain, cookieDomain)) continue;
-        const remaining = await chrome.cookies?.getAll({ url: session.url || `https://${session.domain}` }).catch(() => []);
+        if (changedStoreId && session.cookieStoreId && session.cookieStoreId !== changedStoreId) continue;
+        const cookieQuery = { url: session.url || `https://${session.domain}` };
+        if (session.cookieStoreId) cookieQuery.storeId = session.cookieStoreId;
+        const remaining = await chrome.cookies?.getAll(cookieQuery).catch(() => []);
         const stillHasAuth = Array.isArray(remaining) && remaining.some(
           (c) => isAuthSessionCookie(c.name) && (typeof c.expirationDate !== "number" || c.expirationDate > Date.now() / 1e3)
         );
-        if (!stillHasAuth && deleteSessionAndAlerts(sid, true)) {
-          changed = true;
+        if (!stillHasAuth) {
+          clearDismissedSharedKeysForSession(session.domain, session.cookieStoreId);
+          if (deleteSessionAndAlerts(sid, true)) {
+            changed = true;
+          }
         }
       }
       if (changed) {
@@ -1900,15 +2132,17 @@
     if (changeInfo.status !== "complete" || !tab.url) return;
     await refreshVaultState();
     await reconcileSessionsWithOpenTabs({ syncNative: true });
-    await inspectTabCookiesAndSession(tabId, tab.url);
+    await inspectTabCookiesAndSession(tabId, tab.url, tab.cookieStoreId);
     await updateBadgeForTab(tabId, tab.url);
   });
   chrome.tabs.onActivated.addListener(async (activeInfo) => {
+    lastActiveTabId = activeInfo.tabId;
     await refreshVaultState();
     await reconcileSessionsWithOpenTabs({ syncNative: true });
     const tab = await chrome.tabs.get(activeInfo.tabId).catch(() => null);
     if (tab?.url) {
-      await inspectTabCookiesAndSession(tab.id, tab.url);
+      lastActiveUrl = tab.url;
+      await inspectTabCookiesAndSession(tab.id, tab.url, tab.cookieStoreId);
       await updateBadgeForTab(tab.id, tab.url);
     }
   });
@@ -1948,8 +2182,9 @@
         matches = strictMatch(cachedItems, urlStr);
       }
       if (matches.length > 0) {
-        const domain = extractDomainHost(urlStr);
-        const tabSession = Array.from(sessionRegistry.values()).find((s) => s.domain === domain);
+        const domain = normalizeDomainHost(extractDomainHost(urlStr));
+        const allSessions = Array.from(sessionRegistry.values());
+        const tabSession = allSessions.find((s) => (s.tabId ?? parseTabIdFromSessionId(s.id)) === tabId && isExactHostMatch(s.domain, domain)) || allSessions.find((s) => s.tabId === void 0 && parseTabIdFromSessionId(s.id) === void 0 && isExactHostMatch(s.domain, domain));
         if (tabSession && (tabSession.status === "expired" || tabSession.status === "revoked")) {
           await chrome.action.setBadgeText({ tabId, text: "EXP" });
           await chrome.action.setBadgeBackgroundColor({ tabId, color: "#EF4444" });
@@ -2610,7 +2845,7 @@
           await reconcileSessionsWithOpenTabs({ syncNative: true });
           const targetUrl = message.url || sender.tab?.url || "";
           if (sender.tab?.id && targetUrl.startsWith("http")) {
-            await inspectTabCookiesAndSession(sender.tab.id, targetUrl);
+            await inspectTabCookiesAndSession(sender.tab.id, targetUrl, sender.tab.cookieStoreId);
             await updateBadgeForTab(sender.tab.id, targetUrl);
           }
           sendResponse({ success: true });
@@ -2629,32 +2864,44 @@
         case "SESSION_ENDED": {
           const rawDomain = (message.domain || extractDomainHost(message.url || sender.tab?.url || "")).toLowerCase();
           if (rawDomain) {
-            await pruneSessionsForHost(rawDomain);
+            await pruneSessionsForHost(rawDomain, {
+              cookieStoreId: sender.tab?.cookieStoreId
+            });
           }
           sendResponse({ success: true });
           break;
         }
         case "SIGNIN_IN_PROGRESS": {
           await ensureSessionStorageLoaded();
+          const senderTabId = typeof sender.tab?.id === "number" ? sender.tab.id : void 0;
           const rawDomain = (message.domain || extractDomainHost(message.url || sender.tab?.url || "")).toLowerCase();
           if (rawDomain) {
             for (const [alertKey, alert] of Array.from(sessionAlerts.entries())) {
-              if (isExactHostMatch(alert.domain, rawDomain)) {
-                sessionAlerts.delete(alertKey);
-                deliveredBrowserNotificationIds.delete(alertKey);
-                const notifId = `kloak-session-${alertKey}`;
-                browserNotificationTargets.delete(notifId);
-                try {
-                  chrome.notifications?.clear(notifId, () => {
-                  });
-                } catch {
-                }
+              const matchesScope = typeof senderTabId === "number" ? (alert.tabId ?? parseTabIdFromSessionId(alert.sessionId)) === senderTabId : isExactHostMatch(alert.domain, rawDomain);
+              if (!matchesScope) continue;
+              sessionAlerts.delete(alertKey);
+              const dedupKey = alert.sharedDedupKey || alertKey;
+              deliveredBrowserNotificationIds.delete(alertKey);
+              deliveredBrowserNotificationIds.delete(dedupKey);
+              const notifId = `kloak-session-${dedupKey}`;
+              browserNotificationTargets.delete(notifId);
+              try {
+                chrome.notifications?.clear(notifId, () => {
+                });
+              } catch {
               }
             }
             for (const [sid, s] of Array.from(sessionRegistry.entries())) {
-              if (isExactHostMatch(s.domain, rawDomain) && (s.status === "expired" || s.status === "revoked" || s.source === "login_redirect")) {
+              const matchesScope = typeof senderTabId === "number" ? (s.tabId ?? parseTabIdFromSessionId(sid)) === senderTabId : isExactHostMatch(s.domain, rawDomain);
+              if (matchesScope && (s.status === "expired" || s.status === "revoked" || s.source === "login_redirect")) {
                 deleteSessionAndAlerts(sid, true);
               }
+            }
+            if (typeof senderTabId === "number") {
+              sendSessionMessageToTab(senderTabId, {
+                type: "SESSION_DISMISS_ALERT",
+                domain: rawDomain
+              });
             }
             await persistSessionsToStorage();
             if (sender.tab?.id && sender.tab.url) {
@@ -2679,6 +2926,8 @@
             url: targetUrl,
             domain: message.domain,
             tabId: sender.tab?.id,
+            cookieStoreId: sender.tab?.cookieStoreId,
+            signalScope: message.signalScope,
             status: message.status,
             source: message.source || "webapp_hook",
             authMechanism: message.authMechanism,
@@ -2701,9 +2950,11 @@
             sendResponse({ success: true, skipped: true });
             break;
           }
+          const senderTabId = typeof sender.tab?.id === "number" ? sender.tab.id : void 0;
           const domain = extractDomainHost(targetUrl);
           for (const s of sessionRegistry.values()) {
-            if (isExactHostMatch(s.domain, domain)) {
+            const matchesTarget = typeof senderTabId === "number" ? (s.tabId ?? parseTabIdFromSessionId(s.id)) === senderTabId && isExactHostMatch(s.domain, domain) : isExactHostMatch(s.domain, domain);
+            if (matchesTarget) {
               s.lastActivityAt = (/* @__PURE__ */ new Date()).toISOString();
               sessionRegistry.set(s.id, s);
               sendNativeRequest("session.heartbeat", { sessionId: s.id }).catch(() => {
@@ -2715,7 +2966,7 @@
         }
         case "GET_SESSION_WATCH_STATUS": {
           await ensureSessionStorageLoaded();
-          const { openDomains } = await reconcileSessionsWithOpenTabs({ syncNative: true });
+          const { openDomains, openTabDomains } = await reconcileSessionsWithOpenTabs({ syncNative: true });
           let nativeStatus = null;
           try {
             nativeStatus = await sendNativeRequest("session.getStatus");
@@ -2725,7 +2976,13 @@
             for (const ns of nativeStatus.sessions) {
               if (!ns?.id || sessionRegistry.has(ns.id)) continue;
               const dom = (ns.domain || "").toLowerCase();
-              if (Array.from(openDomains).some((od) => isExactHostMatch(od, dom))) {
+              const nsTabId = parseTabIdFromSessionId(ns.id);
+              if (typeof nsTabId === "number") {
+                const liveDom = openTabDomains.get(nsTabId);
+                if (liveDom && isExactHostMatch(liveDom, dom)) {
+                  sessionRegistry.set(ns.id, { ...ns, tabId: nsTabId });
+                }
+              } else if (Array.from(openDomains).some((od) => isExactHostMatch(od, dom))) {
                 sessionRegistry.set(ns.id, ns);
               }
             }
@@ -2734,7 +2991,7 @@
             success: true,
             settings: sessionSettings,
             sessions: Array.from(sessionRegistry.values()),
-            alerts: Array.from(sessionAlerts.values()).filter((a) => !a.dismissed)
+            alerts: Array.from(sessionAlerts.values()).filter((a) => !a.dismissed && sessionRegistry.has(a.sessionId))
           });
           break;
         }
@@ -2750,9 +3007,19 @@
         }
         case "CLEAR_ALL_SESSIONS": {
           await ensureSessionStorageLoaded();
+          for (const s of sessionRegistry.values()) {
+            if (typeof s.tabId === "number") {
+              sendSessionMessageToTab(s.tabId, {
+                type: "SESSION_DISMISS_ALERT",
+                sessionId: s.id,
+                domain: s.domain
+              });
+            }
+          }
           sessionRegistry.clear();
           sessionAlerts.clear();
           deliveredBrowserNotificationIds.clear();
+          dismissedSharedAlertKeys.clear();
           browserNotificationTargets.clear();
           await persistSessionsToStorage();
           await sendNativeRequest("session.clearAll", {}).catch(() => {
@@ -2774,11 +3041,28 @@
               s.lastRefreshedAt = (/* @__PURE__ */ new Date()).toISOString();
               s.refreshCount += 1;
               sessionRegistry.set(s.id, s);
+              clearDismissedSharedKeysForSession(s.domain, s.cookieStoreId);
               for (const sev of ["warning", "expired", "security_revoked"]) {
-                sessionAlerts.delete(`${s.id}:${sev}`);
+                const alertKey = `${s.id}:${sev}`;
+                const prev = sessionAlerts.get(alertKey);
+                sessionAlerts.delete(alertKey);
+                deliveredBrowserNotificationIds.delete(alertKey);
+                if (prev?.sharedDedupKey) deliveredBrowserNotificationIds.delete(prev.sharedDedupKey);
               }
               await persistSessionsToStorage();
-              await broadcastToDomainTabs(s.domain, { type: "SESSION_RENEWED", session: s, rotated: Boolean(res.rotated) });
+              if (isSharedStoreSignalSource(s.source, s.signalScope)) {
+                await broadcastToMatchingStoreTabs(s.domain, s.cookieStoreId, {
+                  type: "SESSION_RENEWED",
+                  session: s,
+                  rotated: Boolean(res.rotated)
+                });
+              } else {
+                sendSessionMessageToTab(s.tabId, {
+                  type: "SESSION_RENEWED",
+                  session: s,
+                  rotated: Boolean(res.rotated)
+                });
+              }
             }
             sendResponse({ success: Boolean(res?.ok), result: res });
           } catch (err) {
@@ -2787,11 +3071,38 @@
           break;
         }
         case "DISMISS_SESSION_ALERT": {
+          await ensureSessionStorageLoaded();
           const alertId = message.alertId || "";
           const existing = sessionAlerts.get(alertId);
           if (existing) {
             existing.dismissed = true;
             sessionAlerts.set(alertId, existing);
+            if (existing.sharedDedupKey) {
+              dismissedSharedAlertKeys.add(existing.sharedDedupKey);
+              for (const [k, a] of sessionAlerts.entries()) {
+                if (a.sharedDedupKey === existing.sharedDedupKey) {
+                  a.dismissed = true;
+                  sessionAlerts.set(k, a);
+                }
+              }
+              await broadcastToMatchingStoreTabs(existing.domain, existing.cookieStoreId, {
+                type: "SESSION_DISMISS_ALERT",
+                domain: existing.domain,
+                sharedDedupKey: existing.sharedDedupKey
+              });
+            } else if (typeof existing.tabId === "number") {
+              sendSessionMessageToTab(existing.tabId, {
+                type: "SESSION_DISMISS_ALERT",
+                sessionId: existing.sessionId,
+                domain: existing.domain
+              });
+            }
+            const notifId = `kloak-session-${existing.sharedDedupKey || alertId}`;
+            try {
+              chrome.notifications?.clear(notifId, () => {
+              });
+            } catch {
+            }
             await persistSessionsToStorage();
           }
           sendNativeRequest("session.dismissAlert", { alertId }).catch(() => {
@@ -2800,7 +3111,13 @@
           break;
         }
         case "OPEN_LOGIN_AND_REAUTH": {
-          await focusOrOpenLoginTab(message.loginUrl || "", message.tabId || lastActiveTabId || void 0, true);
+          const shouldNavigate = message.navigate !== false;
+          await focusOrOpenLoginTab(
+            message.loginUrl || "",
+            message.tabId || lastActiveTabId || void 0,
+            shouldNavigate,
+            shouldNavigate
+          );
           sendResponse({ success: true });
           break;
         }

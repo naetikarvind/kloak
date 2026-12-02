@@ -210,6 +210,27 @@ struct TestSessionMonitor {
         monitor.clearAllSessions()
         assert(monitor.trackedSessions.isEmpty, "clearAllSessions must remove all tracked sessions")
         assert(monitor.activeAlerts.isEmpty, "clearAllSessions must remove all session alerts")
+
+        // 6. Per-tab pruning on same website when one tab closes while another stays open
+        let tab10 = TrackedSession(
+            id: "replit.com:item-1:tab-10",
+            itemId: "item-1",
+            appTitle: "Replit",
+            url: "https://replit.com/@a/one",
+            domain: "replit.com"
+        )
+        let tab11 = TrackedSession(
+            id: "replit.com:item-1:tab-11",
+            itemId: "item-1",
+            appTitle: "Replit",
+            url: "https://replit.com/@a/two",
+            domain: "replit.com"
+        )
+        monitor.applyRemoteSnapshot(sessions: [tab10, tab11], alerts: [], auditLog: [], isMonitoring: false)
+        let prunedSibling = monitor.syncActiveTabs(activeDomains: ["replit.com"], activeSessionIds: [tab11.id])
+        assert(prunedSibling == 1, "Closing tab-10 while tab-11 remains open must prune only tab-10")
+        assert(monitor.trackedSessions.map(\.id) == [tab11.id], "Only open tab-11 session should remain")
+        monitor.clearAllSessions()
         print("✓ Closed-tab sync, removal & domain matching passed.")
 
         print("\n✅ All SessionMonitor macOS Tests Passed!")

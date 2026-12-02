@@ -60,6 +60,8 @@ export interface ExtensionTrackedSession {
   url: string;
   domain: string;
   tabId?: number;
+  cookieStoreId?: string;
+  signalScope?: 'tab' | 'store';
   authMechanism: SessionAuthMechanism;
   reauthMode: SessionReauthMode;
   status: SessionStatus;
@@ -79,6 +81,9 @@ export interface ExtensionSessionAlert {
   itemId?: string;
   appTitle: string;
   domain: string;
+  tabId?: number;
+  cookieStoreId?: string;
+  sharedDedupKey?: string;
   loginUrl: string;
   reauthMode: SessionReauthMode;
   severity: 'warning' | 'expired' | 'security_revoked';
@@ -143,6 +148,51 @@ export function isExactHostMatch(domainA: string, domainB: string): boolean {
   const a = normalizeDomainHost(domainA);
   const b = normalizeDomainHost(domainB);
   return Boolean(a && b && a === b);
+}
+
+/**
+ * Builds a deterministic per-tab session ID when tabId is known so separate tabs
+ * on the same website never overwrite each other's timers, statuses, or alerts.
+ */
+export function buildTrackedSessionId(params: {
+  domain: string;
+  itemId?: string;
+  tabId?: number;
+  explicitSessionId?: string;
+}): string {
+  if (params.explicitSessionId) return params.explicitSessionId;
+  const host = normalizeDomainHost(params.domain) || 'site';
+  const base = `${host}:${params.itemId || 'site'}`;
+  if (typeof params.tabId === 'number' && Number.isFinite(params.tabId) && params.tabId >= 0) {
+    return `${base}:tab-${Math.trunc(params.tabId)}`;
+  }
+  return base;
+}
+
+export function parseTabIdFromSessionId(sessionId: string): number | undefined {
+  const match = /:tab-(\d+)$/.exec(sessionId || '');
+  if (!match) return undefined;
+  const parsed = parseInt(match[1], 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
+export function isSharedStoreSignalSource(
+  source: SessionSignalSource,
+  signalScope?: 'tab' | 'store'
+): boolean {
+  if (signalScope === 'tab') return false;
+  if (signalScope === 'store') return true;
+  return source === 'cookie_expiry' || source === 'oauth_token';
+}
+
+export function getSharedAlertDedupKey(params: {
+  domain: string;
+  cookieStoreId?: string;
+  severity: string;
+}): string {
+  const storeKey = params.cookieStoreId || 'default';
+  const host = normalizeDomainHost(params.domain) || 'site';
+  return `${storeKey}:${host}:${params.severity}`;
 }
 
 export function shouldSuppressSessionAlert(params: {
