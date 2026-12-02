@@ -213,7 +213,11 @@ describe('Kloak IPC Daemon Protocol', () => {
     assert.ok(panelSource.includes('styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView]'));
     assert.ok(panelSource.includes('PanelResizeEdgeOverlay'));
     assert.ok(panelSource.includes('applyInteractiveResize'));
-    assert.ok(panelSource.includes('verticalSplitHeightThreshold'));
+    assert.ok(panelSource.includes('isInCorner'));
+    assert.ok(panelSource.includes('cursorUpdate(with event: NSEvent)'));
+    assert.ok(panelSource.includes('hosting.sizingOptions = []'));
+    assert.ok(panelSource.includes('isInspectorOpen'));
+    assert.strictEqual(panelSource.includes('verticalSplitHeightThreshold'), false);
     assert.ok(panelSource.includes('detailInspectorPane'));
     assert.ok(panelSource.includes('.id(item.id)'));
     assert.ok(panelSource.includes('maskImage'));
@@ -226,7 +230,6 @@ describe('Kloak IPC Daemon Protocol', () => {
     assert.ok(panelSource.includes('SESSION EXPIRATION & AUTO-REAUTH'));
     assert.ok(panelSource.includes('QuickAutofillMoveDirection'));
     assert.ok(panelSource.includes('beginInteractiveResize'));
-    assert.ok(panelSource.includes('dragStartHadDetailPanel'));
     assert.ok(panelSource.includes('shouldSpaceOpenKloak'));
     assert.ok(panelSource.includes('openKloakToSelectedCredential(preferLoginsTab: false)'));
     assert.ok(panelSource.includes('openKloakToSelectedCredential(preferLoginsTab: true)'));

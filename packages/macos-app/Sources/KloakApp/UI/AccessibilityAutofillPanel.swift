@@ -11,13 +11,10 @@ private enum QuickAutofillLayoutMetrics {
     static let lockedHeight: CGFloat = 340
 
     // Layout transition thresholds:
-    // - width >= horizontalGridMinWidth (while height < verticalSplitHeightThreshold and inspector off) -> multi-column passwords
-    // - Keep clean stacked look while resizing vertically until verticalSplitHeightThreshold is reached -> opens right detail pane
+    // - Horizontal widening expands password cards into multiple columns cleanly;
+    //   vertical / diagonal resizing adapts height and columns without auto-opening the Details Pane.
     static let horizontalGridMinWidth: CGFloat = 540
-    static let verticalDetailThreshold: CGFloat = 635
-    static let verticalSplitHeightThreshold: CGFloat = 635
     static let splitMinWidth: CGFloat = 620
-    static let splitWidthThreshold: CGFloat = 620
     static let recommendedSplitWidth: CGFloat = 760
 }
 
@@ -164,7 +161,7 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         height: 500
     )
     @Published public private(set) var hasCustomSize: Bool = false
-    @Published public var inspectorOverride: Bool? = nil
+    @Published public var isInspectorOpen: Bool = false
 
     public var isNavigatedInList: Bool = false
     public var currentSearchIsEmpty: Bool = true
@@ -175,7 +172,6 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
     private var currentAnchorRect: NSRect? = nil
     private var centerAtAnchor: Bool = false
     private var autoWidenedForSplit: Bool = false
-    private var dragStartHadDetailPanel: Bool = false
     private var preSplitWidth: CGFloat = QuickAutofillLayoutMetrics.defaultWidth
     private var targetWidthAnimationInFlight: Bool = false
 
@@ -192,13 +188,10 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
     }
 
     public func isDetailInspectorVisible(for size: CGSize) -> Bool {
-        if size.width < QuickAutofillLayoutMetrics.splitMinWidth {
+        guard size.width >= QuickAutofillLayoutMetrics.splitMinWidth else {
             return false
         }
-        if let explicit = inspectorOverride {
-            return explicit
-        }
-        return size.height >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold
+        return isInspectorOpen
     }
 
     public func shouldSpaceOpenKloak(in panel: NSPanel) -> Bool {
@@ -211,7 +204,7 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
     public func toggleInspector() {
         let currentlyVisible = isDetailInspectorVisible(for: currentSize)
         let nextVisible = !currentlyVisible
-        inspectorOverride = nextVisible
+        isInspectorOpen = nextVisible
 
         guard let p = panel else { return }
         let maxSize = maxScreenPanelSize(for: currentAnchorRect)
@@ -221,6 +214,7 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
                     preSplitWidth = currentSize.width
                 }
                 autoWidenedForSplit = true
+                hasCustomSize = true
                 let expandedW = min(maxSize.width, QuickAutofillLayoutMetrics.recommendedSplitWidth)
                 animatePanelWidth(to: expandedW)
             }
@@ -238,10 +232,9 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         self.isNavigatedInList = false
         self.currentSearchIsEmpty = true
         let initialSize = resolvedInitialSize(for: rect)
-        // If reopening below split width, keep horizontal resizing purely in multi-column password mode
-        // unless the user explicitly toggles the Details sidebar or drags vertically past threshold.
-        self.inspectorOverride = (initialSize.width >= QuickAutofillLayoutMetrics.splitMinWidth &&
-            initialSize.height >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold) ? nil : false
+        if initialSize.width < QuickAutofillLayoutMetrics.splitMinWidth {
+            self.isInspectorOpen = false
+        }
         self.currentSize = initialSize
         let panelRect = calculateFrame(anchoredTo: rect, size: initialSize)
 
@@ -254,6 +247,9 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
 
             let view = AccessibilityAutofillPopupView()
             let hosting = NSHostingView(rootView: view)
+            // Keep SwiftUI grid/split views from pushing implicit min/max window constraints
+            // that would block free corner/edge resizing.
+            hosting.sizingOptions = []
             hosting.frame = container.bounds
             hosting.autoresizingMask = [.width, .height]
             hosting.wantsLayer = true
@@ -312,7 +308,7 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         UserDefaults.standard.removeObject(forKey: Self.savedHeightKey)
         hasCustomSize = false
         autoWidenedForSplit = false
-        inspectorOverride = nil
+        isInspectorOpen = false
         isNavigatedInList = false
         preSplitWidth = QuickAutofillLayoutMetrics.defaultWidth
 
@@ -403,11 +399,11 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
 
         hasCustomSize = true
         if modifiesWidth {
-            // Manual horizontal drags override auto-split memory cleanly.
+            // Manual horizontal or diagonal drags override auto-split memory and collapse Details if too narrow.
             autoWidenedForSplit = false
             preSplitWidth = newW
             if newW < QuickAutofillLayoutMetrics.splitMinWidth {
-                inspectorOverride = false
+                isInspectorOpen = false
             }
         }
 
@@ -415,49 +411,10 @@ public final class AccessibilityAutofillPanelManager: ObservableObject {
         p.setFrame(targetFrame, display: true, animate: false)
         p.invalidateShadow()
         currentSize = targetFrame.size
-
-        if modifiesWidth && !modifiesHeight {
-            // Increasing or decreasing width horizontally shows more/fewer password columns,
-            // and never spontaneously activates the Detailed Pane when it wasn't open.
-            if !dragStartHadDetailPanel {
-                inspectorOverride = false
-            }
-        } else if !modifiesWidth && modifiesHeight {
-            if newH >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold {
-                inspectorOverride = nil
-                if !targetWidthAnimationInFlight &&
-                    newW < QuickAutofillLayoutMetrics.recommendedSplitWidth - 40 &&
-                    !autoWidenedForSplit {
-                    preSplitWidth = newW
-                    autoWidenedForSplit = true
-                    let expandedW = min(maxW, QuickAutofillLayoutMetrics.recommendedSplitWidth)
-                    animatePanelWidth(to: expandedW)
-                }
-            } else if newH < QuickAutofillLayoutMetrics.verticalSplitHeightThreshold - 28 {
-                inspectorOverride = nil
-                if !targetWidthAnimationInFlight && autoWidenedForSplit {
-                    autoWidenedForSplit = false
-                    let restoredW = min(maxW, max(QuickAutofillLayoutMetrics.minWidth, preSplitWidth))
-                    animatePanelWidth(to: restoredW)
-                }
-            }
-        } else if modifiesWidth && modifiesHeight {
-            // Corner drag: only cross into or out of auto-Details when actually crossing the vertical threshold,
-            // leaving manual horizontal expansion cleanly in multi-column password mode.
-            if !dragStartHadDetailPanel {
-                let crossedVerticalThreshold = startFrame.height < QuickAutofillLayoutMetrics.verticalSplitHeightThreshold &&
-                    newH >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold &&
-                    abs(deltaY) >= abs(deltaX)
-                inspectorOverride = (crossedVerticalThreshold && newW >= QuickAutofillLayoutMetrics.splitMinWidth) ? nil : false
-            } else if startFrame.height >= QuickAutofillLayoutMetrics.verticalSplitHeightThreshold &&
-                newH < QuickAutofillLayoutMetrics.verticalSplitHeightThreshold - 28 {
-                inspectorOverride = nil
-            }
-        }
     }
 
     fileprivate func beginInteractiveResize() {
-        dragStartHadDetailPanel = isDetailInspectorVisible(for: currentSize)
+        // Explicit toggle state controls Details Pane visibility; keep resize strictly size-driven.
     }
 
     fileprivate func persistCurrentSize() {
@@ -620,8 +577,9 @@ private final class PanelResizeContainerView: NSView {
 }
 
 private final class PanelResizeEdgeOverlay: NSView {
-    private let edgeThickness: CGFloat = 7
-    private let cornerSize: CGFloat = 18
+    private let edgeThickness: CGFloat = 8
+    private let cornerBand: CGFloat = 24
+    private let cornerDiagonalReach: CGFloat = 27
 
     private var activeEdge: ResizeEdge? = nil
     private var isDraggingHeader: Bool = false
@@ -637,7 +595,7 @@ private final class PanelResizeEdgeOverlay: NSView {
         }
         let area = NSTrackingArea(
             rect: bounds,
-            options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeAlways, .inVisibleRect],
             owner: self,
             userInfo: nil
         )
@@ -650,16 +608,21 @@ private final class PanelResizeEdgeOverlay: NSView {
         if detectEdge(at: local) != nil {
             return self
         }
-        let isTopGrabberBar = local.y >= bounds.height - 14 && local.x > 48 && local.x < bounds.width - 48
+        let isTopGrabberBar = local.y >= bounds.height - 16 && local.x > 28 && local.x < bounds.width - 28
         if isTopGrabberBar {
             return self
         }
         return nil
     }
 
+    override func cursorUpdate(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        applyCursor(for: activeEdge ?? detectEdge(at: local))
+    }
+
     override func mouseMoved(with event: NSEvent) {
         let local = convert(event.locationInWindow, from: nil)
-        applyCursor(for: detectEdge(at: local))
+        applyCursor(for: activeEdge ?? detectEdge(at: local))
     }
 
     override func mouseExited(with event: NSEvent) {
@@ -693,6 +656,7 @@ private final class PanelResizeEdgeOverlay: NSView {
         let dy = currentMouse.y - dragStartMouse.y
 
         if let edge = activeEdge {
+            applyCursor(for: edge)
             MainActor.assumeIsolated {
                 AccessibilityAutofillPanelManager.shared.applyInteractiveResize(
                     edge: edge,
@@ -723,29 +687,26 @@ private final class PanelResizeEdgeOverlay: NSView {
         applyCursor(for: detectEdge(at: local))
     }
 
+    private func isInCorner(dx: CGFloat, dy: CGFloat) -> Bool {
+        guard dx >= 0, dy >= 0 else { return false }
+        return dx <= cornerBand && dy <= cornerBand && (dx + dy) <= cornerDiagonalReach
+    }
+
     private func detectEdge(at pt: NSPoint) -> ResizeEdge? {
         let w = bounds.width
         let h = bounds.height
 
-        let onLeft = pt.x <= edgeThickness
-        let onRight = pt.x >= w - edgeThickness
-        let onBottom = pt.y <= edgeThickness
-        let onTop = pt.y >= h - edgeThickness
+        // Prioritize diagonal corner grab zones that wrap the continuous cornerRadius=28 arc
+        // and the bottom-right corner grip cleanly.
+        if isInCorner(dx: pt.x, dy: pt.y) { return .bottomLeft }
+        if isInCorner(dx: w - pt.x, dy: pt.y) { return .bottomRight }
+        if isInCorner(dx: pt.x, dy: h - pt.y) { return .topLeft }
+        if isInCorner(dx: w - pt.x, dy: h - pt.y) { return .topRight }
 
-        let nearLeft = pt.x <= cornerSize
-        let nearRight = pt.x >= w - cornerSize
-        let nearBottom = pt.y <= cornerSize
-        let nearTop = pt.y >= h - cornerSize
-
-        if (nearLeft && nearBottom) && (onLeft || onBottom) { return .bottomLeft }
-        if (nearRight && nearBottom) && (onRight || onBottom) { return .bottomRight }
-        if (nearLeft && nearTop) && (onLeft || onTop) { return .topLeft }
-        if (nearRight && nearTop) && (onRight || onTop) { return .topRight }
-
-        if onRight { return .right }
-        if onLeft { return .left }
-        if onBottom { return .bottom }
-        if onTop { return .top }
+        if pt.x >= w - edgeThickness { return .right }
+        if pt.x <= edgeThickness { return .left }
+        if pt.y <= edgeThickness { return .bottom }
+        if pt.y >= h - edgeThickness { return .top }
         return nil
     }
 
@@ -829,6 +790,9 @@ private final class IslandSearchNSTextField: NSTextField {
     override func mouseDown(with event: NSEvent) {
         if let panel = self.window, !panel.isKeyWindow {
             panel.makeKey()
+        }
+        if !self.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            AccessibilityAutofillPanelManager.shared.isNavigatedInList = false
         }
         super.mouseDown(with: event)
         self.window?.makeFirstResponder(self)
@@ -1246,7 +1210,7 @@ public struct AccessibilityAutofillPopupView: View {
             p.move(to: CGPoint(x: 7, y: 11))
             p.addLine(to: CGPoint(x: 11, y: 7))
         }
-        .stroke(Color.white.opacity(0.26), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+        .stroke(Color.white.opacity(0.36), style: StrokeStyle(lineWidth: 1.15, lineCap: .round))
         .frame(width: 12, height: 12)
     }
 
@@ -1351,8 +1315,7 @@ public struct AccessibilityAutofillPopupView: View {
         listPaneWidth: CGFloat
     ) {
         let rightDetail = panelManager.isDetailInspectorVisible(for: size)
-        let rawProgress = (size.height - QuickAutofillLayoutMetrics.defaultCompactHeight) /
-            max(1, QuickAutofillLayoutMetrics.verticalSplitHeightThreshold - QuickAutofillLayoutMetrics.defaultCompactHeight)
+        let rawProgress = (size.height - QuickAutofillLayoutMetrics.defaultCompactHeight) / 165.0
         let cardExpansion = min(1.0, max(0.0, rawProgress))
 
         let availableListWidth: CGFloat = rightDetail
@@ -1480,12 +1443,7 @@ public struct AccessibilityAutofillPopupView: View {
                     detailInspectorPane(for: selectedItem)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .clipped()
-                        .transition(
-                            .asymmetric(
-                                insertion: .move(edge: .trailing).combined(with: .opacity),
-                                removal: .move(edge: .trailing).combined(with: .opacity)
-                            )
-                        )
+                        .transition(.opacity)
                 }
             } else {
                 credentialListScrollView(
@@ -1787,7 +1745,8 @@ public struct AccessibilityAutofillPopupView: View {
         .contentShape(RoundedRectangle(cornerRadius: 16 + (expansion * 2), style: .continuous))
         .onTapGesture {
             panelManager.isNavigatedInList = true
-            NSApp.keyWindow?.makeFirstResponder(NSApp.keyWindow)
+            let targetWin = panelManager.panel ?? NSApp.keyWindow
+            targetWin?.makeFirstResponder(targetWin)
             if let idx = visibleOrderedItems.firstIndex(where: { $0.id == item.id }) {
                 withAnimation(.easeOut(duration: 0.14)) {
                     selectedIndex = idx
@@ -1870,6 +1829,7 @@ public struct AccessibilityAutofillPopupView: View {
             Text("2FA Code")
                 .font(.system(size: 8, weight: .bold))
                 .foregroundColor(LiquidGlassTheme.amberAccent)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
                 .background(LiquidGlassTheme.amberAccent.opacity(0.14))
@@ -1878,17 +1838,20 @@ public struct AccessibilityAutofillPopupView: View {
             Text(code)
                 .font(.system(size: 12 + (expansion * 1), weight: .bold, design: .monospaced))
                 .foregroundColor(LiquidGlassTheme.amberAccent)
+                .fixedSize(horizontal: true, vertical: false)
 
             Text("\(remainingSeconds)s")
                 .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                 .foregroundColor(.white.opacity(0.6))
+                .fixedSize(horizontal: true, vertical: false)
 
-            Spacer()
+            Spacer(minLength: 4)
 
             Button(action: onFill) {
                 Text("⚡ Fill")
                     .font(.system(size: 9.5, weight: .semibold))
                     .foregroundColor(LiquidGlassTheme.amberAccent)
+                    .fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2.5)
                     .background(LiquidGlassTheme.amberAccent.opacity(0.15))
@@ -1920,6 +1883,7 @@ public struct AccessibilityAutofillPopupView: View {
             Text("2FA REC")
                 .font(.system(size: 8, weight: .bold))
                 .foregroundColor(LiquidGlassTheme.emeraldAccent)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
                 .background(LiquidGlassTheme.emeraldAccent.opacity(0.14))
@@ -1934,9 +1898,10 @@ public struct AccessibilityAutofillPopupView: View {
                 Text(isAllUsed ? "All codes used" : "Recovery codes")
                     .font(.system(size: 11))
                     .foregroundColor(.white.opacity(0.6))
+                    .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: 4)
 
             if !nextCode.isEmpty && !isAllUsed {
                 Button(action: {
@@ -1956,6 +1921,7 @@ public struct AccessibilityAutofillPopupView: View {
                     Text("⚡ Fill")
                         .font(.system(size: 9.5, weight: .bold))
                         .foregroundColor(LiquidGlassTheme.emeraldAccent)
+                        .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2.5)
                         .background(LiquidGlassTheme.emeraldAccent.opacity(0.15))
@@ -2777,10 +2743,13 @@ public struct AccessibilityAutofillPopupView: View {
 
     @ViewBuilder
     private func footerBar(panelWidth: CGFloat) -> some View {
-        let isCompact = panelWidth < 460
-        let shortcutText = isCompact
-            ? "Arrows Select · Space Open · ↵ Fill"
-            : "←↑↓→ Select  ·  Space All Items  ·  ↵ Fill  ·  Esc"
+        let isUltraCompact = panelWidth < 430
+        let isMedium = panelWidth < 580
+        let shortcutText = isUltraCompact
+            ? "↑↓ Select · ␣ Open · ↵ Fill"
+            : (isMedium
+                ? "←↑↓→ Select · Space Open · ↵ Fill"
+                : "←↑↓→ Select  ·  Space All Items  ·  ↵ Fill  ·  Esc")
 
         ZStack(alignment: .bottom) {
             LinearGradient(
@@ -2796,7 +2765,7 @@ public struct AccessibilityAutofillPopupView: View {
             .allowsHitTesting(false)
 
             footerContainerGroup {
-                HStack(spacing: 10) {
+                HStack(spacing: isUltraCompact ? 6 : 10) {
                     // Floating Liquid Glass Container 1: Shortcuts / Toast Status Pill
                     HStack(spacing: 5) {
                         if let toast = autofillService.toastMessage ?? copiedFeedback {
@@ -2806,14 +2775,14 @@ public struct AccessibilityAutofillPopupView: View {
                                 .foregroundColor(LiquidGlassTheme.emeraldAccent)
                         } else {
                             Text(shortcutText)
-                                .font(.system(size: 10.5, weight: .medium))
+                                .font(.system(size: isUltraCompact ? 10 : 10.5, weight: .medium))
                                 .foregroundColor(.white.opacity(0.92))
                         }
                     }
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: isUltraCompact ? 10 : 10.5, weight: .semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .padding(.horizontal, 12)
+                    .minimumScaleFactor(0.82)
+                    .padding(.horizontal, isUltraCompact ? 10 : 12)
                     .padding(.vertical, 7)
                     .modifier(NativeLiquidGlassCapsuleModifier(tint: Color.black.opacity(0.42), interactive: false))
                     .animation(.easeOut(duration: 0.16), value: (autofillService.toastMessage ?? copiedFeedback) != nil)
@@ -2826,7 +2795,7 @@ public struct AccessibilityAutofillPopupView: View {
                     }
                 }
                 .padding(.leading, 14)
-                .padding(.trailing, 18)
+                .padding(.trailing, 20)
                 .padding(.bottom, 13)
             }
         }
