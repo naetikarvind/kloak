@@ -1,4 +1,4 @@
-Initial Android release (v1.2.1):
+Initial Android release (v1.2.2):
 - Offline AES-256-GCM + PBKDF2-SHA256 (600k iterations) encrypted vault compatible with Kloak Desktop
 - Native Android AutofillService with Android 11+ Gboard inline suggestion chips and credential save capture
 - End-to-end encrypted Wi-Fi LAN sync (X25519 + HKDF-SHA256 + AES-256-GCM) with QR pairing and NSD discovery

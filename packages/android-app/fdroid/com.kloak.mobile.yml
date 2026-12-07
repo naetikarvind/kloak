@@ -13,14 +13,14 @@ RepoType: git
 Repo: https://github.com/naetikarvind/kloak.git
 
 Builds:
-  - versionName: 1.2.1
+  - versionName: 1.2.2
     versionCode: 1
-    commit: v1.2.1
+    commit: v1.2.2
     subdir: packages/android-app/app
     gradle:
       - yes
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.2.1
+CurrentVersion: 1.2.2
 CurrentVersionCode: 1

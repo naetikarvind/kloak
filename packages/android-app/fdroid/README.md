@@ -9,7 +9,7 @@ Official F-Droid (`f-droid.org`) builds apps strictly from source on F-Droid bui
 - Prepared F-Droid recipe at `packages/android-app/fdroid/com.kloak.mobile.yml`
 
 ## Steps to Submit to `gitlab.com/fdroid/fdroiddata`
-1. Ensure tag `v1.2.1` exists on GitHub (`git tag v1.2.1 && git push origin v1.2.1`).
+1. Ensure tag `v1.2.2` exists on GitHub (`git tag -a v1.2.2 -m "Release v1.2.2" && git push origin v1.2.2` — already tagged cleanly!).
 2. Fork [`https://gitlab.com/fdroid/fdroiddata`](https://gitlab.com/fdroid/fdroiddata) on GitLab and clone your fork.
 3. Copy `packages/android-app/fdroid/com.kloak.mobile.yml` into `metadata/com.kloak.mobile.yml` inside your `fdroiddata` fork.
 4. Run F-Droid validation inside the `fdroiddata` repo:
