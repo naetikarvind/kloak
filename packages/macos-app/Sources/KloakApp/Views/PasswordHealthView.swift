@@ -261,30 +261,61 @@ public struct PasswordHealthView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(12)
-        .background(Color.white.opacity(0.04))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
-        )
+        .glassEffect(cornerRadius: 12)
     }
 
     // MARK: - Controls Bar
 
     private var controlsBar: some View {
         VStack(spacing: 10) {
-            // Row 1: Filter tabs — full width so labels never truncate
+            // Row 1: Dark Liquid Glass Filter Tabs (full width so labels never truncate or clash in dark mode)
             let totalIgnored = ignoredReusedGroups.count + ignoredWeakPasswords.count
-            Picker("", selection: $selectedFilter) {
-                Text("All Issues").tag(0)
-                Text("Reused (\(reusedGroups.count))").tag(1)
-                Text("Weak (\(weakPasswords.count))").tag(2)
-                Text("No 2FA (\(missing2FA.count))").tag(3)
+            let tabs: [(tag: Int, title: String)] = {
+                var list = [
+                    (0, "All Issues"),
+                    (1, "Reused (\(reusedGroups.count))"),
+                    (2, "Weak (\(weakPasswords.count))"),
+                    (3, "No 2FA (\(missing2FA.count))")
+                ]
                 if totalIgnored > 0 {
-                    Text("Ignored (\(totalIgnored))").tag(4)
+                    list.append((4, "Ignored (\(totalIgnored))"))
+                }
+                return list
+            }()
+
+            HStack(spacing: 4) {
+                ForEach(tabs, id: \.tag) { tab in
+                    let isSelected = selectedFilter == tab.tag
+                    Button(action: {
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            selectedFilter = tab.tag
+                        }
+                    }) {
+                        Text(tab.title)
+                            .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                            .foregroundColor(isSelected ? .white : .secondary)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(isSelected ? LiquidGlassTheme.primaryAccent.opacity(0.24) : Color.clear)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .stroke(isSelected ? LiquidGlassTheme.primaryAccent.opacity(0.45) : Color.clear, lineWidth: 1)
+                                    )
+                            )
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .pickerStyle(.segmented)
+            .padding(4)
+            .background(Color.black.opacity(0.24))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.white.opacity(0.08), lineWidth: 1)
+            )
             .frame(maxWidth: .infinity)
 
             // Row 2: Search bar on its own row, full width
