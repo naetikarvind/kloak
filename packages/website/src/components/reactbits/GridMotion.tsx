@@ -6,14 +6,14 @@ interface GridTile {
 }
 
 const KLOAK_TILES: GridTile[] = [
-  { src: 'screenshots/screenshot-2-vault.png' },
-  { src: 'screenshots/screenshot-1-autofill.png' },
-  { src: 'screenshots/hero-suite.png' },
-  { src: 'screenshots/screenshot-3-generator.png' },
-  { src: 'screenshots/screenshot-4-aliases.png' },
-  { src: 'screenshots/screenshot-5-ai-security.png' },
-  { src: 'screenshots/raycast-search.png' },
-  { src: 'screenshots/raycast-generator.png' },
+  { src: 'screenshots/macos-vault-main.png' },
+  { src: 'screenshots/ext-inpage-autofill.png' },
+  { src: 'screenshots/macos-quick-autofill.png' },
+  { src: 'screenshots/ext-popup-vault.png' },
+  { src: 'screenshots/macos-password-health.png' },
+  { src: 'screenshots/ext-popup-generator.png' },
+  { src: 'screenshots/macos-session-watch.png' },
+  { src: 'screenshots/ext-sidepanel-session.png' },
 ];
 
 export const GridMotion: React.FC = () => {

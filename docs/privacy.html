@@ -1429,151 +1429,151 @@
         </div>
         <h2>Transparent Implementation Across All Surfaces</h2>
         <p>
-          Inspect the real user interfaces and security boundaries across macOS, Chrome, Brave, Edge, and Raycast. Every component operates under strict client-side sandboxing.
+          Inspect the real user interfaces and security boundaries across the native macOS desktop app and browser extension (Chrome, Brave, Opera, Edge). Every component operates under strict client-side sandboxing.
         </p>
       </div>
 
       <div class="gallery-grid">
         <!-- Image Card 1 -->
         <article class="gallery-card">
-          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/hero-suite.png', 'Full Kloak Multi-Platform Ecosystem', 'Native macOS Liquid Glass desktop app, background IPC daemon, Chrome Web Store extension, and Raycast launcher.')">
-            <img src="screenshots/hero-suite.png" alt="Kloak Password Manager Ecosystem" class="gallery-image" loading="lazy">
-            <span class="gallery-badge">Ecosystem Suite</span>
+          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/macos-vault-main.png', 'macOS Vault & Domain Ecosystem Inspector', 'Three-pane native macOS SwiftUI workspace showing live 2FA TOTP rings, domain ecosystem links, email aliases, and auto-reauth policies.')">
+            <img src="screenshots/macos-vault-main.png" alt="Kloak macOS Main Vault Inspector" class="gallery-image" loading="lazy">
+            <span class="gallery-badge">macOS Native App</span>
           </div>
           <div class="gallery-content">
-            <h3 class="gallery-title">Unified Local-First Ecosystem</h3>
+            <h3 class="gallery-title">Native macOS Vault Workspace</h3>
             <p class="gallery-desc">
-              The full client suite featuring the native macOS SwiftUI desktop app, background Node IPC daemon, browser extension, and Raycast palette. All components synchronize locally through encrypted files.
+              Manage logins, 2FA authenticators, masked email aliases, payment cards, and domain ecosystems inside the encrypted binary vault at <span class="code-badge">~/.kloak/vault.kloak</span>.
             </p>
             <div class="gallery-footer">
-              <span class="gallery-footer-tag">✓ 100% Client-Side</span>
-              <span>macOS &bull; Chrome &bull; Raycast</span>
+              <span class="gallery-footer-tag">✓ Zero Cloud Storage</span>
+              <span>AES-256-GCM &bull; Argon2id</span>
             </div>
           </div>
         </article>
 
         <!-- Image Card 2 -->
         <article class="gallery-card">
-          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/screenshot-1-autofill.png', '1-Click In-Field Intelligent Autofill', 'Non-invasive DOM field inspection that inserts credentials without scraping webpage text or logging activity.')">
-            <img src="screenshots/screenshot-1-autofill.png" alt="1-Click Intelligent Autofill" class="gallery-image" loading="lazy">
+          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/ext-inpage-autofill.png', '1-Click In-Page Bento Autofill & Threat Shield', 'Shadow DOM in-field overlay with live TOTP copy, protected alias creation, and local zero-risk phishing verification.')">
+            <img src="screenshots/ext-inpage-autofill.png" alt="Browser Extension In-Page Autofill Overlay" class="gallery-image" loading="lazy">
             <span class="gallery-badge">Zero Page Scraping</span>
           </div>
           <div class="gallery-content">
-            <h3 class="gallery-title">1-Click In-Field Autofill</h3>
+            <h3 class="gallery-title">In-Page Autofill &amp; Threat Shield</h3>
             <p class="gallery-desc">
-              Non-invasive DOM input detection. The content script identifies login fields in volatile memory to display the badge pill. No user keystrokes or webpage text are ever logged or transmitted.
+              Non-invasive DOM field matching renders an isolated Shadow DOM card with 1-click fill, live 2FA codes, disposable alias masking, and real-time on-device phishing checks.
             </p>
             <div class="gallery-footer">
               <span class="gallery-footer-tag">✓ Transient RAM Only</span>
-              <span>Chrome &bull; Brave &bull; Edge</span>
+              <span>Chrome &bull; Brave &bull; Edge &bull; Opera</span>
             </div>
           </div>
         </article>
 
         <!-- Image Card 3 -->
         <article class="gallery-card">
-          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/screenshot-2-vault.png', 'Encrypted Local Vault Management', 'Client-side encrypted vault storing logins, notes, cards, and 2FA TOTP secrets at ~/.kloak/vault.kloak.')">
-            <img src="screenshots/screenshot-2-vault.png" alt="Local Vault Management" class="gallery-image" loading="lazy">
-            <span class="gallery-badge">AES-256-GCM Vault</span>
+          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/macos-quick-autofill.png', 'System-Wide All-App Quick Autofill Overlay', 'Global hotkey Liquid Glass launcher for filling credentials, 2FA codes, and recovery notes into any macOS desktop or browser app.')">
+            <img src="screenshots/macos-quick-autofill.png" alt="macOS All-App Quick Autofill & Split Details" class="gallery-image" loading="lazy">
+            <span class="gallery-badge">All-App Liquid Glass</span>
           </div>
           <div class="gallery-content">
-            <h3 class="gallery-title">Client-Side Vault Management</h3>
+            <h3 class="gallery-title">All-App Quick Autofill Popup</h3>
             <p class="gallery-desc">
-              Manage accounts, passwords, notes, payment cards, and 2FA authenticators. All records are stored exclusively in the authenticated binary vault at <span class="code-badge">~/.kloak/vault.kloak</span>.
+              Trigger <span class="code-badge">⌘\</span> anywhere on macOS to match context-aware logins, inspect full credentials in the split drawer, navigate via arrow keys, and autofill directly.
             </p>
             <div class="gallery-footer">
-              <span class="gallery-footer-tag">✓ Zero Cloud Storage</span>
-              <span>Argon2id &bull; 64MB Memory</span>
+              <span class="gallery-footer-tag">✓ Accessibility AX Match</span>
+              <span>Split Details &bull; Live 2FA</span>
             </div>
           </div>
         </article>
 
         <!-- Image Card 4 -->
         <article class="gallery-card">
-          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/screenshot-3-generator.png', 'Cryptographic Password & Passphrase Generator', 'On-the-fly random entropy generation in local memory without network calls.')">
-            <img src="screenshots/screenshot-3-generator.png" alt="Cryptographic Password Generator" class="gallery-image" loading="lazy">
-            <span class="gallery-badge">Local Entropy</span>
+          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/ext-popup-vault.png', '4-Pane Browser Extension Workspace', 'Full-featured toolbar popup with category filtering, smart site suggestions, password health tags, and ticking TOTP codes.')">
+            <img src="screenshots/ext-popup-vault.png" alt="Kloak Browser Extension 4-Pane Popup" class="gallery-image" loading="lazy">
+            <span class="gallery-badge">4-Pane Extension</span>
           </div>
           <div class="gallery-content">
-            <h3 class="gallery-title">High-Entropy Password Generator</h3>
+            <h3 class="gallery-title">Browser Extension 4-Pane Vault</h3>
             <p class="gallery-desc">
-              Generates cryptographic passwords, diceware passphrases, and PINs entirely on-device using Web Crypto and Darwin CSPRNG APIs. Zero network calls or external API dependency.
+              Browse suggested site logins, categories, risk health entropy, authenticator timers, and connected ecosystem URLs directly from the browser toolbar over <span class="code-badge">kloak.sock</span>.
             </p>
             <div class="gallery-footer">
-              <span class="gallery-footer-tag">✓ Cryptographically Secure</span>
-              <span>128-bit Entropy</span>
+              <span class="gallery-footer-tag">✓ Local Socket IPC</span>
+              <span>Sub-8ms Lookup</span>
             </div>
           </div>
         </article>
 
         <!-- Image Card 5 -->
         <article class="gallery-card">
-          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/screenshot-4-aliases.png', 'Disposable Email Aliases & Relays', 'On-the-fly private email alias forwarding to protect real user inboxes from marketing spam and trackers.')">
-            <img src="screenshots/screenshot-4-aliases.png" alt="Disposable Email Aliases" class="gallery-image" loading="lazy">
-            <span class="gallery-badge">Privacy Shield</span>
+          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/macos-password-health.png', 'On-Device Password Security & Health Audit', 'Detects reused passwords, weak patterns, and missing 2FA locally without ever querying external breach APIs with plaintext prefixes.')">
+            <img src="screenshots/macos-password-health.png" alt="macOS Password Health Security Audit" class="gallery-image" loading="lazy">
+            <span class="gallery-badge">Local Security Audit</span>
           </div>
           <div class="gallery-content">
-            <h3 class="gallery-title">Disposable Email Aliases</h3>
+            <h3 class="gallery-title">Password Security &amp; Health Audit</h3>
             <p class="gallery-desc">
-              Generates unique, disposable forwarding aliases on demand so you never need to share your personal email with untrusted web services. Prevents cross-site tracking and data broker profiling.
+              Continuous client-side auditing flags reused passwords across services, weak credentials, and logins missing 2FA — offering 1-click strong regeneration or duplicate merging.
             </p>
             <div class="gallery-footer">
-              <span class="gallery-footer-tag">✓ Anti-Tracking Shield</span>
-              <span>Zero Identity Leaks</span>
+              <span class="gallery-footer-tag">✓ 100% On-Device</span>
+              <span>Reuse &bull; Weak &bull; 2FA Audit</span>
             </div>
           </div>
         </article>
 
         <!-- Image Card 6 -->
         <article class="gallery-card">
-          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/screenshot-5-ai-security.png', 'On-Device Anti-Phishing Verification', 'Real-time domain matching and lookalike verification without uploading browsing history.')">
-            <img src="screenshots/screenshot-5-ai-security.png" alt="On-Device Anti-Phishing Threat Shield" class="gallery-image" loading="lazy">
-            <span class="gallery-badge">Anti-Phishing</span>
+          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/ext-popup-generator.png', 'Cryptographic Password & Passphrase Generator', 'Web Crypto CSPRNG entropy generation inside the browser extension with direct 1-click active page fill and vault saving.')">
+            <img src="screenshots/ext-popup-generator.png" alt="Browser Extension Password Generator" class="gallery-image" loading="lazy">
+            <span class="gallery-badge">Local Entropy</span>
           </div>
           <div class="gallery-content">
-            <h3 class="gallery-title">On-Device Threat Shield</h3>
+            <h3 class="gallery-title">Cryptographic Generator &amp; Page Fill</h3>
             <p class="gallery-desc">
-              Evaluates active domain names against local cryptographic vaults to prevent phishing, typosquatting, and credential harvesting. Your web history is never logged or uploaded to the cloud.
+              Creates high-entropy passwords and EFF passphrases on-device with zero network calls, letting you inject generated keys straight into signup forms and save immediately.
             </p>
             <div class="gallery-footer">
-              <span class="gallery-footer-tag">✓ Private Domain Check</span>
-              <span>Zero History Tracking</span>
+              <span class="gallery-footer-tag">✓ Web Crypto CSPRNG</span>
+              <span>131-bit Entropy</span>
             </div>
           </div>
         </article>
 
         <!-- Image Card 7 -->
         <article class="gallery-card">
-          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/raycast-search.png', 'Raycast Command Palette Extension', 'Instant fuzzy vault lookup via authenticated local Unix domain sockets.')">
-            <img src="screenshots/raycast-search.png" alt="Raycast Extension Vault Search" class="gallery-image" loading="lazy">
-            <span class="gallery-badge">Raycast Native</span>
+          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/macos-session-watch.png', 'Session Expiration & Fail-Closed Auto-Reauth', 'Tracks per-tab cookie lifetimes and OAuth token expirations with non-replay security guardrails and redacted audit trails.')">
+            <img src="screenshots/macos-session-watch.png" alt="macOS Session Expiration Monitor" class="gallery-image" loading="lazy">
+            <span class="gallery-badge">Session Watch</span>
           </div>
           <div class="gallery-content">
-            <h3 class="gallery-title">Raycast Command Palette</h3>
+            <h3 class="gallery-title">Session Expiration &amp; Auto-Reauth</h3>
             <p class="gallery-desc">
-              Fuzzy-search and retrieve vault entries directly from macOS Raycast. Communicates via authenticated local Unix Domain Sockets (<span class="code-badge">kloak.sock</span>) with sub-8ms response times.
+              Monitors OAuth tokens and cookie TTLs across active browser tabs. Silently rotates authorized OAuth grants while always failing closed to interactive prompts for MFA or password logins.
             </p>
             <div class="gallery-footer">
-              <span class="gallery-footer-tag">✓ Local Socket IPC</span>
-              <span>Zero Open TCP Ports</span>
+              <span class="gallery-footer-tag">✓ Fail-Closed Guardrail</span>
+              <span>OAuth Rotation &bull; Alerts</span>
             </div>
           </div>
         </article>
 
         <!-- Image Card 8 -->
         <article class="gallery-card">
-          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/raycast-generator.png', 'Raycast Native Password Generator', 'System-wide hotkey password creation with auto-clearing clipboard buffer.')">
-            <img src="screenshots/raycast-generator.png" alt="Raycast Password Generator" class="gallery-image" loading="lazy">
-            <span class="gallery-badge">System Hotkey</span>
+          <div class="gallery-image-wrapper" onclick="openLightbox('screenshots/ext-sidepanel-session.png', 'Chrome Side Panel & Live Session Alert Bar', 'Persistent browser Side Panel docked beside active web apps alongside non-intrusive form-draft preserving session alerts.')">
+            <img src="screenshots/ext-sidepanel-session.png" alt="Browser Side Panel & Live Session Expiration Banner" class="gallery-image" loading="lazy">
+            <span class="gallery-badge">Side Panel &amp; Guard</span>
           </div>
           <div class="gallery-content">
-            <h3 class="gallery-title">System-Wide Generator</h3>
+            <h3 class="gallery-title">Native Side Panel &amp; Draft Shield</h3>
             <p class="gallery-desc">
-              Instant password generation from anywhere on your Mac with configurable character rules, customizable word counts, and automatic 30-second clipboard clearing safeguards.
+              Keep your vault accessible in Chromium&apos;s docked Side Panel while active web-app tabs receive live session countdown banners that preserve unsaved page drafts before timeout.
             </p>
             <div class="gallery-footer">
-              <span class="gallery-footer-tag">✓ Auto-Clear Clipboard</span>
-              <span>Darwin Native</span>
+              <span class="gallery-footer-tag">✓ Per-Tab Isolation</span>
+              <span>Side Panel &bull; In-Page Bar</span>
             </div>
           </div>
         </article>
@@ -2113,14 +2113,14 @@
       if (!stage || !veil) return;
 
       const tiles = [
-        { src: 'screenshots/screenshot-2-vault.png', label: 'macOS Vault' },
-        { src: 'screenshots/screenshot-1-autofill.png', label: 'Browser Autofill' },
-        { src: 'screenshots/hero-suite.png', label: 'Kloak Suite' },
-        { src: 'screenshots/screenshot-3-generator.png', label: 'Cipher Generator' },
-        { src: 'screenshots/screenshot-4-aliases.png', label: 'Email Aliases' },
-        { src: 'screenshots/screenshot-5-ai-security.png', label: 'Security Audit' },
-        { src: 'screenshots/raycast-search.png', label: 'Raycast Search' },
-        { src: 'screenshots/raycast-generator.png', label: 'Raycast Generator' },
+        { src: 'screenshots/macos-vault-main.png', label: 'macOS Vault Inspector' },
+        { src: 'screenshots/ext-inpage-autofill.png', label: 'In-Page Browser Autofill' },
+        { src: 'screenshots/macos-quick-autofill.png', label: 'All-App Quick Autofill' },
+        { src: 'screenshots/ext-popup-vault.png', label: 'Extension 4-Pane Vault' },
+        { src: 'screenshots/macos-password-health.png', label: 'Password Health Audit' },
+        { src: 'screenshots/ext-popup-generator.png', label: 'Cryptographic Generator' },
+        { src: 'screenshots/macos-session-watch.png', label: 'Session Watch Monitor' },
+        { src: 'screenshots/ext-sidepanel-session.png', label: 'Side Panel & Draft Shield' },
       ];
 
       const rowEls = [];
