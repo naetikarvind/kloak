@@ -49,6 +49,7 @@ const index_js_1 = require("../parsers/index.js");
 const merger_js_1 = require("../parsers/merger.js");
 const export_js_1 = require("../parsers/export.js");
 const session_monitor_js_1 = require("../session/session-monitor.js");
+const vault_merge_js_1 = require("../sync/vault-merge.js");
 function getDefaultVaultDir() {
     if (process.platform === 'win32') {
         const appData = process.env.APPDATA || process.env.LOCALAPPDATA || os.homedir();
@@ -457,6 +458,33 @@ class VaultManager {
     exportData(options) {
         this.ensureUnlocked();
         return (0, export_js_1.exportVault)(this.decryptedPayload, options);
+    }
+    getVaultFile() {
+        if (!this.vaultFile) {
+            this.loadVaultFileFromDisk();
+        }
+        return this.vaultFile;
+    }
+    getPayloadUpdatedAt() {
+        return this.decryptedPayload?.updatedAt;
+    }
+    applyLanMerge(remoteItems, remoteFolders, tombstones = []) {
+        this.ensureUnlocked();
+        const merged = (0, vault_merge_js_1.mergeVaultStates)({
+            localItems: this.decryptedPayload.items,
+            localFolders: this.decryptedPayload.folders,
+            remoteItems,
+            remoteFolders,
+            tombstones
+        });
+        this.decryptedPayload = {
+            ...this.decryptedPayload,
+            items: merged.items,
+            folders: merged.folders,
+            updatedAt: new Date().toISOString()
+        };
+        this.save();
+        return merged;
     }
     // --- Internal Persistence & Helpers ---
     ensureUnlocked() {

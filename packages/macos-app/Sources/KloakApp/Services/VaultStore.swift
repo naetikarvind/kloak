@@ -608,6 +608,59 @@ public final class VaultStore: ObservableObject {
 
     // MARK: - Persistence (Save Vault)
 
+    public func applyLanMerge(
+        remoteItems: [VaultItem],
+        remoteFolders: [VaultFolder],
+        tombstones: [DeletedTombstone]
+    ) async -> VaultMergeStats {
+        guard !isClientMode, isUnlocked else {
+            return VaultMergeStats(addedFromRemote: 0, updatedFromRemote: 0, keptLocal: 0, removedByTombstone: 0)
+        }
+        let result = VaultSyncMerge.merge(
+            localItems: self.items,
+            localFolders: self.folders,
+            remoteItems: remoteItems,
+            remoteFolders: remoteFolders,
+            tombstones: tombstones
+        )
+        self.items = result.items
+        self.folders = result.folders
+        recordUserActivity()
+        saveVaultSync()
+        LogoService.shared.prefetchLogos(for: result.items)
+        SessionMonitorService.shared.syncWithVault()
+        return result.stats
+    }
+
+    private func saveVaultSync() {
+        guard !isClientMode, let currentVaultKey = vaultKey else { return }
+        do {
+            var header = self.cachedHeader
+            if header == nil && FileManager.default.fileExists(atPath: Self.vaultFileURL.path) {
+                let fileData = try Data(contentsOf: Self.vaultFileURL)
+                let decoded = try JSONDecoder().decode(VaultFile.self, from: fileData)
+                header = decoded.header
+                self.cachedHeader = header
+            }
+            guard let validHeader = header else { return }
+            let payload = VaultPayload(
+                version: 1,
+                items: self.items,
+                folders: self.folders,
+                settings: self.settings,
+                updatedAt: VaultSyncMerge.formatISODate()
+            )
+            let payloadData = try JSONEncoder().encode(payload)
+            let encryptedPayload = try CryptoEngine.shared.encrypt(key: currentVaultKey, plaintext: payloadData)
+            let vaultFile = VaultFile(header: validHeader, encryptedPayload: encryptedPayload)
+            let fileData = try JSONEncoder().encode(vaultFile)
+            let destinationURL = Self.vaultFileURL.resolvingSymlinksInPath()
+            try fileData.write(to: destinationURL, options: .atomic)
+        } catch {
+            print("[Kloak VaultStore] Sync save error: \(error)")
+        }
+    }
+
     public func saveVault() {
         guard !isClientMode else { return }
         guard let currentVaultKey = vaultKey else { return }
@@ -754,6 +807,9 @@ public final class VaultStore: ObservableObject {
             _ = performHelperRpcSync(method: "vault.emptyTrash")
             return
         }
+        let nowIso = VaultSyncMerge.formatISODate()
+        let trashedTombstones = items.filter { $0.trashed }.map { DeletedTombstone(id: $0.id, kind: .item, deletedAt: nowIso) }
+        LanSyncService.shared.recordTombstones(trashedTombstones)
         items.removeAll { $0.trashed }
         recordUserActivity()
         saveVault()
@@ -765,6 +821,7 @@ public final class VaultStore: ObservableObject {
             _ = performHelperRpcSync(method: "vault.deletePermanently", params: ["id": .string(id)])
             return
         }
+        LanSyncService.shared.recordTombstones([DeletedTombstone(id: id, kind: .item, deletedAt: VaultSyncMerge.formatISODate())])
         items.removeAll { $0.id == id }
         recordUserActivity()
         saveVault()

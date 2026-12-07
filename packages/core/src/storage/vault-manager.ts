@@ -33,6 +33,7 @@ import { importFromContent, SupportedImportFormat } from '../parsers/index.js';
 import { autoMergeVaultItems, calculateItemRisk, MergeReport, ItemRiskAssessment } from '../parsers/merger.js';
 import { exportVault, ExportOptions, ExportResult } from '../parsers/export.js';
 import { SessionCoordinator } from '../session/session-monitor.js';
+import { DeletedTombstone, mergeVaultStates, VaultMergeResult } from '../sync/vault-merge.js';
 
 export interface ImportOptions {
   autoMerge?: boolean;
@@ -520,6 +521,41 @@ export class VaultManager {
   public exportData(options: ExportOptions): ExportResult {
     this.ensureUnlocked();
     return exportVault(this.decryptedPayload!, options);
+  }
+
+  public getVaultFile(): VaultFile | null {
+    if (!this.vaultFile) {
+      this.loadVaultFileFromDisk();
+    }
+    return this.vaultFile;
+  }
+
+  public getPayloadUpdatedAt(): string | undefined {
+    return this.decryptedPayload?.updatedAt;
+  }
+
+  public applyLanMerge(
+    remoteItems: VaultItem[],
+    remoteFolders: VaultFolder[],
+    tombstones: DeletedTombstone[] = []
+  ): VaultMergeResult {
+    this.ensureUnlocked();
+    const merged = mergeVaultStates({
+      localItems: this.decryptedPayload!.items,
+      localFolders: this.decryptedPayload!.folders,
+      remoteItems,
+      remoteFolders,
+      tombstones
+    });
+
+    this.decryptedPayload = {
+      ...this.decryptedPayload!,
+      items: merged.items,
+      folders: merged.folders,
+      updatedAt: new Date().toISOString()
+    };
+    this.save();
+    return merged;
   }
 
   // --- Internal Persistence & Helpers ---

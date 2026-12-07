@@ -18,12 +18,19 @@ async function start() {
   NativeMessagingHost.installManifests();
 
   await server.start();
+  try {
+    const lanPort = await server.lanSyncServer.start();
+    console.log(`📡 LAN Sync E2EE Server listening on port ${lanPort}`);
+  } catch (lanErr: any) {
+    console.warn(`⚠️ LAN Sync Server unavailable: ${lanErr?.message || lanErr}`);
+  }
   console.log('⚡ Ready for incoming IPC & Native Messaging requests.');
 
   // Handle graceful termination
   const shutdown = async () => {
     console.log('\n🛑 Shutting down Kloak Daemon...');
     vault.lock();
+    await server.lanSyncServer.stop();
     await server.stop();
     process.exit(0);
   };

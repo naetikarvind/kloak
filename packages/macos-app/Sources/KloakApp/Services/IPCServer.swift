@@ -1607,6 +1607,28 @@ public final class IPCServer: ObservableObject {
                 replyError(-32602, "Invalid settings payload")
             }
 
+        case "lan.status":
+            let status = LanSyncService.shared.statusInfo()
+            reply(AnyCodableValue.encodeValue(status) ?? .dictionary([:]))
+
+        case "lan.startPairing":
+            let pairing = LanSyncService.shared.startPairingSession()
+            reply(AnyCodableValue.encodeValue(pairing) ?? .dictionary([:]))
+
+        case "lan.listDevices":
+            let devices = LanSyncService.shared.activePairedDevices()
+            reply(AnyCodableValue.encodeValue(devices) ?? .array([]))
+
+        case "lan.revokeDevice":
+            let deviceId = params?["deviceId"]?.stringValue ?? ""
+            let ok = LanSyncService.shared.revokeDevice(id: deviceId)
+            reply(.dictionary(["revoked": .bool(ok)]))
+
+        case "lan.setEnabled":
+            let enabled = params?["enabled"]?.boolValue ?? true
+            LanSyncService.shared.setLanSyncEnabled(enabled)
+            reply(.dictionary(["enabled": .bool(enabled)]))
+
         case "session.getStatus":
             let monitor = SessionMonitorService.shared
             let alerts = monitor.activeAlerts.filter { !$0.dismissed }

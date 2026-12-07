@@ -95,6 +95,7 @@ public struct SettingsView: View {
                         ipcSection
 
                     case .sync:
+                        MobileSyncSection()
                         iCloudSyncSection
                         connectedAccountsSection
 

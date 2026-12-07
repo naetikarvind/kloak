@@ -1,0 +1,479 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		7FE3AA61FE2E0A87FD786951 /* CryptoEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E85C1ACEFA96AAA8D02073C; };
+		2DCB809DB6AFA1719EF89758 /* DomainMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 227256FD8DF857F61B0EEC63; };
+		27AFDD585AFD77B2B0F37C82 /* LanSyncClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E227E008395E8676183131DC; };
+		CF8BA9AA4D51EDF2ED139996 /* LanSyncProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B7FE408E3ECE3D6AED9B55; };
+		076BF72C86C1ED7D637EBCAB /* MobileVaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7592520536EE11CDAB6B06CE; };
+		449188458F38FC6F88354665 /* SharedVaultStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4085C7EE292AAD73B87E856; };
+		2C7AFFE887D2E9F656B93C82 /* TOTPEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96837A04A18DFE512DDA5A80; };
+		532D49F1B91FD7A93294B94E /* VaultModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7ED7625D0FD0B0F6CAF2DB; };
+		2F3FD00E1B7BE4BF2A1BE0EF /* AddEditItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AE2BE6C297A935C3829FDB4; };
+		34377600F1CB8D1FD857CC22 /* GeneratorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D96AA6309C2BCCE87E50808; };
+		45B04CCEAE2C3180DBA64AD3 /* ItemDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68DB76B7CB42A26ABB6A84A9; };
+		5F19A37A67E0F10CFD8AFF5B /* KloakMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F68340D3B9CF9CF5B48C4454; };
+		2F4C603312BAC1AA4F3F6D6A /* LanSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E1C309A2EFE633F286FD5BF; };
+		F3DAE1E1093450AB0DBA2591 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6BD1E77A4D7142B20686F08; };
+		4685C17A006F09D7349E3C18 /* UnlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB6E838E584B4DDB1AEE8AF; };
+		39A925DCB74D54CB79DD0979 /* VaultListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 260C2C29149345F63D5EDE2C; };
+		9D9077BFB92D21197C93B84E /* CryptoEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E85C1ACEFA96AAA8D02073C; };
+		54F9A81228D745950503BA67 /* DomainMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 227256FD8DF857F61B0EEC63; };
+		97BF62FD6A21F855DAC97859 /* LanSyncClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E227E008395E8676183131DC; };
+		2B653360617CEE8E63165279 /* LanSyncProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B7FE408E3ECE3D6AED9B55; };
+		220D91EE1707155CCB1D0FBA /* MobileVaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7592520536EE11CDAB6B06CE; };
+		653FBB14A03C027C76003C33 /* SharedVaultStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4085C7EE292AAD73B87E856; };
+		3A42BD73222DB08500FB7E03 /* TOTPEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96837A04A18DFE512DDA5A80; };
+		44E6CC40F5304770522BFABA /* VaultModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7ED7625D0FD0B0F6CAF2DB; };
+		FE62650831314FBDD8D125E1 /* CredentialProviderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B82AB288FB5751AAA1C1837; };
+		4ADD71949953A51D43E030D6 /* KloakMobileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8D4108EF45848816B0554AF; };
+		0BF8665F59E5220F4C4F6DD0 /* KloakAutoFill.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 13479E575A9EDC1F5B7D5D9B; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5BF489188D609CD2B3D7852F = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D5361D9D145C27D066ADF795;
+			proxyType = 1;
+			remoteGlobalIDString = E95AFC0DEBBF94D04987912D;
+			remoteInfo = KloakAutoFill;
+		};
+		B398DC293F3B2FA6DB3DA419 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D5361D9D145C27D066ADF795;
+			proxyType = 1;
+			remoteGlobalIDString = 56924E7C6B9C60E8C495AFF1;
+			remoteInfo = Kloak;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E224982207D6B5EB16F53DA5 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				0BF8665F59E5220F4C4F6DD0 /* KloakAutoFill.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		8B82AB288FB5751AAA1C1837 /* CredentialProviderViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "AutoFillExtension/CredentialProviderViewController.swift"; sourceTree = "<group>"; };
+		6AE2BE6C297A935C3829FDB4 /* AddEditItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/App/AddEditItemView.swift"; sourceTree = "<group>"; };
+		8D96AA6309C2BCCE87E50808 /* GeneratorView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/App/GeneratorView.swift"; sourceTree = "<group>"; };
+		68DB76B7CB42A26ABB6A84A9 /* ItemDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/App/ItemDetailView.swift"; sourceTree = "<group>"; };
+		F68340D3B9CF9CF5B48C4454 /* KloakMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/App/KloakMobileApp.swift"; sourceTree = "<group>"; };
+		3E1C309A2EFE633F286FD5BF /* LanSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/App/LanSyncView.swift"; sourceTree = "<group>"; };
+		E6BD1E77A4D7142B20686F08 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/App/Theme.swift"; sourceTree = "<group>"; };
+		ABB6E838E584B4DDB1AEE8AF /* UnlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/App/UnlockView.swift"; sourceTree = "<group>"; };
+		260C2C29149345F63D5EDE2C /* VaultListView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/App/VaultListView.swift"; sourceTree = "<group>"; };
+		0E85C1ACEFA96AAA8D02073C /* CryptoEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/Shared/CryptoEngine.swift"; sourceTree = "<group>"; };
+		227256FD8DF857F61B0EEC63 /* DomainMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/Shared/DomainMatcher.swift"; sourceTree = "<group>"; };
+		E227E008395E8676183131DC /* LanSyncClient.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/Shared/LanSyncClient.swift"; sourceTree = "<group>"; };
+		03B7FE408E3ECE3D6AED9B55 /* LanSyncProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/Shared/LanSyncProtocol.swift"; sourceTree = "<group>"; };
+		7592520536EE11CDAB6B06CE /* MobileVaultStore.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/Shared/MobileVaultStore.swift"; sourceTree = "<group>"; };
+		D4085C7EE292AAD73B87E856 /* SharedVaultStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/Shared/SharedVaultStorage.swift"; sourceTree = "<group>"; };
+		96837A04A18DFE512DDA5A80 /* TOTPEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/Shared/TOTPEngine.swift"; sourceTree = "<group>"; };
+		7D7ED7625D0FD0B0F6CAF2DB /* VaultModels.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/Shared/VaultModels.swift"; sourceTree = "<group>"; };
+		B8D4108EF45848816B0554AF /* KloakMobileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Tests/KloakMobileTests.swift"; sourceTree = "<group>"; };
+		06A118A892AC6C22D76C161A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.xml"; path = "Resources/Info.plist"; sourceTree = "<group>"; };
+		F247247EC80B2C2069790810 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.xml"; path = "AutoFillExtension/Info.plist"; sourceTree = "<group>"; };
+		987DBFE445AF2400987EA674 /* Kloak.entitlements */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.entitlements"; path = "Kloak.entitlements"; sourceTree = "<group>"; };
+		9D056D45524A215B709B4BEC /* KloakAutoFill.entitlements */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.entitlements"; path = "KloakAutoFill.entitlements"; sourceTree = "<group>"; };
+		5367151537277DC537446267 /* Kloak.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Kloak.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		13479E575A9EDC1F5B7D5D9B /* KloakAutoFill.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KloakAutoFill.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		9E4FBB1E331364F92A641527 /* KloakTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KloakTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A413D4E36F7590F02EBE4928 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FCE31999647BED99249F5ECA = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2955D2CE41950AA8F6820FD3 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		53B0B69357E72539A07F5C6F = {
+			isa = PBXGroup;
+			children = (
+				8B82AB288FB5751AAA1C1837 /* CredentialProviderViewController.swift */,
+				6AE2BE6C297A935C3829FDB4 /* AddEditItemView.swift */,
+				8D96AA6309C2BCCE87E50808 /* GeneratorView.swift */,
+				68DB76B7CB42A26ABB6A84A9 /* ItemDetailView.swift */,
+				F68340D3B9CF9CF5B48C4454 /* KloakMobileApp.swift */,
+				3E1C309A2EFE633F286FD5BF /* LanSyncView.swift */,
+				E6BD1E77A4D7142B20686F08 /* Theme.swift */,
+				ABB6E838E584B4DDB1AEE8AF /* UnlockView.swift */,
+				260C2C29149345F63D5EDE2C /* VaultListView.swift */,
+				0E85C1ACEFA96AAA8D02073C /* CryptoEngine.swift */,
+				227256FD8DF857F61B0EEC63 /* DomainMatcher.swift */,
+				E227E008395E8676183131DC /* LanSyncClient.swift */,
+				03B7FE408E3ECE3D6AED9B55 /* LanSyncProtocol.swift */,
+				7592520536EE11CDAB6B06CE /* MobileVaultStore.swift */,
+				D4085C7EE292AAD73B87E856 /* SharedVaultStorage.swift */,
+				96837A04A18DFE512DDA5A80 /* TOTPEngine.swift */,
+				7D7ED7625D0FD0B0F6CAF2DB /* VaultModels.swift */,
+				B8D4108EF45848816B0554AF /* KloakMobileTests.swift */,
+				06A118A892AC6C22D76C161A /* Info.plist */,
+				F247247EC80B2C2069790810 /* Info.plist */,
+				987DBFE445AF2400987EA674 /* Kloak.entitlements */,
+				9D056D45524A215B709B4BEC /* KloakAutoFill.entitlements */,
+				2114C14E8C4B0049DDD19625 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		2114C14E8C4B0049DDD19625 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5367151537277DC537446267,
+				13479E575A9EDC1F5B7D5D9B,
+				9E4FBB1E331364F92A641527,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E95AFC0DEBBF94D04987912D /* KloakAutoFill */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AB9641EF2CD7A7CE0CF045A4;
+			buildPhases = (
+				BEB7B39F8E6772DCE45B7F92,
+				FCE31999647BED99249F5ECA,
+				731ACCFBEF8CB4290C2B0253,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = KloakAutoFill;
+			productName = KloakAutoFill;
+			productReference = 13479E575A9EDC1F5B7D5D9B;
+			productType = "com.apple.product-type.app-extension";
+		};
+		56924E7C6B9C60E8C495AFF1 /* Kloak */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 34FB2CAA68859C6345FBEA45;
+			buildPhases = (
+				E57A371C7BEF49E147562EBB,
+				A413D4E36F7590F02EBE4928,
+				A3BD9014FC0CADB3E3B8CEDD,
+				E224982207D6B5EB16F53DA5,
+			);
+			buildRules = ();
+			dependencies = (
+				9B3915837B6AE2B899269C44,
+			);
+			name = Kloak;
+			productName = Kloak;
+			productReference = 5367151537277DC537446267;
+			productType = "com.apple.product-type.application";
+		};
+		B0943C963D5ADC5FF904E107 /* KloakTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 42D7D35F8A23767BB513F87F;
+			buildPhases = (
+				A5CB00125043F1DFA78A9BD2,
+				2955D2CE41950AA8F6820FD3,
+			);
+			buildRules = ();
+			dependencies = (
+				270D0A940BBECDF16E288494,
+			);
+			name = KloakTests;
+			productName = KloakTests;
+			productReference = 9E4FBB1E331364F92A641527;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D5361D9D145C27D066ADF795 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					B0943C963D5ADC5FF904E107 = { TestTargetID = 56924E7C6B9C60E8C495AFF1; };
+				};
+			};
+			buildConfigurationList = 7F2743B2A9C2F8C698D667AE;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = 53B0B69357E72539A07F5C6F;
+			productRefGroup = 2114C14E8C4B0049DDD19625;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				56924E7C6B9C60E8C495AFF1,
+				E95AFC0DEBBF94D04987912D,
+				B0943C963D5ADC5FF904E107,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A3BD9014FC0CADB3E3B8CEDD = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		731ACCFBEF8CB4290C2B0253 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E57A371C7BEF49E147562EBB = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7FE3AA61FE2E0A87FD786951,
+				2DCB809DB6AFA1719EF89758,
+				27AFDD585AFD77B2B0F37C82,
+				CF8BA9AA4D51EDF2ED139996,
+				076BF72C86C1ED7D637EBCAB,
+				449188458F38FC6F88354665,
+				2C7AFFE887D2E9F656B93C82,
+				532D49F1B91FD7A93294B94E,
+				2F3FD00E1B7BE4BF2A1BE0EF,
+				34377600F1CB8D1FD857CC22,
+				45B04CCEAE2C3180DBA64AD3,
+				5F19A37A67E0F10CFD8AFF5B,
+				2F4C603312BAC1AA4F3F6D6A,
+				F3DAE1E1093450AB0DBA2591,
+				4685C17A006F09D7349E3C18,
+				39A925DCB74D54CB79DD0979,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BEB7B39F8E6772DCE45B7F92 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9D9077BFB92D21197C93B84E,
+				54F9A81228D745950503BA67,
+				97BF62FD6A21F855DAC97859,
+				2B653360617CEE8E63165279,
+				220D91EE1707155CCB1D0FBA,
+				653FBB14A03C027C76003C33,
+				3A42BD73222DB08500FB7E03,
+				44E6CC40F5304770522BFABA,
+				FE62650831314FBDD8D125E1,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5CB00125043F1DFA78A9BD2 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4ADD71949953A51D43E030D6,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		9B3915837B6AE2B899269C44 = {
+			isa = PBXTargetDependency;
+			target = E95AFC0DEBBF94D04987912D;
+			targetProxy = 5BF489188D609CD2B3D7852F;
+		};
+		270D0A940BBECDF16E288494 = {
+			isa = PBXTargetDependency;
+			target = 56924E7C6B9C60E8C495AFF1;
+			targetProxy = B398DC293F3B2FA6DB3DA419;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		C2A47189CFD17C3AE21DEA88 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		88B7F2A466649B6D61B9E6D2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5327A51D20E4BBA4A8D4FC9B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Kloak.entitlements;
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				PRODUCT_BUNDLE_IDENTIFIER = app.kloak.mobile;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		8C1B53B0EB2CB34CB32D9E70 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Kloak.entitlements;
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				PRODUCT_BUNDLE_IDENTIFIER = app.kloak.mobile;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		113954A0DA7C66E264A999C2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = KloakAutoFill.entitlements;
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AutoFillExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				PRODUCT_BUNDLE_IDENTIFIER = app.kloak.mobile.autofill;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		16FF0D2810E66184B18DDDEC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = KloakAutoFill.entitlements;
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AutoFillExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				PRODUCT_BUNDLE_IDENTIFIER = app.kloak.mobile.autofill;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		3DD437561017348E09E59A33 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.kloak.mobile.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kloak.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kloak";
+			};
+			name = Debug;
+		};
+		ED5013AD67CE06826666268C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.kloak.mobile.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kloak.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kloak";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7F2743B2A9C2F8C698D667AE = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C2A47189CFD17C3AE21DEA88 /* Debug */,
+				88B7F2A466649B6D61B9E6D2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		34FB2CAA68859C6345FBEA45 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5327A51D20E4BBA4A8D4FC9B /* Debug */,
+				8C1B53B0EB2CB34CB32D9E70 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		AB9641EF2CD7A7CE0CF045A4 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				113954A0DA7C66E264A999C2 /* Debug */,
+				16FF0D2810E66184B18DDDEC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		42D7D35F8A23767BB513F87F = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3DD437561017348E09E59A33 /* Debug */,
+				ED5013AD67CE06826666268C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = D5361D9D145C27D066ADF795;
+}

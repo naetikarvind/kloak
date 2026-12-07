@@ -34,6 +34,12 @@
     <string>Kloak uses biometric authentication to securely unlock your password vault.</string>
     <key>NSAppleEventsUsageDescription</key>
     <string>Kloak uses Apple Events to identify active browser tabs for context-aware credential suggestions.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Kloak uses local Wi-Fi network access to end-to-end encrypted sync credentials directly with your iOS and Android devices without cloud servers.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_kloak-sync._tcp</string>
+    </array>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>

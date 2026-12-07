@@ -30,5 +30,11 @@
 	<string>Kloak Core Helper coordinates browser extension and credential autofill requests.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Kloak uses Touch ID to unlock your encrypted vault in the background.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Kloak Core Helper syncs encrypted credentials over your local Wi-Fi network with paired iOS and Android devices.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_kloak-sync._tcp</string>
+	</array>
 </dict>
 </plist>

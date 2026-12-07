@@ -20,6 +20,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Start system-wide accessibility autofill service & hotkey monitor
         AccessibilityAutofillService.shared.start()
+        if !VaultStore.shared.isClientMode {
+            LanSyncService.shared.startServer()
+        }
         setupStatusBarItem()
 
         // Relay remote autofill requests triggered by external clients through KloakHelper

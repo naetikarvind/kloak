@@ -44,6 +44,7 @@ const fs = __importStar(require("node:fs"));
 const path = __importStar(require("node:path"));
 const core_1 = require("@kloak/core");
 const core_2 = require("@kloak/core");
+const lan_sync_server_js_1 = require("../sync/lan-sync-server.js");
 exports.SOCKET_PATH = process.platform === 'win32'
     ? '\\\\.\\pipe\\kloak'
     : path.join(core_1.DEFAULT_VAULT_DIR, 'kloak.sock');
@@ -53,8 +54,10 @@ class IpcSocketServer {
     vaultManager;
     unixServer = null;
     tcpServer = null;
-    constructor(vaultManager) {
+    lanSyncServer;
+    constructor(vaultManager, lanSyncServer) {
         this.vaultManager = vaultManager;
+        this.lanSyncServer = lanSyncServer || new lan_sync_server_js_1.LanSyncServer(vaultManager);
     }
     start() {
         return new Promise((resolve) => {
@@ -520,6 +523,14 @@ class IpcSocketServer {
                     },
                 });
             }
+            case 'lan.status':
+                return this.lanSyncServer.getStatus();
+            case 'lan.startPairing':
+                return this.lanSyncServer.startPairingSession(typeof params?.ttlMs === 'number' ? params.ttlMs : undefined);
+            case 'lan.listDevices':
+                return this.lanSyncServer.listPairedDevices();
+            case 'lan.revokeDevice':
+                return { revoked: this.lanSyncServer.revokeDevice(params?.deviceId || '') };
             default:
                 throw new Error(`Unknown method: ${method}`);
         }

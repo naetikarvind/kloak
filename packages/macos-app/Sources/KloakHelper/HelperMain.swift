@@ -16,6 +16,8 @@ final class KloakHelperDelegate: NSObject, NSApplicationDelegate {
 
         _ = VaultStore.shared
         _ = ICloudSyncService.shared
+        _ = LanSyncService.shared
+        LanSyncService.shared.startServer()
         SessionMonitorService.shared.syncWithVault()
         IPCServer.installNativeMessagingManifests()
         IPCServer.shared.start()

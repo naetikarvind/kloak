@@ -10,6 +10,16 @@ node_modules/
 !*.xcworkspace/contents.xcworkspacedata
 .swiftpm/
 DerivedData/
+**/DerivedData/
+
+# Android Build Artifacts
+.gradle/
+**/.gradle/
+packages/android-app/build/
+packages/android-app/app/build/
+packages/android-app/local.properties
+*.apk
+*.aab
 
 # OS Files
 .DS_Store

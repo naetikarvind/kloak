@@ -26,4 +26,6 @@ __exportStar(require("./crypto/oauth.js"), exports);
 __exportStar(require("./parsers/index.js"), exports);
 __exportStar(require("./storage/vault-manager.js"), exports);
 __exportStar(require("./session/session-monitor.js"), exports);
+__exportStar(require("./sync/vault-merge.js"), exports);
+__exportStar(require("./sync/lan-sync-protocol.js"), exports);
 //# sourceMappingURL=index.js.map

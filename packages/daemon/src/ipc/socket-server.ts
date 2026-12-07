@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { VaultManager, DEFAULT_VAULT_DIR } from '@kloak/core';
 import { generateTotp, generatePassword, generatePassphrase, evaluatePasswordStrength } from '@kloak/core';
+import { LanSyncServer } from '../sync/lan-sync-server.js';
 
 export const SOCKET_PATH = process.platform === 'win32'
   ? '\\\\.\\pipe\\kloak'
@@ -39,9 +40,11 @@ export class IpcSocketServer {
   private vaultManager: VaultManager;
   private unixServer: net.Server | null = null;
   private tcpServer: net.Server | null = null;
+  public readonly lanSyncServer: LanSyncServer;
 
-  constructor(vaultManager: VaultManager) {
+  constructor(vaultManager: VaultManager, lanSyncServer?: LanSyncServer) {
     this.vaultManager = vaultManager;
+    this.lanSyncServer = lanSyncServer || new LanSyncServer(vaultManager);
   }
 
   public start(): Promise<void> {
@@ -552,6 +555,20 @@ export class IpcSocketServer {
           },
         });
       }
+
+      case 'lan.status':
+        return this.lanSyncServer.getStatus();
+
+      case 'lan.startPairing':
+        return this.lanSyncServer.startPairingSession(
+          typeof params?.ttlMs === 'number' ? params.ttlMs : undefined
+        );
+
+      case 'lan.listDevices':
+        return this.lanSyncServer.listPairedDevices();
+
+      case 'lan.revokeDevice':
+        return { revoked: this.lanSyncServer.revokeDevice(params?.deviceId || '') };
 
       default:
         throw new Error(`Unknown method: ${method}`);

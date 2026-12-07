@@ -3,11 +3,12 @@
  * Handles local persistence, auto-lock timeouts, in-memory key zeroing,
  * fuzzy search, phishing-resistant URL matching, and CRUD operations.
  */
-import { VaultItem, VaultSettings, VaultStatus, VaultFolder, HardwareKeyConfig, HardwareKeyCredential } from '../models/vault.js';
+import { VaultFile, VaultItem, VaultSettings, VaultStatus, VaultFolder, HardwareKeyConfig, HardwareKeyCredential } from '../models/vault.js';
 import { SupportedImportFormat } from '../parsers/index.js';
 import { MergeReport, ItemRiskAssessment } from '../parsers/merger.js';
 import { ExportOptions, ExportResult } from '../parsers/export.js';
 import { SessionCoordinator } from '../session/session-monitor.js';
+import { DeletedTombstone, VaultMergeResult } from '../sync/vault-merge.js';
 export interface ImportOptions {
     autoMerge?: boolean;
     filename?: string;
@@ -105,6 +106,9 @@ export declare class VaultManager {
         overallScore: number;
     };
     exportData(options: ExportOptions): ExportResult;
+    getVaultFile(): VaultFile | null;
+    getPayloadUpdatedAt(): string | undefined;
+    applyLanMerge(remoteItems: VaultItem[], remoteFolders: VaultFolder[], tombstones?: DeletedTombstone[]): VaultMergeResult;
     private ensureUnlocked;
     private save;
     private loadVaultFileFromDisk;

@@ -4,6 +4,7 @@
  * server for Raycast, CLI, and apps.
  */
 import { VaultManager } from '@kloak/core';
+import { LanSyncServer } from '../sync/lan-sync-server.js';
 export declare const SOCKET_PATH: string;
 export declare const TCP_PORT = 53152;
 export declare const TCP_HOST = "127.0.0.1";
@@ -27,7 +28,8 @@ export declare class IpcSocketServer {
     private vaultManager;
     private unixServer;
     private tcpServer;
-    constructor(vaultManager: VaultManager);
+    readonly lanSyncServer: LanSyncServer;
+    constructor(vaultManager: VaultManager, lanSyncServer?: LanSyncServer);
     start(): Promise<void>;
     stop(): Promise<void>;
     private handleClient;

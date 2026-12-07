@@ -21,6 +21,8 @@
 - **Fluid Accordion Tab Transitions**: Two-phase smooth animation when switching between All Items, Logins, and Favorites—departing items collapse vertically in place before surviving items glide into position via spring FLIP motion.
 - **User-Aware Auto-Lock Protection**: Auto-lock timeout dynamically resets on any active typing or user interaction so the vault never locks while actively in use.
 - **Adaptive Brand Visuals & Favicons (JEV AI)**: Autonomous contrast detection and Apple-style continuous squircles for high-DPI brand icons across dark and light surfaces.
+- **Local Wi-Fi E2EE Sync (iOS & Android)**: Pair phones via QR / 6-digit PIN (`X25519` + `HKDF-SHA256` + `AES-256-GCM`) over Bonjour (`_kloak-sync._tcp`) for bidirectional offline-ready credential & 2FA synchronization without cloud servers.
+- **Native Mobile AutoFill (iOS & Android)**: System-wide iOS `AutoFill Credential Provider` (`KloakAutoFill.appex`) with Face ID + QuickType suggestions, and Android `AutofillService` with `BiometricPrompt`, domain/package matching, save-password capture, and automatic TOTP 2FA copy.
 - **Universal Importer & Auto-Merge**: Seamless 1-click migration from 10+ password managers (1Password, Bitwarden, Apple Passwords, Chrome, LastPass, KeePass) with duplicate account deduplication.
 
 ---
@@ -85,8 +87,15 @@ kloak/
 │   │   ├── src/native-messaging/ # Length-prefixed stdio bridge for browsers
 │   │   └── src/cli/           # Headless `kloak` terminal tool
 │   ├── macos-app/             # Native Swift 6 / SwiftUI Liquid Glass macOS app
-│   │   ├── Sources/KloakApp/  # UnlockView, VaultMainView, TOTPRingView, GeneratorView
+│   │   ├── Sources/KloakApp/  # UnlockView, VaultMainView, LanSyncService, MobileSyncSection
 │   │   └── Package.swift      # Swift Package Manager manifest
+│   ├── ios-app/               # Native SwiftUI iOS app + AutoFill Credential Provider Extension
+│   │   ├── Sources/           # Shared crypto/vault/LAN engines + SwiftUI views
+│   │   ├── AutoFillExtension/ # Native ASCredentialProviderViewController + QuickType sync
+│   │   └── generate_ios_xcodeproj.py
+│   ├── android-app/           # Native Kotlin / Jetpack Compose Android app + AutofillService
+│   │   ├── app/src/main/      # X25519/AES-GCM crypto, NSD LAN sync, Compose UI, AutofillService
+│   │   └── build.gradle.kts
 │   ├── browser-extension/     # Manifest V3 cross-browser extension
 │   │   ├── manifest.json      # MV3 manifest with side panel & permissions
 │   │   ├── popup/             # Liquid Glass popup UI
@@ -147,10 +156,20 @@ npx kloak init
 npx kloak daemon
 ```
 
-### 4.3 Building the Native macOS Swift App
+### 4.3 Building the Native macOS, iOS & Android Apps
 ```bash
+# macOS App + KloakHelper
 cd packages/macos-app
 swift build
+
+# iOS App + KloakAutoFill Extension (Xcode 16+ / iOS 17+)
+cd packages/ios-app
+python3 generate_ios_xcodeproj.py
+xcodebuild -project KloakMobile.xcodeproj -scheme Kloak -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO build
+
+# Android App + System AutofillService (JDK 17 + Android SDK 35)
+cd packages/android-app
+./gradlew testDebugUnitTest assembleDebug
 ```
 
 ### 4.4 Loading the Browser Extension (Manifest V3)
