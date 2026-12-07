@@ -1,0 +1,1 @@
+Zero-knowledge password manager & 2FA vault with E2EE Wi-Fi LAN sync.

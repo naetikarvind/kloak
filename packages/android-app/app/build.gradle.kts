@@ -38,6 +38,12 @@ android {
         compose = true
     }
 
+    // Required by F-Droid reproducible builds: omit Google Play dependency signing metadata block
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     testOptions {
         unitTests.isReturnDefaultValues = true
     }

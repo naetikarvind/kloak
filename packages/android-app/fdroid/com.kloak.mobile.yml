@@ -1,0 +1,26 @@
+Categories:
+  - Security
+License: MIT
+AuthorName: Kloak Security Team
+WebSite: https://naetikarvind.github.io/kloak/
+SourceCode: https://github.com/naetikarvind/kloak
+IssueTracker: https://github.com/naetikarvind/kloak/issues
+Changelog: https://github.com/naetikarvind/kloak/releases
+
+AutoName: Kloak
+
+RepoType: git
+Repo: https://github.com/naetikarvind/kloak.git
+
+Builds:
+  - versionName: 1.2.1
+    versionCode: 1
+    commit: v1.2.1
+    subdir: packages/android-app/app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.2.1
+CurrentVersionCode: 1

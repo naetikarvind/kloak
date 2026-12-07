@@ -1,0 +1,9 @@
+Kloak is a 100% local-first, zero-knowledge password manager and 2FA TOTP authenticator for Android that synchronizes bidirectionally with Kloak on macOS/desktop over your local Wi-Fi network without cloud servers.
+
+Key Features:
+- Offline Zero-Knowledge Vault: Encrypted with PBKDF2-SHA256 (600,000 iterations) and AES-256-GCM matching Kloak Desktop vaults, unlocked locally via Android Biometrics (Android Keystore) or Master Password.
+- Android System AutoFill & Gboard Inline Suggestions: Fill usernames and passwords seamlessly across browsers and apps via Android AutofillService, including inline keyboard suggestion chips, live 2FA codes, and automatic credential capture on signup/login.
+- End-to-End Encrypted Wi-Fi LAN Sync: Pair via QR code or pairing URI over local Wi-Fi (NSD / Bonjour) using X25519 key agreement, HKDF-SHA256, and AES-256-GCM envelopes with replay protection.
+- Conflict-Safe Bidirectional Sync: Edits, new logins, TOTP secrets, and deletions sync cleanly between phone and desktop even after working offline.
+- Built-in RFC 6238 2FA Authenticator & Password Generator: Generate high-entropy passwords and view live 30-second countdown TOTP codes offline.
+- 100% FOSS Dependencies: Built strictly with AndroidX, Kotlinx Serialization, and ZXing with zero proprietary Play Services or tracking SDKs.
