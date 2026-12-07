@@ -1,24 +1,29 @@
 package com.kloak.mobile.autofill
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.assist.AssistStructure
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.CancellationSignal
 import android.service.autofill.*
 import android.text.InputType
-import android.view.View
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
+import androidx.annotation.RequiresApi
+import androidx.autofill.inline.UiVersions
+import androidx.autofill.inline.v1.InlineSuggestionUi
 import com.kloak.mobile.R
 import com.kloak.mobile.crypto.TotpEngine
 import com.kloak.mobile.data.MobileVaultRepository
 import com.kloak.mobile.models.VaultItem
 import com.kloak.mobile.sync.LanSyncClient
+import com.kloak.mobile.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -121,8 +126,25 @@ class KloakAutofillService : AutofillService() {
 
         val repo = MobileVaultRepository.getInstance(applicationContext)
         val state = repo.state.value
-
         val responseBuilder = FillResponse.Builder()
+
+        val inlineReq = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            request.inlineSuggestionsRequest
+        } else null
+        val inlineSpecs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            inlineReq?.inlinePresentationSpecs.orEmpty()
+        } else emptyList()
+        val maxInlineCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            inlineReq?.maxSuggestionCount ?: 0
+        } else 0
+
+        val attributionPendingIntent = PendingIntent.getActivity(
+            this,
+            2001,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
         if (!state.isUnlocked) {
             val authIntent = Intent(this, AutofillAuthActivity::class.java).apply {
                 putExtra(AutofillAuthActivity.EXTRA_DOMAIN, parsed.webDomain)
@@ -133,23 +155,49 @@ class KloakAutofillService : AutofillService() {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
             val pendingIntent = PendingIntent.getActivity(this, 1001, authIntent, flags)
             val authPresentation = RemoteViews(packageName, R.layout.autofill_dataset_row).apply {
-                setTextViewText(R.id.autofill_title, "Unlock Kloak Vault")
-                setTextViewText(R.id.autofill_subtitle, "Tap to unlock with Biometrics or Master Password")
+                setTextViewText(R.id.autofill_title, "Unlock Kloak")
+                setTextViewText(R.id.autofill_subtitle, "Tap to unlock with Biometrics or Password")
             }
-            responseBuilder.setAuthentication(
-                parsed.allTargetIds.toTypedArray(),
-                pendingIntent.intentSender,
-                authPresentation
-            )
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && inlineSpecs.isNotEmpty() && maxInlineCount > 0) {
+                val inlineAuth = buildInlinePresentation(
+                    context = this,
+                    spec = inlineSpecs[0],
+                    attribution = attributionPendingIntent,
+                    title = "Unlock Kloak",
+                    subtitle = "Biometrics / Password"
+                )
+                setResponseAuth(responseBuilder, parsed.allTargetIds.toTypedArray(), pendingIntent, authPresentation, inlineAuth)
+            } else {
+                @Suppress("DEPRECATION")
+                responseBuilder.setAuthentication(
+                    parsed.allTargetIds.toTypedArray(),
+                    pendingIntent.intentSender,
+                    authPresentation
+                )
+            }
             callback.onSuccess(responseBuilder.build())
             return
         }
 
         val ranked = DomainMatcher.rankForContext(parsed.webDomain, parsed.appPackage, state.items)
-        val topSuggestions = ranked.filter { it.second > 0 }.ifEmpty { ranked.take(5) }.take(8)
+        val matched = ranked.filter { it.second > 0 }.ifEmpty { ranked.take(5) }
+        val limit = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && maxInlineCount > 0) {
+            minOf(matched.size, maxInlineCount, 8)
+        } else {
+            minOf(matched.size, 8)
+        }
+        val topSuggestions = matched.take(limit)
 
-        for ((item, _) in topSuggestions) {
-            buildDataset(this, parsed, item)?.let { responseBuilder.addDataset(it) }
+        topSuggestions.forEachIndexed { idx, (item, _) ->
+            val inlinePresentation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && inlineSpecs.isNotEmpty()) {
+                val spec = inlineSpecs[minOf(idx, inlineSpecs.lastIndex)]
+                buildInlinePresentationForItem(this, spec, attributionPendingIntent, item)
+            } else null
+
+            buildDataset(this, parsed, item, inlinePresentation)?.let {
+                responseBuilder.addDataset(it)
+            }
         }
 
         // Support OS Save Password prompt on login/signup forms
@@ -242,41 +290,152 @@ class KloakAutofillService : AutofillService() {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun setResponseAuth(
+        builder: FillResponse.Builder,
+        ids: Array<AutofillId>,
+        pendingIntent: PendingIntent,
+        menuPresentation: RemoteViews,
+        inlinePresentation: InlinePresentation?
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val presBuilder = Presentations.Builder().setMenuPresentation(menuPresentation)
+            if (inlinePresentation != null) {
+                presBuilder.setInlinePresentation(inlinePresentation)
+            }
+            builder.setAuthentication(ids, pendingIntent.intentSender, presBuilder.build())
+        } else {
+            @Suppress("DEPRECATION")
+            builder.setAuthentication(ids, pendingIntent.intentSender, menuPresentation, inlinePresentation)
+        }
+    }
+
     companion object {
-        fun buildDataset(context: Context, parsed: ParsedFormFields, item: VaultItem): Dataset? {
-            val builder = Dataset.Builder()
-            var hasField = false
-            val presentation = RemoteViews(context.packageName, R.layout.autofill_dataset_row).apply {
+        @SuppressLint("RestrictedApi")
+        @RequiresApi(Build.VERSION_CODES.R)
+        fun buildInlinePresentationForItem(
+            context: Context,
+            spec: android.widget.inline.InlinePresentationSpec,
+            attribution: PendingIntent,
+            item: VaultItem
+        ): InlinePresentation? {
+            val totp = item.totpSecret?.takeIf { it.isNotBlank() }?.let { TotpEngine.generate(it)?.token }
+            val userPart = item.username ?: item.urls.firstOrNull().orEmpty()
+            val subtitle = if (totp != null) {
+                if (userPart.isNotEmpty()) "$userPart • 2FA $totp" else "2FA $totp"
+            } else {
+                userPart
+            }
+            return buildInlinePresentation(
+                context = context,
+                spec = spec,
+                attribution = attribution,
+                title = item.title,
+                subtitle = subtitle
+            )
+        }
+
+        @SuppressLint("RestrictedApi")
+        @RequiresApi(Build.VERSION_CODES.R)
+        fun buildInlinePresentation(
+            context: Context,
+            spec: android.widget.inline.InlinePresentationSpec,
+            attribution: PendingIntent,
+            title: String,
+            subtitle: String? = null
+        ): InlinePresentation? {
+            val supportedVersions = spec.style.let { UiVersions.getVersions(it) }
+            if (!supportedVersions.contains(UiVersions.INLINE_UI_VERSION_1)) {
+                return null
+            }
+            val contentBuilder = InlineSuggestionUi.newContentBuilder(attribution)
+                .setTitle(title)
+                .setContentDescription(if (subtitle.isNullOrBlank()) title else "$title $subtitle")
+                .setStartIcon(Icon.createWithResource(context, R.drawable.ic_kloak_shield))
+            if (!subtitle.isNullOrBlank()) {
+                contentBuilder.setSubtitle(subtitle)
+            }
+            return InlinePresentation(contentBuilder.build().slice, spec, false)
+        }
+
+        fun buildDataset(
+            context: Context,
+            parsed: ParsedFormFields,
+            item: VaultItem,
+            inlinePresentation: InlinePresentation? = null,
+            copyTotpNow: Boolean = false
+        ): Dataset? {
+            val totpToken = item.totpSecret?.takeIf { it.isNotBlank() }?.let { TotpEngine.generate(it)?.token }
+            val subtitleText = buildString {
+                append(item.username ?: item.urls.firstOrNull().orEmpty())
+                if (totpToken != null) {
+                    if (isNotEmpty()) append(" • ")
+                    append("2FA $totpToken")
+                }
+            }
+
+            val menuPresentation = RemoteViews(context.packageName, R.layout.autofill_dataset_row).apply {
                 setTextViewText(R.id.autofill_title, item.title)
-                val totpBadge = if (!item.totpSecret.isNullOrBlank()) " • 2FA" else ""
-                setTextViewText(R.id.autofill_subtitle, (item.username ?: item.urls.firstOrNull().orEmpty()) + totpBadge)
+                setTextViewText(R.id.autofill_subtitle, subtitleText)
             }
 
             val username = item.username.orEmpty()
             val password = item.password.orEmpty()
 
-            for (id in parsed.usernameIds) {
-                if (username.isNotEmpty()) {
-                    builder.setValue(id, AutofillValue.forText(username), presentation)
-                    hasField = true
+            val dataset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val presBuilder = Presentations.Builder().setMenuPresentation(menuPresentation)
+                if (inlinePresentation != null) {
+                    presBuilder.setInlinePresentation(inlinePresentation)
                 }
-            }
-            for (id in parsed.passwordIds) {
-                if (password.isNotEmpty()) {
-                    builder.setValue(id, AutofillValue.forText(password), presentation)
-                    hasField = true
+                val presentations = presBuilder.build()
+                val builder = Dataset.Builder(presentations)
+                var hasField = false
+                for (id in parsed.usernameIds) {
+                    if (username.isNotEmpty()) {
+                        builder.setField(id, Field.Builder().setValue(AutofillValue.forText(username)).build())
+                        hasField = true
+                    }
                 }
+                for (id in parsed.passwordIds) {
+                    if (password.isNotEmpty()) {
+                        builder.setField(id, Field.Builder().setValue(AutofillValue.forText(password)).build())
+                        hasField = true
+                    }
+                }
+                if (!hasField) return null
+                builder.build()
+            } else {
+                @Suppress("DEPRECATION")
+                val builder = Dataset.Builder()
+                @Suppress("DEPRECATION")
+                var hasField = false
+                for (id in parsed.usernameIds) {
+                    if (username.isNotEmpty()) {
+                        @Suppress("DEPRECATION")
+                        builder.setValue(id, AutofillValue.forText(username), menuPresentation)
+                        hasField = true
+                    }
+                }
+                for (id in parsed.passwordIds) {
+                    if (password.isNotEmpty()) {
+                        @Suppress("DEPRECATION")
+                        builder.setValue(id, AutofillValue.forText(password), menuPresentation)
+                        hasField = true
+                    }
+                }
+                if (!hasField) return null
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && inlinePresentation != null) {
+                    @Suppress("DEPRECATION")
+                    builder.setInlinePresentation(inlinePresentation)
+                }
+                builder.build()
             }
-            if (!hasField) return null
 
-            // Opportunistically copy live TOTP code to clipboard for matched 2FA accounts
-            if (!item.totpSecret.isNullOrBlank()) {
-                TotpEngine.generate(item.totpSecret)?.let { res ->
-                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newPlainText("Kloak 2FA Code", res.token))
-                }
+            if (copyTotpNow && totpToken != null) {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("Kloak 2FA Code", totpToken))
             }
-            return builder.build()
+            return dataset
         }
     }
 }

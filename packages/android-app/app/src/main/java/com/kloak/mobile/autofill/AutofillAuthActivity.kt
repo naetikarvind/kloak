@@ -168,7 +168,7 @@ class AutofillAuthActivity : FragmentActivity() {
     }
 
     private fun selectCredential(item: VaultItem) {
-        val dataset: Dataset? = KloakAutofillService.buildDataset(this, parsedFields, item)
+        val dataset: Dataset? = KloakAutofillService.buildDataset(this, parsedFields, item, copyTotpNow = true)
         if (dataset != null) {
             val response = FillResponse.Builder().addDataset(dataset).build()
             val reply = Intent().apply {
