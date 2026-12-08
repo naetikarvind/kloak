@@ -4,9 +4,6 @@ import {
   ArrowUpRight,
   Lock,
   Sparkles,
-  Keyboard,
-  ShieldAlert,
-  LayoutGrid,
 } from 'lucide-react';
 import { ChromeIcon } from './BrandIcons';
 import {
@@ -14,29 +11,20 @@ import {
   VariableProximity,
   TextPressure,
   SpecularButton,
+  AppleCarouselStage,
   useGsapHeroEntrance,
   type CipherTelemetry,
+  type AppleCarouselSlide,
 } from './reactbits';
 
-interface HeroSlide {
-  id: 'quickfill' | 'vault' | 'extension' | 'sessions';
-  label: string;
-  badge: string;
-  caption: string;
-  image: string;
-  icon: React.ComponentType<{ size?: number; color?: string }>;
-  anchor: string;
-}
-
-const HERO_SLIDES: HeroSlide[] = [
+const HERO_SLIDES: AppleCarouselSlide[] = [
   {
     id: 'quickfill',
     label: 'All-App Quick Autofill',
     badge: 'macOS · Global Hotkey',
     caption: 'Navigate matched accounts across Arc, Terminal, Slack, or native apps with arrow keys.',
     image: './screenshots/macos-quick-autofill.png',
-    icon: Keyboard,
-    anchor: '#macos-app',
+    anchor: '#macos-quickfill',
   },
   {
     id: 'extension',
@@ -44,8 +32,7 @@ const HERO_SLIDES: HeroSlide[] = [
     badge: 'Extension · Shadow DOM',
     caption: 'Fill logins, live 2FA codes, new passwords, or email aliases directly inside Chrome.',
     image: './screenshots/ext-inpage-autofill.png',
-    icon: ChromeIcon,
-    anchor: '#browser-extension',
+    anchor: '#ext-inpage',
   },
   {
     id: 'sessions',
@@ -53,8 +40,7 @@ const HERO_SLIDES: HeroSlide[] = [
     badge: 'Guardrail · Live Alerts',
     caption: 'Catch expiring OAuth and IAM sessions before losing unsaved work in Linear, AWS, or GitHub.',
     image: './screenshots/ext-popup-sessions.png',
-    icon: ShieldAlert,
-    anchor: '#browser-extension',
+    anchor: '#ext-sessions',
   },
   {
     id: 'vault',
@@ -62,8 +48,7 @@ const HERO_SLIDES: HeroSlide[] = [
     badge: 'macOS · Local AES-256-GCM',
     caption: '3-column workspace with live TOTP countdown rings and per-domain session policies.',
     image: './screenshots/macos-vault-main.png',
-    icon: LayoutGrid,
-    anchor: '#macos-app',
+    anchor: '#macos-session-watch',
   },
 ];
 
@@ -77,9 +62,6 @@ export const Hero: React.FC = () => {
     algo: 'AES-256-GCM',
     blocksGenerated: 1,
   });
-
-  const [activeSlideId, setActiveSlideId] = useState<HeroSlide['id']>('quickfill');
-  const activeSlide = HERO_SLIDES.find((s) => s.id === activeSlideId) || HERO_SLIDES[0];
 
   return (
     <section
@@ -295,89 +277,9 @@ export const Hero: React.FC = () => {
           </div>
         </div>
 
-        {/* Interactive Droppy-Style Hero Showcase Stage */}
+        {/* Apple-Design Auto-Advancing Hero Showcase Stage */}
         <div data-hero-stagger style={{ maxWidth: '1060px', margin: '0 auto' }}>
-          {/* Unified Segmented Slide Control */}
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '18px' }}>
-            <div className="rubber-segment-track">
-              {HERO_SLIDES.map((slide) => {
-                const Icon = slide.icon;
-                const isSelected = slide.id === activeSlideId;
-                return (
-                  <button
-                    key={slide.id}
-                    type="button"
-                    onClick={() => setActiveSlideId(slide.id)}
-                    className={`rubber-segment-btn ${isSelected ? 'is-active' : ''}`}
-                  >
-                    <Icon size={14} color={isSelected ? '#ffffff' : '#94a3b8'} />
-                    <span>{slide.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Crisp Framed Screenshot Canvas */}
-          <div className="droppy-media-stage">
-            <div className="droppy-media-viewport">
-              <img
-                key={activeSlide.id}
-                src={activeSlide.image}
-                alt={activeSlide.label}
-                className="droppy-media-img kloak-vault-swap"
-                loading="eager"
-              />
-            </div>
-
-            {/* Bottom Caption Bar */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '12px',
-                padding: '14px 16px 8px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <span
-                  className="font-mono"
-                  style={{
-                    fontSize: '10.5px',
-                    fontWeight: 700,
-                    padding: '3px 9px',
-                    borderRadius: '9999px',
-                    background: 'rgba(124, 92, 255, 0.16)',
-                    border: '1px solid rgba(124, 92, 255, 0.34)',
-                    color: '#ddd6fe',
-                  }}
-                >
-                  {activeSlide.badge}
-                </span>
-                <span style={{ fontSize: '13.5px', color: '#cbd5e1' }}>
-                  {activeSlide.caption}
-                </span>
-              </div>
-
-              <a
-                href={activeSlide.anchor}
-                style={{
-                  fontSize: '12.5px',
-                  fontWeight: 650,
-                  color: '#a78bfa',
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
-              >
-                <span>Deep Dive</span>
-                <ArrowUpRight size={14} />
-              </a>
-            </div>
-          </div>
+          <AppleCarouselStage slides={HERO_SLIDES} intervalMs={5000} accent="purple" />
         </div>
       </div>
     </section>

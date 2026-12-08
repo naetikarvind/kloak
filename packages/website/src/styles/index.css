@@ -671,13 +671,13 @@ pre,
   transform: translate3d(2px, -1px, 0) scale(1.08);
 }
 
-/* React Bits CardNav (Centered Compact Floating Bar + 3-Card Drawer) */
+/* Hybrid Top Navigation Bar (Normal links + Open-up Panels for macOS & Extension) */
 .cardnav-shell {
   width: 100%;
-  max-width: 800px;
+  max-width: 980px;
   margin: 0 auto;
-  border-radius: 16px;
-  background: rgba(10, 13, 24, 0.84);
+  border-radius: 18px;
+  background: rgba(10, 13, 24, 0.8);
   border: 1px solid rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(24px) saturate(170%);
   -webkit-backdrop-filter: blur(24px) saturate(170%);
@@ -688,78 +688,81 @@ pre,
 }
 
 .cardnav-shell.is-open {
-  border-color: rgba(167, 139, 250, 0.38);
-  background: rgba(11, 14, 26, 0.96);
+  border-color: rgba(167, 139, 250, 0.36);
+  background: rgba(10, 13, 25, 0.96);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 32px 72px -18px rgba(0, 0, 0, 0.92),
-    0 0 60px -24px rgba(124, 92, 255, 0.32);
+    0 0 64px -24px rgba(109, 74, 255, 0.32);
 }
 
 .cardnav-topbar {
   position: relative;
-  height: 58px;
-  padding: 0 10px 0 14px;
+  height: 56px;
+  padding: 0 10px 0 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
 }
 
-.cardnav-hamburger {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
+.nav-item-trigger,
+.nav-item-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 9999px;
   border: none;
   background: transparent;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
+  color: #94a3b8;
+  font-size: 13.5px;
+  font-weight: 560;
+  text-decoration: none;
   cursor: pointer;
-  padding: 0;
-  transition: background-color 0.2s ease;
+  transition: color 0.18s ease, background-color 0.2s ease;
 }
 
-.cardnav-hamburger:hover {
+.nav-item-trigger:hover,
+.nav-item-link:hover,
+.nav-item-trigger.is-open {
+  color: #ffffff;
   background: rgba(255, 255, 255, 0.08);
 }
 
-.cardnav-hamburger-line {
-  width: 19px;
-  height: 2px;
-  border-radius: 2px;
-  background: #f8fafc;
-  transform-origin: center;
-  transition: transform 0.32s var(--ease-spring), opacity 0.2s ease;
+.nav-item-trigger .nav-chevron {
+  transition: transform 0.28s var(--ease-spring);
+  opacity: 0.75;
 }
 
-.cardnav-hamburger.is-open .cardnav-hamburger-line:first-child {
-  transform: translateY(3.5px) rotate(45deg);
+.nav-item-trigger.is-open .nav-chevron {
+  transform: rotate(180deg);
+  opacity: 1;
 }
 
-.cardnav-hamburger.is-open .cardnav-hamburger-line:last-child {
-  transform: translateY(-3.5px) rotate(-45deg);
-}
-
-.cardnav-brand-center {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+.nav-github-pill {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  text-decoration: none;
+  justify-content: center;
+  color: #94a3b8;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  transition: color 0.18s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.nav-github-pill:hover {
   color: #ffffff;
-  font-weight: 800;
-  font-size: 16.5px;
-  letter-spacing: -0.025em;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .cardnav-drawer {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.42s var(--ease-spring), opacity 0.28s ease;
+  transition: grid-template-rows 0.36s var(--ease-spring), opacity 0.24s ease;
   opacity: 0;
 }
 
@@ -772,43 +775,180 @@ pre,
   overflow: hidden;
 }
 
-.cardnav-cards-grid {
+.nav-openup-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  padding: 4px 10px 10px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
 }
 
-.cardnav-card {
-  border-radius: 12px;
-  padding: 18px 18px 16px;
-  min-height: 174px;
+.nav-openup-link {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  transition: transform 0.3s var(--ease-spring), border-color 0.25s ease;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  text-decoration: none;
+  transition: background-color 0.2s ease, transform 0.25s var(--ease-spring);
 }
 
-.cardnav-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.22);
+.nav-openup-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+  transform: translateX(3px);
 }
 
-.cardnav-card-link {
+.nav-openup-link .nav-openup-arrow {
+  opacity: 0.4;
+  transition: opacity 0.2s ease, transform 0.22s var(--ease-spring);
+}
+
+.nav-openup-link:hover .nav-openup-arrow {
+  opacity: 1;
+  transform: translate3d(2px, -2px, 0);
+}
+
+/* Apple.com-Inspired Interactive Carousel Controls */
+.apple-carousel-controls-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.apple-dots-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 14px;
-  font-weight: 500;
-  color: rgba(248, 250, 252, 0.86);
-  text-decoration: none;
-  transition: color 0.18s ease, transform 0.22s var(--ease-spring);
+  gap: 10px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 9999px;
+  background: rgba(22, 26, 40, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 14px 34px -10px rgba(0, 0, 0, 0.72);
 }
 
-.cardnav-card-link:hover {
-  color: #ffffff;
-  transform: translateX(3px);
+.apple-dot-item {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.34);
+  cursor: pointer;
+  transition:
+    width 0.36s var(--ease-spring),
+    background-color 0.25s ease,
+    transform 0.25s var(--ease-spring);
+}
+
+.apple-dot-item:hover {
+  background: rgba(255, 255, 255, 0.72);
+  transform: scale(1.18);
+}
+
+.apple-dot-item.is-active {
+  width: 48px;
+  background: rgba(255, 255, 255, 0.22);
+  transform: none;
+}
+
+.apple-dot-progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+
+.apple-dot-tooltip {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  transform: translate3d(-50%, 4px, 0);
+  white-space: nowrap;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f8fafc;
+  background: rgba(10, 13, 24, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.22s var(--ease-spring);
+}
+
+.apple-dot-item:hover .apple-dot-tooltip.is-visible {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
+
+.apple-play-toggle {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(22, 26, 40, 0.78);
+  color: #f8fafc;
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 14px 34px -10px rgba(0, 0, 0, 0.72);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.28s var(--ease-spring), background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.apple-play-toggle:hover {
+  transform: scale(1.06);
+  background: rgba(34, 40, 62, 0.9);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.apple-play-toggle:active {
+  transform: scale(0.95);
+}
+
+.apple-stage-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 12, 22, 0.72);
+  backdrop-filter: blur(12px);
+  color: #f8fafc;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.22s ease, transform 0.25s var(--ease-spring), background-color 0.2s ease;
+  z-index: 4;
+}
+
+.apple-stage-arrow.is-prev { left: 12px; }
+.apple-stage-arrow.is-next { right: 12px; }
+
+.droppy-media-stage:hover .apple-stage-arrow {
+  opacity: 1;
+}
+
+.apple-stage-arrow:hover {
+  background: rgba(20, 26, 46, 0.92);
+  transform: translateY(-50%) scale(1.08);
 }
 
 /* Unified Segmented Switch Control (Rubber Segment style) */
@@ -940,8 +1080,8 @@ pre,
   mask-image: linear-gradient(to bottom, transparent 0vh, transparent 48vh, #000 88vh);
 }
 
-@media (max-width: 720px) {
-  .cardnav-cards-grid {
+@media (max-width: 860px) {
+  .nav-openup-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -1,7 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import {
   Keyboard,
-  ShieldAlert,
   ShieldCheck,
   Laptop,
   Fingerprint,
@@ -18,14 +17,33 @@ import {
   TextPressure,
   SpecularButton,
   SpotlightCard,
+  AppleCarouselStage,
   useGsapSectionReveal,
+  type AppleCarouselSlide,
 } from './reactbits';
+
+const SESSION_VAULT_SLIDES: AppleCarouselSlide[] = [
+  {
+    id: 'sessions',
+    label: 'Session Watch',
+    badge: 'ACTIVE TELEMETRY',
+    caption: 'Live expiry alerts & draft preservation across Linear & AWS',
+    image: './screenshots/macos-session-watch.png',
+    alt: 'Kloak macOS Session Expiration & Auto-Reauth Monitor',
+  },
+  {
+    id: 'vault',
+    label: 'Vault & 2FA Rings',
+    badge: 'LIQUID GLASS VAULT',
+    caption: '3-column encrypted vault with live TOTP countdowns',
+    image: './screenshots/macos-vault-main.png',
+    alt: 'Kloak macOS 3-column Liquid Glass Vault with live 2FA codes',
+  },
+];
 
 export const MacOSShowcaseSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   useGsapSectionReveal(sectionRef);
-
-  const [sessionTab, setSessionTab] = useState<'sessions' | 'vault'>('sessions');
 
   const quickfillHighlights = [
     {
@@ -205,61 +223,8 @@ export const MacOSShowcaseSection: React.FC = () => {
 
         {/* CHAPTER 2: Session Watch + Liquid Glass Vault */}
         <div id="macos-session-watch" data-reveal className="droppy-chapter-grid is-reversed" style={{ marginBottom: '96px', scrollMarginTop: '100px' }}>
-          <div className="droppy-media-stage">
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '8px',
-                padding: '6px 8px 10px',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div className="rubber-segment-track">
-                <button
-                  type="button"
-                  onClick={() => setSessionTab('sessions')}
-                  className={`rubber-segment-btn ${sessionTab === 'sessions' ? 'is-active' : ''}`}
-                  style={{ padding: '6px 12px', fontSize: '12px' }}
-                >
-                  <ShieldAlert size={13} />
-                  <span>Session Watch</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSessionTab('vault')}
-                  className={`rubber-segment-btn ${sessionTab === 'vault' ? 'is-active' : ''}`}
-                  style={{ padding: '6px 12px', fontSize: '12px' }}
-                >
-                  <Clock size={13} />
-                  <span>Vault &amp; 2FA Rings</span>
-                </button>
-              </div>
-              <span className="font-mono" style={{ fontSize: '11px', color: '#94a3b8' }}>
-                {sessionTab === 'sessions'
-                  ? 'Active Browser Session Telemetry'
-                  : '3-Column Vault + Live TOTP'}
-              </span>
-            </div>
-
-            <div className="droppy-media-viewport">
-              <img
-                key={sessionTab}
-                src={
-                  sessionTab === 'sessions'
-                    ? './screenshots/macos-session-watch.png'
-                    : './screenshots/macos-vault-main.png'
-                }
-                alt={
-                  sessionTab === 'sessions'
-                    ? 'Kloak macOS Session Expiration & Auto-Reauth Monitor'
-                    : 'Kloak macOS 3-column Liquid Glass Vault with live 2FA codes'
-                }
-                className="droppy-media-img kloak-vault-swap"
-                loading="lazy"
-              />
-            </div>
+          <div>
+            <AppleCarouselStage slides={SESSION_VAULT_SLIDES} intervalMs={5400} accent="purple" />
           </div>
 
           <div className="droppy-copy-col">

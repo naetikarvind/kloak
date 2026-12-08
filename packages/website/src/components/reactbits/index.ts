@@ -11,6 +11,7 @@ export { VariableProximity } from './VariableProximity';
 export { TextPressure } from './TextPressure';
 export { SpecularButton, type SpecularButtonProps } from './SpecularButton';
 export { CardNav } from './CardNav';
+export { AppleCarouselStage, type AppleCarouselSlide } from './AppleCarouselStage';
 export {
   useGsapSectionReveal,
   useGsapHeroEntrance,

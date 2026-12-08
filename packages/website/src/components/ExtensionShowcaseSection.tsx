@@ -1,12 +1,8 @@
 import React, { useRef, useState } from 'react';
 import {
-  ShieldAlert,
   ShieldCheck,
   Puzzle,
   Sparkles,
-  PanelRight,
-  KeyRound,
-  Wand2,
   ArrowUpRight,
   Lock,
   Layers,
@@ -18,19 +14,17 @@ import {
   TextPressure,
   SpecularButton,
   SpotlightCard,
+  AppleCarouselStage,
   useGsapSectionReveal,
+  type AppleCarouselSlide,
 } from './reactbits';
 
 type ExtensionPopupTab = 'sessions' | 'sidepanel' | 'vault' | 'generator';
 
-interface PopupViewMeta {
+interface PopupViewMeta extends AppleCarouselSlide {
   id: ExtensionPopupTab;
-  label: string;
-  image: string;
-  badge: string;
   title: string;
   desc: string;
-  icon: React.ComponentType<{ size?: number; color?: string }>;
 }
 
 const POPUP_VIEWS: PopupViewMeta[] = [
@@ -41,7 +35,7 @@ const POPUP_VIEWS: PopupViewMeta[] = [
     badge: 'GUARDRAIL ACTIVE',
     title: 'Per-Tab Session Expiration Watch',
     desc: 'Isolates session state by cookie store and tab so duplicate tabs never trigger false cross-tab banners. Click Renew or Sign In directly from the alert.',
-    icon: ShieldAlert,
+    caption: 'Live per-tab alerts across Linear, AWS & GitHub',
   },
   {
     id: 'sidepanel',
@@ -50,7 +44,7 @@ const POPUP_VIEWS: PopupViewMeta[] = [
     badge: 'LIVE SIDE PANEL',
     title: 'Docked Chrome Side Panel',
     desc: 'Keep credentials, TOTP rings, and live session telemetry docked beside multi-step cloud consoles and developer portals.',
-    icon: PanelRight,
+    caption: 'Docked credential & session sidebar in Chrome',
   },
   {
     id: 'vault',
@@ -59,7 +53,7 @@ const POPUP_VIEWS: PopupViewMeta[] = [
     badge: 'SUGGESTED FOR TAB',
     title: 'Context-Aware Toolbar Popup',
     desc: 'Instantly surfaces matching domain logins, one-click Fill / Copy Pass buttons, and live 2FA codes locked inside your macOS helper.',
-    icon: KeyRound,
+    caption: 'Matched logins, Fill All & TOTP rings on click',
   },
   {
     id: 'generator',
@@ -68,7 +62,7 @@ const POPUP_VIEWS: PopupViewMeta[] = [
     badge: 'CSPRNG + ALIAS',
     title: 'Instant Password & Alias Minting',
     desc: 'Generate cryptographic passwords or disposable masked aliases during sign-up and save them directly to your local vault.',
-    icon: Wand2,
+    caption: 'Hardware entropy generator inside extension popup',
   },
 ];
 
@@ -273,38 +267,14 @@ export const ExtensionShowcaseSection: React.FC = () => {
 
         {/* CHAPTER 2: Per-Tab Session Watch, Side Panel, Vault & Generator Popups */}
         <div id="ext-sessions" data-reveal className="droppy-chapter-grid is-reversed" style={{ marginBottom: '78px', scrollMarginTop: '100px' }}>
-          <div className="droppy-media-stage">
-            {/* Single Clean Segmented Explorer Control */}
-            <div style={{ padding: '6px 8px 10px' }}>
-              <div className="rubber-segment-track">
-                {POPUP_VIEWS.map((view) => {
-                  const Icon = view.icon;
-                  const active = view.id === popupTab;
-                  return (
-                    <button
-                      key={view.id}
-                      type="button"
-                      onClick={() => setPopupTab(view.id)}
-                      className={`rubber-segment-btn ${active ? 'is-active-emerald' : ''}`}
-                      style={{ fontSize: '12px', padding: '6px 11px' }}
-                    >
-                      <Icon size={13} color={active ? '#a7f3d0' : '#94a3b8'} />
-                      <span>{view.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="droppy-media-viewport">
-              <img
-                key={activePopup.id}
-                src={activePopup.image}
-                alt={activePopup.title}
-                className="droppy-media-img kloak-vault-swap"
-                loading="lazy"
-              />
-            </div>
+          <div>
+            <AppleCarouselStage
+              slides={POPUP_VIEWS}
+              intervalMs={5000}
+              accent="emerald"
+              showCaptionBar={false}
+              onActiveSlideChange={(slide) => setPopupTab(slide.id as ExtensionPopupTab)}
+            />
           </div>
 
           <div className="droppy-copy-col">
