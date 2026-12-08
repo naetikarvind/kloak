@@ -25,9 +25,7 @@ export const MacOSShowcaseSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   useGsapSectionReveal(sectionRef);
 
-  const [quickfillPoint, setQuickfillPoint] = useState(0);
   const [sessionTab, setSessionTab] = useState<'sessions' | 'vault'>('sessions');
-  const [healthFilter, setHealthFilter] = useState(0);
 
   const quickfillHighlights = [
     {
@@ -134,7 +132,7 @@ export const MacOSShowcaseSection: React.FC = () => {
         </div>
 
         {/* CHAPTER 1: All-App Quick Autofill Popup */}
-        <div data-reveal className="droppy-chapter-grid" style={{ marginBottom: '96px' }}>
+        <div id="macos-quickfill" data-reveal className="droppy-chapter-grid" style={{ marginBottom: '96px', scrollMarginTop: '100px' }}>
           <div className="droppy-copy-col">
             <div className="badge-pill" style={{ marginBottom: '14px' }}>
               <Keyboard size={13} color="#22d3ee" />
@@ -169,35 +167,27 @@ export const MacOSShowcaseSection: React.FC = () => {
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {quickfillHighlights.map((item, idx) => {
-                const active = idx === quickfillPoint;
-                return (
-                  <button
-                    key={item.title}
-                    type="button"
-                    onClick={() => setQuickfillPoint(idx)}
-                    className={`droppy-feature-pill ${active ? 'is-active' : ''}`}
+              {quickfillHighlights.map((item) => (
+                <div key={item.title} className="feature-callout">
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      marginBottom: '4px',
+                    }}
                   >
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '10px',
-                        marginBottom: '4px',
-                      }}
-                    >
-                      <span style={{ fontWeight: 700, fontSize: '14.5px', color: '#ffffff' }}>
-                        {item.title}
-                      </span>
-                      <span className="kloak-kbd">{item.kbd}</span>
-                    </div>
-                    <p style={{ fontSize: '13px', color: '#94a3b8', lineHeight: 1.5 }}>
-                      {item.desc}
-                    </p>
-                  </button>
-                );
-              })}
+                    <span style={{ fontWeight: 700, fontSize: '14.5px', color: '#ffffff' }}>
+                      {item.title}
+                    </span>
+                    <span className="kloak-kbd">{item.kbd}</span>
+                  </div>
+                  <p style={{ fontSize: '13px', color: '#94a3b8', lineHeight: 1.5 }}>
+                    {item.desc}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -214,7 +204,7 @@ export const MacOSShowcaseSection: React.FC = () => {
         </div>
 
         {/* CHAPTER 2: Session Watch + Liquid Glass Vault */}
-        <div data-reveal className="droppy-chapter-grid is-reversed" style={{ marginBottom: '96px' }}>
+        <div id="macos-session-watch" data-reveal className="droppy-chapter-grid is-reversed" style={{ marginBottom: '96px', scrollMarginTop: '100px' }}>
           <div className="droppy-media-stage">
             <div
               style={{
@@ -222,17 +212,16 @@ export const MacOSShowcaseSection: React.FC = () => {
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '8px',
-                padding: '6px 10px 10px',
+                padding: '6px 8px 10px',
                 flexWrap: 'wrap',
               }}
             >
-              <div style={{ display: 'inline-flex', gap: '6px' }}>
+              <div className="rubber-segment-track">
                 <button
                   type="button"
                   onClick={() => setSessionTab('sessions')}
-                  className={`specular-btn specular-btn-sm ${
-                    sessionTab === 'sessions' ? 'specular-btn-primary' : 'specular-btn-dark'
-                  }`}
+                  className={`rubber-segment-btn ${sessionTab === 'sessions' ? 'is-active' : ''}`}
+                  style={{ padding: '6px 12px', fontSize: '12px' }}
                 >
                   <ShieldAlert size={13} />
                   <span>Session Watch</span>
@@ -240,9 +229,8 @@ export const MacOSShowcaseSection: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSessionTab('vault')}
-                  className={`specular-btn specular-btn-sm ${
-                    sessionTab === 'vault' ? 'specular-btn-primary' : 'specular-btn-dark'
-                  }`}
+                  className={`rubber-segment-btn ${sessionTab === 'vault' ? 'is-active' : ''}`}
+                  style={{ padding: '6px 12px', fontSize: '12px' }}
                 >
                   <Clock size={13} />
                   <span>Vault &amp; 2FA Rings</span>
@@ -364,7 +352,7 @@ export const MacOSShowcaseSection: React.FC = () => {
         </div>
 
         {/* CHAPTER 3: Password Health & Local Security Audit */}
-        <div data-reveal className="droppy-chapter-grid" style={{ marginBottom: '78px' }}>
+        <div id="macos-health" data-reveal className="droppy-chapter-grid" style={{ marginBottom: '78px', scrollMarginTop: '100px' }}>
           <div className="droppy-copy-col">
             <div
               className="badge-pill"
@@ -407,39 +395,31 @@ export const MacOSShowcaseSection: React.FC = () => {
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {healthHighlights.map((item, idx) => {
-                const active = idx === healthFilter;
-                return (
-                  <button
-                    key={item.badge}
-                    type="button"
-                    onClick={() => setHealthFilter(idx)}
-                    className={`droppy-feature-pill ${active ? 'is-active' : ''}`}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                      <span
-                        className="font-mono"
-                        style={{
-                          fontSize: '10.5px',
-                          fontWeight: 700,
-                          padding: '2px 7px',
-                          borderRadius: '6px',
-                          background: 'rgba(239, 68, 68, 0.16)',
-                          color: '#fca5a5',
-                        }}
-                      >
-                        {item.badge}
-                      </span>
-                      <span style={{ fontWeight: 700, fontSize: '14.5px', color: '#ffffff' }}>
-                        {item.title}
-                      </span>
-                    </div>
-                    <p style={{ fontSize: '13px', color: '#94a3b8', lineHeight: 1.5 }}>
-                      {item.desc}
-                    </p>
-                  </button>
-                );
-              })}
+              {healthHighlights.map((item) => (
+                <div key={item.badge} className="feature-callout">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
+                    <span
+                      className="font-mono"
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: '6px',
+                        background: 'rgba(239, 68, 68, 0.16)',
+                        color: '#fca5a5',
+                      }}
+                    >
+                      {item.badge}
+                    </span>
+                    <span style={{ fontWeight: 700, fontSize: '14.5px', color: '#ffffff' }}>
+                      {item.title}
+                    </span>
+                  </div>
+                  <p style={{ fontSize: '13px', color: '#94a3b8', lineHeight: 1.5 }}>
+                    {item.desc}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -455,7 +435,7 @@ export const MacOSShowcaseSection: React.FC = () => {
           </div>
         </div>
 
-        {/* "And more on macOS" 4-Tile Strip (Droppy aesthetic) */}
+        {/* "And more on macOS" 4-Tile Strip */}
         <div data-reveal>
           <div style={{ marginBottom: '20px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
             <h4 style={{ fontSize: '22px', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.02em' }}>

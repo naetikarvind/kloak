@@ -99,7 +99,6 @@ export const ExtensionShowcaseSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   useGsapSectionReveal(sectionRef);
 
-  const [inpageIdx, setInpageIdx] = useState(0);
   const [popupTab, setPopupTab] = useState<ExtensionPopupTab>('sessions');
 
   const activePopup = POPUP_VIEWS.find((v) => v.id === popupTab) || POPUP_VIEWS[0];
@@ -192,7 +191,7 @@ export const ExtensionShowcaseSection: React.FC = () => {
         </div>
 
         {/* CHAPTER 1: In-Page Shadow DOM Autofill & Phishing Shield */}
-        <div data-reveal className="droppy-chapter-grid" style={{ marginBottom: '96px' }}>
+        <div id="ext-inpage" data-reveal className="droppy-chapter-grid" style={{ marginBottom: '96px', scrollMarginTop: '100px' }}>
           <div className="droppy-copy-col">
             <div
               className="badge-pill"
@@ -235,36 +234,28 @@ export const ExtensionShowcaseSection: React.FC = () => {
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {INPAGE_CAPABILITIES.map((cap, idx) => {
-                const active = idx === inpageIdx;
-                return (
-                  <button
-                    key={cap.tag}
-                    type="button"
-                    onClick={() => setInpageIdx(idx)}
-                    className={`droppy-feature-pill ${active ? 'is-active-emerald' : ''}`}
+              {INPAGE_CAPABILITIES.map((cap) => (
+                <div key={cap.tag} className="feature-callout">
+                  <div
+                    className="font-mono"
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      color: '#6ee7b7',
+                      letterSpacing: '0.06em',
+                      marginBottom: '4px',
+                    }}
                   >
-                    <div
-                      className="font-mono"
-                      style={{
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        color: active ? '#6ee7b7' : '#94a3b8',
-                        letterSpacing: '0.06em',
-                        marginBottom: '4px',
-                      }}
-                    >
-                      {cap.tag}
-                    </div>
-                    <div style={{ fontWeight: 700, fontSize: '14.5px', color: '#ffffff', marginBottom: '3px' }}>
-                      {cap.title}
-                    </div>
-                    <p style={{ fontSize: '13px', color: '#94a3b8', lineHeight: 1.5 }}>
-                      {cap.desc}
-                    </p>
-                  </button>
-                );
-              })}
+                    {cap.tag}
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: '14.5px', color: '#ffffff', marginBottom: '3px' }}>
+                    {cap.title}
+                  </div>
+                  <p style={{ fontSize: '13px', color: '#94a3b8', lineHeight: 1.5 }}>
+                    {cap.desc}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -281,36 +272,28 @@ export const ExtensionShowcaseSection: React.FC = () => {
         </div>
 
         {/* CHAPTER 2: Per-Tab Session Watch, Side Panel, Vault & Generator Popups */}
-        <div data-reveal className="droppy-chapter-grid is-reversed" style={{ marginBottom: '78px' }}>
+        <div id="ext-sessions" data-reveal className="droppy-chapter-grid is-reversed" style={{ marginBottom: '78px', scrollMarginTop: '100px' }}>
           <div className="droppy-media-stage">
-            {/* Interactive 4-Tab Popup Explorer */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                flexWrap: 'wrap',
-                padding: '6px 8px 10px',
-              }}
-            >
-              {POPUP_VIEWS.map((view) => {
-                const Icon = view.icon;
-                const active = view.id === popupTab;
-                return (
-                  <button
-                    key={view.id}
-                    type="button"
-                    onClick={() => setPopupTab(view.id)}
-                    className={`specular-btn specular-btn-sm ${
-                      active ? 'specular-btn-emerald' : 'specular-btn-dark'
-                    }`}
-                    style={{ fontSize: '12px', padding: '7px 12px' }}
-                  >
-                    <Icon size={13} color={active ? '#a7f3d0' : '#94a3b8'} />
-                    <span>{view.label}</span>
-                  </button>
-                );
-              })}
+            {/* Single Clean Segmented Explorer Control */}
+            <div style={{ padding: '6px 8px 10px' }}>
+              <div className="rubber-segment-track">
+                {POPUP_VIEWS.map((view) => {
+                  const Icon = view.icon;
+                  const active = view.id === popupTab;
+                  return (
+                    <button
+                      key={view.id}
+                      type="button"
+                      onClick={() => setPopupTab(view.id)}
+                      className={`rubber-segment-btn ${active ? 'is-active-emerald' : ''}`}
+                      style={{ fontSize: '12px', padding: '6px 11px' }}
+                    >
+                      <Icon size={13} color={active ? '#a7f3d0' : '#94a3b8'} />
+                      <span>{view.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="droppy-media-viewport">
@@ -359,13 +342,13 @@ export const ExtensionShowcaseSection: React.FC = () => {
 
             <p style={{ color: 'var(--text-muted)', fontSize: '15.5px', lineHeight: 1.65, marginBottom: '22px' }}>
               <TextPressure
-                text="Switch between the four toolbar views on the left — every tab maintains its own isolated session monitor, quick generator, and side panel."
+                text="Switch between the four toolbar views — every tab maintains its own isolated session monitor, quick generator, and side panel."
                 baseWeight={400}
                 maxWeight={780}
               />
             </p>
 
-            {/* Active Popup Card Detail */}
+            {/* Active Popup Detail Card (without redundant bottom pill buttons) */}
             <div
               key={activePopup.id}
               className="kloak-vault-swap"
@@ -374,7 +357,6 @@ export const ExtensionShowcaseSection: React.FC = () => {
                 borderRadius: '18px',
                 background: 'rgba(16, 185, 129, 0.08)',
                 border: '1px solid rgba(52, 211, 153, 0.28)',
-                marginBottom: '16px',
               }}
             >
               <div
@@ -396,32 +378,10 @@ export const ExtensionShowcaseSection: React.FC = () => {
                 {activePopup.desc}
               </p>
             </div>
-
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {POPUP_VIEWS.map((view) => (
-                <button
-                  key={view.id}
-                  type="button"
-                  onClick={() => setPopupTab(view.id)}
-                  className="kloak-kbd"
-                  style={{
-                    cursor: 'pointer',
-                    padding: '5px 10px',
-                    background:
-                      view.id === popupTab ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255,255,255,0.05)',
-                    borderColor:
-                      view.id === popupTab ? 'rgba(52, 211, 153, 0.5)' : 'rgba(255,255,255,0.1)',
-                    color: view.id === popupTab ? '#a7f3d0' : '#94a3b8',
-                  }}
-                >
-                  {view.label}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
 
-        {/* "And more inside the extension" Strip */}
+        {/* "Built for multi-tab velocity" Strip */}
         <div data-reveal>
           <div style={{ marginBottom: '20px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
             <h4 style={{ fontSize: '22px', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.02em' }}>

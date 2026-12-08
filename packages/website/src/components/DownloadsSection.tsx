@@ -259,16 +259,7 @@ export const DownloadsSection: React.FC = () => {
                 <span>Setup Checklist</span>
               </div>
 
-              <div
-                style={{
-                  display: 'inline-flex',
-                  gap: '4px',
-                  padding: '4px',
-                  borderRadius: '12px',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                }}
-              >
+              <div className="rubber-segment-track">
                 {([
                   { id: 'dmg', label: 'macOS App' },
                   { id: 'extension', label: 'Browser Extension' },
@@ -277,17 +268,8 @@ export const DownloadsSection: React.FC = () => {
                     key={tab.id}
                     type="button"
                     onClick={() => setSetupTab(tab.id)}
-                    style={{
-                      padding: '6px 14px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      fontSize: '12px',
-                      fontWeight: 650,
-                      background: setupTab === tab.id ? 'rgba(124, 92, 255, 0.28)' : 'transparent',
-                      color: setupTab === tab.id ? '#ffffff' : 'var(--text-muted)',
-                      transition: 'all 0.2s var(--ease-spring)',
-                    }}
+                    className={`rubber-segment-btn ${setupTab === tab.id ? 'is-active' : ''}`}
+                    style={{ padding: '6px 14px', fontSize: '12px' }}
                   >
                     {tab.label}
                   </button>

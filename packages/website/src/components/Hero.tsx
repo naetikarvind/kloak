@@ -297,41 +297,25 @@ export const Hero: React.FC = () => {
 
         {/* Interactive Droppy-Style Hero Showcase Stage */}
         <div data-hero-stagger style={{ maxWidth: '1060px', margin: '0 auto' }}>
-          {/* Micro-Interactive Slide Switcher Bar */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              flexWrap: 'wrap',
-              marginBottom: '18px',
-            }}
-          >
-            {HERO_SLIDES.map((slide) => {
-              const Icon = slide.icon;
-              const isSelected = slide.id === activeSlideId;
-              return (
-                <button
-                  key={slide.id}
-                  type="button"
-                  onClick={() => setActiveSlideId(slide.id)}
-                  className={`specular-btn specular-btn-sm ${
-                    isSelected ? 'specular-btn-primary' : 'specular-btn-dark'
-                  }`}
-                  style={{
-                    padding: '8px 15px',
-                    fontSize: '12.5px',
-                    borderColor: isSelected
-                      ? 'rgba(167, 139, 250, 0.55)'
-                      : 'rgba(255, 255, 255, 0.1)',
-                  }}
-                >
-                  <Icon size={14} color={isSelected ? '#ffffff' : '#94a3b8'} />
-                  <span>{slide.label}</span>
-                </button>
-              );
-            })}
+          {/* Unified Segmented Slide Control */}
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '18px' }}>
+            <div className="rubber-segment-track">
+              {HERO_SLIDES.map((slide) => {
+                const Icon = slide.icon;
+                const isSelected = slide.id === activeSlideId;
+                return (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    onClick={() => setActiveSlideId(slide.id)}
+                    className={`rubber-segment-btn ${isSelected ? 'is-active' : ''}`}
+                  >
+                    <Icon size={14} color={isSelected ? '#ffffff' : '#94a3b8'} />
+                    <span>{slide.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Crisp Framed Screenshot Canvas */}
