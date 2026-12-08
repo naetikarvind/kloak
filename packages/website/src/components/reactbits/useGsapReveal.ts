@@ -46,4 +46,39 @@ export function useGsapSectionReveal(
   }, [sectionRef, selector]);
 }
 
+export function useGsapHeroEntrance(
+  containerRef: RefObject<HTMLElement | null>,
+  selector = '[data-hero-stagger]',
+) {
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const targets = gsap.utils.toArray<HTMLElement>(selector, container);
+        if (targets.length === 0) return;
+
+        gsap.fromTo(
+          targets,
+          { autoAlpha: 0, y: 20 },
+          {
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.68,
+            stagger: 0.08,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity,visibility',
+          },
+        );
+      }, container);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, [containerRef, selector]);
+}
+
 export { gsap, ScrollTrigger };

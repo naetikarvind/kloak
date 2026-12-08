@@ -45,7 +45,7 @@ export const Footer: React.FC = () => {
               </span>
             </div>
             <p style={{ color: 'var(--text-muted)', fontSize: '13.5px', lineHeight: 1.6, marginBottom: '16px' }}>
-              Zero-knowledge macOS password manager &amp; standalone background daemon bridged natively to Chromium and Raycast.
+              Zero-knowledge macOS password manager &amp; standalone background daemon bridged natively over UNIX domain sockets to Chromium.
             </p>
             <a
               href="https://github.com/naetikarvind/kloak"
@@ -76,7 +76,8 @@ export const Footer: React.FC = () => {
               Platform
             </div>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px' }}>
-              <li><a href="#features" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Capabilities</a></li>
+              <li><a href="#macos-app" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>macOS Desktop App</a></li>
+              <li><a href="#browser-extension" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Browser Extension</a></li>
               <li><a href="#architecture" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Architecture</a></li>
               <li><a href="#generator" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>CSPRNG Generator</a></li>
               <li><a href="#compare" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Competitor Matrix</a></li>
@@ -112,12 +113,12 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <a
-                  href="https://github.com/naetikarvind/kloak/tree/main/packages/raycast-extension"
+                  href="https://github.com/naetikarvind/kloak/releases/tag/v1.2.1"
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ color: 'var(--text-muted)', textDecoration: 'none' }}
                 >
-                  Raycast Extension
+                  Release Notes (v1.2.1)
                 </a>
               </li>
             </ul>

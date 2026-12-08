@@ -1,8 +1,10 @@
 import React from 'react';
+import { ScrollProgressBar, AuroraCanvas, GridMotion } from './components/reactbits';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { StatsRibbon } from './components/StatsRibbon';
-import { BentoShowcaseSection } from './components/BentoShowcaseSection';
+import { MacOSShowcaseSection } from './components/MacOSShowcaseSection';
+import { ExtensionShowcaseSection } from './components/ExtensionShowcaseSection';
 import { ArchitectureSection } from './components/ArchitectureSection';
 import { GeneratorDemo } from './components/GeneratorDemo';
 import { ComparisonSection } from './components/ComparisonSection';
@@ -10,7 +12,6 @@ import { DownloadsSection } from './components/DownloadsSection';
 import { PrivacySummarySection } from './components/PrivacySummarySection';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
-import { AuroraCanvas, GridMotion, ScrollProgressBar } from './components/reactbits';
 
 export const App: React.FC = () => {
   return (
@@ -26,7 +27,8 @@ export const App: React.FC = () => {
       <main style={{ position: 'relative', zIndex: 2 }}>
         <Hero />
         <StatsRibbon />
-        <BentoShowcaseSection />
+        <MacOSShowcaseSection />
+        <ExtensionShowcaseSection />
         <ArchitectureSection />
         <GeneratorDemo />
         <ComparisonSection />
@@ -39,5 +41,4 @@ export const App: React.FC = () => {
     </div>
   );
 };
-
 export default App;

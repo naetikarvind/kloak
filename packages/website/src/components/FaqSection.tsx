@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { HelpCircle, ChevronDown } from 'lucide-react';
-import { BlurText, useGsapSectionReveal } from './reactbits';
+import { VariableProximity, TextPressure, useGsapSectionReveal } from './reactbits';
 
 interface FaqItem {
   q: string;
@@ -30,7 +30,7 @@ const FAQS: FaqItem[] = [
   },
   {
     q: 'Is Kloak completely free and open source?',
-    a: 'Yes. Kloak has zero paid tiers, zero seat licenses, and zero feature paywalls — including built-in TOTP 2FA, Hardware FIDO2 key protection, Breach Check, and Raycast integration.',
+    a: 'Yes. Kloak has zero paid tiers, zero seat licenses, and zero feature paywalls — including All-App Quick Autofill, built-in TOTP 2FA rings, Password Health audits, and per-tab Session Watch.',
   },
 ];
 
@@ -57,17 +57,27 @@ export const FaqSection: React.FC = () => {
           </div>
           <h2
             style={{
-              fontSize: 'clamp(28px, 4vw, 42px)',
-              fontWeight: 800,
+              fontSize: 'clamp(28px, 4vw, 44px)',
               letterSpacing: '-0.03em',
               color: '#ffffff',
               marginBottom: '10px',
             }}
           >
-            <BlurText text="Frequently Asked Questions" />
+            <VariableProximity
+              label="Frequently Asked Questions"
+              containerRef={sectionRef}
+              fromWeight={600}
+              toWeight={900}
+              accentWords={['Questions']}
+              accentColor="#60a5fa"
+            />
           </h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '15.5px' }}>
-            Everything you need to know about Kloak’s local cryptography, background daemon, and browser integration.
+            <TextPressure
+              text="Everything you need to know about Kloak’s local cryptography, background daemon, and browser integration."
+              baseWeight={410}
+              maxWeight={800}
+            />
           </p>
         </div>
 

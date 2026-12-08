@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { RefreshCw, Copy, Check, ShieldAlert, KeyRound, Sliders } from 'lucide-react';
-import { BlurText, BorderBeam, MagnetButton, useGsapSectionReveal } from './reactbits';
+import {
+  VariableProximity,
+  TextPressure,
+  DecryptedText,
+  BorderBeam,
+  SpecularButton,
+  useGsapSectionReveal,
+} from './reactbits';
 
 const PASSPHRASE_WORDS = [
   'alpha', 'beacon', 'cipher', 'delta', 'echo', 'falcon', 'granite', 'harbor',
@@ -39,6 +46,7 @@ export const GeneratorDemo: React.FC = () => {
   const [includeNumber, setIncludeNumber] = useState(true);
 
   const [generated, setGenerated] = useState('');
+  const [genTick, setGenTick] = useState(0);
   const [copied, setCopied] = useState(false);
 
   const generate = useCallback(() => {
@@ -70,6 +78,7 @@ export const GeneratorDemo: React.FC = () => {
       }
       setGenerated(words.join(separator));
     }
+    setGenTick((t) => t + 1);
   }, [mode, length, upper, lower, numbers, symbols, wordCount, separator, capitalize, includeNumber]);
 
   useEffect(() => {
@@ -121,17 +130,27 @@ export const GeneratorDemo: React.FC = () => {
           </div>
           <h2
             style={{
-              fontSize: 'clamp(28px, 4vw, 42px)',
-              fontWeight: 800,
+              fontSize: 'clamp(28px, 4vw, 44px)',
               letterSpacing: '-0.03em',
               color: '#ffffff',
               marginBottom: '12px',
             }}
           >
-            <BlurText text="Generate Secrets With True CSPRNG Entropy" />
+            <VariableProximity
+              label="Generate Secrets With True CSPRNG Entropy"
+              containerRef={sectionRef}
+              fromWeight={600}
+              toWeight={900}
+              accentWords={['CSPRNG', 'Entropy']}
+              accentColor="#a78bfa"
+            />
           </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '15.5px', maxWidth: '620px', margin: '0 auto' }}>
-            Test Kloak’s rejection-sampled WebCrypto engine right here in your browser. Zero bytes leave memory.
+          <p style={{ color: 'var(--text-muted)', fontSize: '15.5px', maxWidth: '640px', margin: '0 auto' }}>
+            <TextPressure
+              text="Test Kloak’s rejection-sampled WebCrypto engine right here in your browser — every character decrypts locally in volatile memory."
+              baseWeight={410}
+              maxWeight={800}
+            />
           </p>
         </div>
 
@@ -212,55 +231,76 @@ export const GeneratorDemo: React.FC = () => {
                   flex: 1,
                 }}
               >
-                {generated.split('').map((ch, idx) => {
-                  const isDigit = /\d/.test(ch);
-                  const isSym = /[^a-zA-Z0-9]/.test(ch);
-                  const isUpper = /[A-Z]/.test(ch);
-                  return (
-                    <span
-                      key={idx}
-                      style={{
-                        color: isSym ? '#fb923c' : isDigit ? '#2dd4bf' : isUpper ? '#c4b5fd' : '#f8fafc',
-                      }}
-                    >
-                      {ch}
-                    </span>
-                  );
-                })}
+                <DecryptedText
+                  text={generated}
+                  triggerKey={genTick}
+                  speed={22}
+                  sequential={true}
+                  animateOn="both"
+                  characters="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()-_=+"
+                  renderChar={(ch, isRevealed, idx) => {
+                    if (!isRevealed) {
+                      return (
+                        <span
+                          key={idx}
+                          style={{
+                            color: '#a78bfa',
+                            textShadow: '0 0 10px rgba(124, 92, 255, 0.72)',
+                          }}
+                        >
+                          {ch}
+                        </span>
+                      );
+                    }
+                    const isDigit = /\d/.test(ch);
+                    const isSym = /[^a-zA-Z0-9]/.test(ch);
+                    const isUpper = /[A-Z]/.test(ch);
+                    return (
+                      <span
+                        key={idx}
+                        style={{
+                          color: isSym ? '#fb923c' : isDigit ? '#2dd4bf' : isUpper ? '#c4b5fd' : '#f8fafc',
+                        }}
+                      >
+                        {ch}
+                      </span>
+                    );
+                  }}
+                />
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                <button
+                <SpecularButton
                   type="button"
                   onClick={generate}
-                  title="Regenerate"
-                  aria-label="Regenerate secret"
+                  variant="dark"
+                  size="sm"
+                  ariaLabel="Regenerate secret"
                   style={{
-                    width: '40px',
-                    height: '40px',
-                    borderRadius: '11px',
-                    background: 'rgba(255, 255, 255, 0.06)',
-                    border: '1px solid rgba(255, 255, 255, 0.12)',
-                    color: '#ffffff',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    width: '42px',
+                    height: '42px',
+                    padding: 0,
+                    borderRadius: '12px',
                   }}
                 >
-                  <RefreshCw size={17} />
-                </button>
-                <MagnetButton magnetStrength={6}>
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className="btn-primary"
-                    style={{ height: '40px', padding: '0 18px', fontSize: '13.5px' }}
-                  >
-                    {copied ? <Check size={15} /> : <Copy size={15} />}
-                    <span>{copied ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </MagnetButton>
+                  <RefreshCw
+                    size={17}
+                    style={{
+                      transform: `rotate(${genTick * 180}deg)`,
+                      transition: 'transform 0.48s var(--ease-spring)',
+                    }}
+                  />
+                </SpecularButton>
+                <SpecularButton
+                  type="button"
+                  onClick={handleCopy}
+                  variant="primary"
+                  size="sm"
+                  style={{ height: '42px', padding: '0 18px', fontSize: '13.5px' }}
+                >
+                  {copied ? <Check size={15} /> : <Copy size={15} />}
+                  <span>{copied ? 'Copied' : 'Copy'}</span>
+                </SpecularButton>
               </div>
             </div>
 

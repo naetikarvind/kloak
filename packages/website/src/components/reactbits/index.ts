@@ -1,13 +1,19 @@
-export * from './SpotlightCard';
-export * from './ShinyText';
-export * from './DecryptedText';
-export * from './MagnetButton';
-export * from './StarBorder';
-export * from './TiltedCard';
-export * from './AuroraCanvas';
-export * from './BlurText';
-export * from './BorderBeam';
-export * from './ScrollProgressBar';
-export * from './useGsapReveal';
-export * from './GridMotion';
-
+export { BlurText } from './BlurText';
+export { DecryptedText } from './DecryptedText';
+export { BorderBeam } from './BorderBeam';
+export { MagnetButton } from './MagnetButton';
+export { SpotlightCard } from './SpotlightCard';
+export { AuroraCanvas } from './AuroraCanvas';
+export { GridMotion } from './GridMotion';
+export { ScrollProgressBar } from './ScrollProgressBar';
+export { GradientAscii, type CipherTelemetry } from './GradientAscii';
+export { VariableProximity } from './VariableProximity';
+export { TextPressure } from './TextPressure';
+export { SpecularButton, type SpecularButtonProps } from './SpecularButton';
+export { CardNav } from './CardNav';
+export {
+  useGsapSectionReveal,
+  useGsapHeroEntrance,
+  gsap,
+  ScrollTrigger,
+} from './useGsapReveal';

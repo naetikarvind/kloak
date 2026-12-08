@@ -3,47 +3,43 @@ import {
   Download,
   ArrowUpRight,
   Monitor,
-  Terminal,
   PackageCheck,
   Sparkles,
   Check,
   Copy,
 } from 'lucide-react';
 import { ChromeIcon } from './BrandIcons';
-import { BlurText, MagnetButton, SpotlightCard, useGsapSectionReveal } from './reactbits';
+import {
+  VariableProximity,
+  TextPressure,
+  SpecularButton,
+  SpotlightCard,
+  useGsapSectionReveal,
+} from './reactbits';
 
 export const DownloadsSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   useGsapSectionReveal(sectionRef);
-  const [setupTab, setSetupTab] = useState<'dmg' | 'extension' | 'raycast'>('dmg');
+  const [setupTab, setSetupTab] = useState<'dmg' | 'extension'>('dmg');
   const [copiedCmd, setCopiedCmd] = useState(false);
 
-  const installSnippets: Record<'dmg' | 'extension' | 'raycast', { title: string; steps: string[]; cmd?: string }> = {
+  const installSnippets: Record<'dmg' | 'extension', { title: string; steps: string[]; cmd?: string }> = {
     dmg: {
       title: 'macOS Universal DMG + Background LaunchAgent',
       steps: [
         'Download Kloak-macOS.dmg and drag Kloak into /Applications.',
         'Open Kloak once to enroll Touch ID and install the background com.kloak.helper LaunchAgent.',
-        'Enable the Chrome extension — your vault stays reachable even when the desktop window is closed.',
+        'Summon All-App Quick Autofill across any desktop app or launch the browser extension seamlessly.',
       ],
       cmd: 'launchctl list | grep kloak',
     },
     extension: {
-      title: 'Chrome, Brave, Arc & Edge Companion',
+      title: 'Chrome, Brave, Arc, Edge & Opera Companion',
       steps: [
         'Install Kloak directly from the Chrome Web Store or download the v1.2.1 extension zip.',
         'Click the toolbar icon to auto-discover your running KloakHelper LaunchAgent via Native Messaging.',
-        'Press Cmd+Shift+L anywhere or click inline Kloak badges for 1-click auto-fill and session protection.',
+        'Press Cmd+Shift+L anywhere or click inline Kloak badges for 1-click auto-fill, 2FA rings, and Session Watch.',
       ],
-    },
-    raycast: {
-      title: 'Raycast Command Palette Extension',
-      steps: [
-        'Clone or open packages/raycast-extension from the GitHub repository.',
-        'Run npm install && npm run dev to link Kloak commands straight into Raycast.',
-        'Fuzzy-search credentials, copy TOTP 2FA codes, or generate high-entropy secrets in milliseconds.',
-      ],
-      cmd: 'cd packages/raycast-extension && npm install && npm run dev',
     },
   };
 
@@ -61,7 +57,7 @@ export const DownloadsSection: React.FC = () => {
       id="downloads"
       ref={sectionRef}
       style={{
-        padding: '80px 0 64px',
+        padding: '84px 0 64px',
         position: 'relative',
         zIndex: 2,
       }}
@@ -70,32 +66,45 @@ export const DownloadsSection: React.FC = () => {
         <div data-reveal style={{ textAlign: 'center', marginBottom: '48px' }}>
           <div className="badge-pill" style={{ marginBottom: '14px' }}>
             <Sparkles size={13} color="#34d399" />
-            <span>Release v1.2.1</span>
+            <span>Release v1.2.1 · Dual Package</span>
           </div>
           <h2
             style={{
-              fontSize: 'clamp(30px, 4.2vw, 46px)',
-              fontWeight: 800,
+              fontSize: 'clamp(30px, 4.2vw, 48px)',
               letterSpacing: '-0.03em',
               color: '#ffffff',
               marginBottom: '12px',
             }}
           >
-            <BlurText text="Install Kloak Across Every Surface" />
+            <VariableProximity
+              label="Download Kloak for macOS & Browser"
+              containerRef={sectionRef}
+              fromWeight={600}
+              toWeight={900}
+              accentWords={['macOS', 'Browser']}
+              accentColor="#a78bfa"
+            />
           </h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '16px', maxWidth: '640px', margin: '0 auto' }}>
-            Native macOS Universal App, standalone Chromium Extension, and Raycast Command Palette — completely free and open source.
+            <TextPressure
+              text="Pair the native macOS Universal Desktop App with our Manifest V3 Browser Extension — 100% free and open source."
+              baseWeight={410}
+              maxWeight={800}
+            />
           </p>
         </div>
 
-        {/* 3 Target Cards */}
+        {/* Two Dedicated Product Download Cards */}
         <div
           data-reveal
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '18px',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+            gap: '20px',
             marginBottom: '26px',
+            maxWidth: '940px',
+            marginLeft: 'auto',
+            marginRight: 'auto',
           }}
         >
           {/* Card 1: macOS App */}
@@ -105,9 +114,9 @@ export const DownloadsSection: React.FC = () => {
             beamColorFrom="#7c5cff"
             beamColorTo="#3b82f6"
             beamDurationSec={7}
-            style={{ padding: '26px', position: 'relative' }}
+            style={{ padding: '28px', position: 'relative' }}
           >
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between', gap: '20px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between', gap: '22px' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                   <div
@@ -135,37 +144,33 @@ export const DownloadsSection: React.FC = () => {
                       color: '#c4b5fd',
                     }}
                   >
-                    RECOMMENDED
+                    MACOS UNIVERSAL
                   </span>
                 </div>
-                <h3 style={{ fontSize: '20px', fontWeight: 750, color: '#ffffff', marginBottom: '6px' }}>
-                  macOS Desktop &amp; Helper
+                <h3 style={{ fontSize: '21px', fontWeight: 750, color: '#ffffff', marginBottom: '8px' }}>
+                  macOS Desktop App &amp; Helper
                 </h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '13.8px', lineHeight: 1.6 }}>
-                  Apple Silicon + Intel Universal{' '}
+                <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.6 }}>
+                  Apple Silicon + Intel{' '}
                   <code className="font-mono" style={{ color: '#cbd5e1', fontSize: '12.5px' }}>.dmg</code>{' '}
-                  with Secure Enclave Touch ID and background{' '}
-                  <code className="font-mono" style={{ color: '#cbd5e1', fontSize: '12.5px' }}>KloakHelper</code>{' '}
-                  LaunchAgent.
+                  with All-App Quick Autofill Popup, Session Watch, Password Health, Touch ID, and{' '}
+                  <code className="font-mono" style={{ color: '#cbd5e1', fontSize: '12.5px' }}>KloakHelper</code>.
                 </p>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <MagnetButton magnetStrength={7}>
-                  <a
-                    href="https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg"
-                    className="btn-pill-cta btn-pill-primary"
-                    style={{ width: '100%', justifyContent: 'space-between' }}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                      <Download size={15} />
-                      Download macOS (.dmg)
-                    </span>
-                    <span className="cta-icon-circle">
-                      <ArrowUpRight size={14} />
-                    </span>
-                  </a>
-                </MagnetButton>
+                <SpecularButton
+                  href="https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg"
+                  variant="primary"
+                  size="lg"
+                  style={{ width: '100%', justifyContent: 'space-between' }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    <Download size={16} />
+                    Download macOS (.dmg)
+                  </span>
+                  <ArrowUpRight size={16} data-spec-icon />
+                </SpecularButton>
                 <a
                   href="https://github.com/naetikarvind/kloak/releases/tag/v1.2.1"
                   target="_blank"
@@ -179,8 +184,8 @@ export const DownloadsSection: React.FC = () => {
           </SpotlightCard>
 
           {/* Card 2: Browser Extension */}
-          <SpotlightCard spotlightColor="rgba(16, 185, 129, 0.22)" style={{ padding: '26px' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between', gap: '20px' }}>
+          <SpotlightCard spotlightColor="rgba(16, 185, 129, 0.22)" style={{ padding: '28px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between', gap: '22px' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                   <div
@@ -202,29 +207,29 @@ export const DownloadsSection: React.FC = () => {
                     MANIFEST V3
                   </span>
                 </div>
-                <h3 style={{ fontSize: '20px', fontWeight: 750, color: '#ffffff', marginBottom: '6px' }}>
+                <h3 style={{ fontSize: '21px', fontWeight: 750, color: '#ffffff', marginBottom: '8px' }}>
                   Browser Extension v1.2.1
                 </h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '13.8px', lineHeight: 1.6 }}>
-                  Shadow-DOM auto-fill chips, real-time tab session expiry guard, universal importer, and standalone background daemon sync.
+                <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.6 }}>
+                  Shadow-DOM inline autofill bar, live 2FA countdown rings, per-tab Session Watch alerts, and Side Panel for Chrome, Brave, Arc &amp; Edge.
                 </p>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <MagnetButton magnetStrength={7}>
-                  <a
-                    href="https://chrome.google.com/webstore/detail/kloak-password-manager/hajgkgmajepndkhjhcgjenjnfojlphod"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-pill-cta btn-pill-emerald"
-                    style={{ width: '100%', justifyContent: 'space-between' }}
-                  >
-                    <span>Chrome Web Store</span>
-                    <span className="cta-icon-circle" style={{ background: 'rgba(16, 185, 129, 0.24)' }}>
-                      <ArrowUpRight size={14} />
-                    </span>
-                  </a>
-                </MagnetButton>
+                <SpecularButton
+                  href="https://chrome.google.com/webstore/detail/kloak-password-manager/hajgkgmajepndkhjhcgjenjnfojlphod"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  variant="emerald"
+                  size="lg"
+                  style={{ width: '100%', justifyContent: 'space-between' }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    <ChromeIcon size={16} />
+                    Add from Chrome Web Store
+                  </span>
+                  <ArrowUpRight size={16} data-spec-icon />
+                </SpecularButton>
                 <a
                   href="https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.2.1.zip"
                   style={{ fontSize: '12px', color: 'var(--text-dim)', textDecoration: 'none', textAlign: 'center' }}
@@ -234,63 +239,10 @@ export const DownloadsSection: React.FC = () => {
               </div>
             </div>
           </SpotlightCard>
-
-          {/* Card 3: Raycast Extension */}
-          <SpotlightCard spotlightColor="rgba(59, 130, 246, 0.22)" style={{ padding: '26px' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between', gap: '20px' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                  <div
-                    style={{
-                      width: '44px',
-                      height: '44px',
-                      borderRadius: '12px',
-                      background: 'rgba(59, 130, 246, 0.16)',
-                      border: '1px solid rgba(59, 130, 246, 0.36)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Terminal size={21} color="#60a5fa" />
-                  </div>
-                  <span className="font-mono" style={{ fontSize: '11px', color: '#93c5fd' }}>
-                    DEVELOPERS
-                  </span>
-                </div>
-                <h3 style={{ fontSize: '20px', fontWeight: 750, color: '#ffffff', marginBottom: '6px' }}>
-                  Raycast Integration
-                </h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '13.8px', lineHeight: 1.6 }}>
-                  Instant fuzzy search across vault secrets, live 2FA codes, and key generation straight from your Mac command palette.
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <MagnetButton magnetStrength={7}>
-                  <a
-                    href="https://github.com/naetikarvind/kloak/tree/main/packages/raycast-extension"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-pill-cta btn-pill-secondary"
-                    style={{ width: '100%', justifyContent: 'space-between', padding: '6px 8px 6px 18px' }}
-                  >
-                    <span>Explore Raycast Package</span>
-                    <span className="cta-icon-circle">
-                      <ArrowUpRight size={14} />
-                    </span>
-                  </a>
-                </MagnetButton>
-                <span style={{ fontSize: '12px', color: 'var(--text-dim)', textAlign: 'center' }}>
-                  Shared UDS IPC with desktop helper
-                </span>
-              </div>
-            </div>
-          </SpotlightCard>
         </div>
 
         {/* Interactive Quick-Start Drawer */}
-        <div data-reveal className="bezel-outer">
+        <div data-reveal className="bezel-outer" style={{ maxWidth: '940px', margin: '0 auto' }}>
           <div className="bezel-inner" style={{ padding: '22px 24px' }}>
             <div
               style={{
@@ -319,21 +271,20 @@ export const DownloadsSection: React.FC = () => {
               >
                 {([
                   { id: 'dmg', label: 'macOS App' },
-                  { id: 'extension', label: 'Extension' },
-                  { id: 'raycast', label: 'Raycast' },
+                  { id: 'extension', label: 'Browser Extension' },
                 ] as const).map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setSetupTab(tab.id)}
                     style={{
-                      padding: '6px 13px',
+                      padding: '6px 14px',
                       borderRadius: '8px',
                       border: 'none',
                       cursor: 'pointer',
                       fontSize: '12px',
                       fontWeight: 650,
-                      background: setupTab === tab.id ? 'rgba(124, 92, 255, 0.25)' : 'transparent',
+                      background: setupTab === tab.id ? 'rgba(124, 92, 255, 0.28)' : 'transparent',
                       color: setupTab === tab.id ? '#ffffff' : 'var(--text-muted)',
                       transition: 'all 0.2s var(--ease-spring)',
                     }}

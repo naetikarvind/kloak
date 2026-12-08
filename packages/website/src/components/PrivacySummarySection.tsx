@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { ShieldCheck, ArrowUpRight, LockKeyhole, EyeOff, FileCheck2 } from 'lucide-react';
-import { SpotlightCard, BlurText, MagnetButton, useGsapSectionReveal } from './reactbits';
+import { VariableProximity, TextPressure, SpotlightCard, SpecularButton, useGsapSectionReveal } from './reactbits';
 
 export const PrivacySummarySection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
@@ -38,30 +38,35 @@ export const PrivacySummarySection: React.FC = () => {
                 </div>
                 <h2
                   style={{
-                    fontSize: 'clamp(26px, 3.6vw, 38px)',
-                    fontWeight: 800,
+                    fontSize: 'clamp(26px, 3.6vw, 40px)',
                     letterSpacing: '-0.03em',
                     lineHeight: 1.12,
                     color: '#ffffff',
                     marginBottom: '14px',
                   }}
                 >
-                  <BlurText text="Nothing Leaves Your Mac. Literally." />
+                  <VariableProximity
+                    label="Nothing Leaves Your Mac. Literally."
+                    containerRef={sectionRef}
+                    fromWeight={600}
+                    toWeight={900}
+                    accentWords={['Literally.']}
+                    accentColor="#34d399"
+                  />
                 </h2>
                 <p style={{ color: 'var(--text-muted)', fontSize: '15.5px', lineHeight: 1.65, marginBottom: '24px' }}>
-                  Kloak operates without analytics SDKs, remote telemetry endpoints, crash reporters, or cloud accounts.
-                  All IPC traffic runs strictly over authenticated UNIX domain sockets or loopback-locked tokens on your local host.
+                  <TextPressure
+                    text="Kloak operates without analytics SDKs, remote telemetry endpoints, or cloud accounts. All IPC runs strictly over authenticated UNIX domain sockets on your Mac."
+                    baseWeight={410}
+                    maxWeight={800}
+                  />
                 </p>
 
-                <MagnetButton magnetStrength={8}>
-                  <a href="privacy.html" className="btn-pill-cta btn-pill-emerald">
-                    <FileCheck2 size={16} />
-                    <span>Read Full Privacy Architecture</span>
-                    <span className="cta-icon-circle" style={{ background: 'rgba(16, 185, 129, 0.24)' }}>
-                      <ArrowUpRight size={15} />
-                    </span>
-                  </a>
-                </MagnetButton>
+                <SpecularButton href="privacy.html" variant="emerald" size="md">
+                  <FileCheck2 size={16} />
+                  <span>Read Full Privacy Architecture</span>
+                  <ArrowUpRight size={15} data-spec-icon />
+                </SpecularButton>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

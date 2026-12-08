@@ -10,7 +10,7 @@ import {
   ArrowRight,
   Fingerprint,
 } from 'lucide-react';
-import { BlurText, SpotlightCard, useGsapSectionReveal } from './reactbits';
+import { VariableProximity, TextPressure, SpotlightCard, useGsapSectionReveal } from './reactbits';
 
 interface ArchLayer {
   id: string;
@@ -41,18 +41,18 @@ const ARCH_LAYERS: ArchLayer[] = [
     title: 'Standalone KloakHelper Background IPC',
     subtitle: 'Always-Active UNIX Domain Socket + Loopback Token Bridge',
     detail:
-      'Installed cleanly as a lightweight LaunchAgent (com.kloak.helper), Kloak runs silently from boot so your browser extension and Raycast palette connect even when the macOS GUI window is closed.',
+      'Installed cleanly as a lightweight LaunchAgent (com.kloak.helper), Kloak runs silently from boot so All-App Quick Autofill and the browser extension connect even when the macOS GUI window is closed.',
     specs: ['< 8ms IPC Latency', 'UNIX Socket (0600 Perms)', 'Auto-Starts at Login'],
     color: '#22d3ee',
     icon: Cpu,
   },
   {
     id: 'clients',
-    badge: 'LAYER 03 — CLIENTS',
-    title: 'macOS, Chrome & Raycast Surfaces',
-    subtitle: 'Real-Time State Sync Across Every Native Client',
+    badge: 'LAYER 03 — NATIVE + BROWSER',
+    title: 'macOS App & Browser Extension',
+    subtitle: 'Real-Time State Sync Across Desktop & Chrome',
     detail:
-      'Desktop vault edits, generated passwords, and live Chrome tab session watch telemetry synchronize across every open client in milliseconds over authenticated local IPC — never via remote servers.',
+      'All-App Quick Autofill, password updates, and per-tab Chrome Session Watch telemetry synchronize between macOS and your browser in milliseconds over authenticated local IPC — never via remote servers.',
     specs: ['Shadow-DOM Auto-Fill Bar', 'Live Session Expiry Watch', 'Instant Vault Lock Broadcast'],
     color: '#10b981',
     icon: Globe,
@@ -86,16 +86,26 @@ export const ArchitectureSection: React.FC = () => {
           <h2
             style={{
               fontSize: 'clamp(28px, 4vw, 44px)',
-              fontWeight: 800,
               letterSpacing: '-0.03em',
               color: '#ffffff',
               marginBottom: '12px',
             }}
           >
-            <BlurText text="Three Hardened Layers. Zero Attack Surface." />
+            <VariableProximity
+              label="Three Hardened Layers. Zero Attack Surface."
+              containerRef={sectionRef}
+              fromWeight={600}
+              toWeight={900}
+              accentWords={['Hardened', 'Zero']}
+              accentColor="#34d399"
+            />
           </h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '16px', maxWidth: '660px', margin: '0 auto' }}>
-            Inspect how Kloak isolates master secrets inside its background cryptographic engine while delivering instant auto-fill to browsers.
+            <TextPressure
+              text="Inspect how Kloak isolates master secrets inside its background cryptographic engine while delivering instant auto-fill to macOS and Chrome."
+              baseWeight={410}
+              maxWeight={800}
+            />
           </p>
         </div>
 

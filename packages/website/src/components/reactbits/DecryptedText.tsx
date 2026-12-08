@@ -11,14 +11,16 @@ export interface DecryptedTextProps extends React.HTMLAttributes<HTMLSpanElement
   className?: string;
   encryptedClassName?: string;
   animateOn?: 'mount' | 'hover' | 'both';
+  triggerKey?: string | number;
+  renderChar?: (char: string, isRevealed: boolean, index: number) => React.ReactNode;
 }
 
 const DEFAULT_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;:,.<>?';
 
 export const DecryptedText: React.FC<DecryptedTextProps> = ({
   text,
-  speed = 40,
-  maxIterations = 8,
+  speed = 32,
+  maxIterations = 10,
   sequential = true,
   revealDirection = 'start',
   useOriginalCharsOnly = false,
@@ -26,10 +28,12 @@ export const DecryptedText: React.FC<DecryptedTextProps> = ({
   className = '',
   encryptedClassName = '',
   animateOn = 'mount',
+  triggerKey,
+  renderChar,
   ...props
 }) => {
   const [displayText, setDisplayText] = useState<string>(text);
-  const [isHovering, setIsHovering] = useState<boolean>(false);
+  const [revealedCount, setRevealedCount] = useState<number>(text.length);
   const [isScrambling, setIsScrambling] = useState<boolean>(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -49,26 +53,31 @@ export const DecryptedText: React.FC<DecryptedTextProps> = ({
     // Accessibility check: respect prefers-reduced-motion
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setDisplayText(text);
+      setRevealedCount(text.length);
       return;
     }
 
     if (intervalRef.current) clearInterval(intervalRef.current);
     setIsScrambling(true);
+    setRevealedCount(0);
 
     let currentIteration = 0;
-    const totalIterations = sequential ? text.length * 2 : maxIterations;
+    const totalIterations = sequential ? Math.max(8, text.length * 1.4) : maxIterations;
 
     intervalRef.current = setInterval(() => {
       currentIteration++;
+
+      const progressThreshold = sequential
+        ? Math.floor((currentIteration / totalIterations) * text.length)
+        : Math.floor((currentIteration / maxIterations) * text.length);
+
+      setRevealedCount(progressThreshold);
 
       setDisplayText(() => {
         return text
           .split('')
           .map((char, index) => {
             if (char === ' ') return ' ';
-            const progressThreshold = sequential
-              ? Math.floor((currentIteration / totalIterations) * text.length)
-              : Math.floor((currentIteration / maxIterations) * text.length);
 
             if (revealDirection === 'start' && index < progressThreshold) {
               return char;
@@ -83,6 +92,7 @@ export const DecryptedText: React.FC<DecryptedTextProps> = ({
       if (currentIteration >= totalIterations) {
         if (intervalRef.current) clearInterval(intervalRef.current);
         setDisplayText(text);
+        setRevealedCount(text.length);
         setIsScrambling(false);
       }
     }, speed);
@@ -93,33 +103,42 @@ export const DecryptedText: React.FC<DecryptedTextProps> = ({
       triggerAnimation();
     } else {
       setDisplayText(text);
+      setRevealedCount(text.length);
     }
 
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [text, animateOn, triggerAnimation]);
+  }, [text, triggerKey, animateOn, triggerAnimation]);
 
   const handleMouseEnter = () => {
-    setIsHovering(true);
     if (animateOn === 'hover' || animateOn === 'both') {
       triggerAnimation();
     }
-  };
-
-  const handleMouseLeave = () => {
-    setIsHovering(false);
   };
 
   return (
     <span
       className={`${className} ${isScrambling ? encryptedClassName : ''}`}
       onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
       style={{ display: 'inline-block', fontVariantNumeric: 'tabular-nums' }}
       {...props}
     >
-      {displayText}
+      {renderChar
+        ? displayText.split('').map((ch, idx) => {
+            const revealed =
+              !isScrambling ||
+              ch === ' ' ||
+              (revealDirection === 'end'
+                ? idx >= text.length - revealedCount
+                : idx < revealedCount);
+            return (
+              <React.Fragment key={`${idx}-${revealed ? 'r' : 's'}`}>
+                {renderChar(ch, revealed, idx)}
+              </React.Fragment>
+            );
+          })
+        : displayText}
     </span>
   );
 };

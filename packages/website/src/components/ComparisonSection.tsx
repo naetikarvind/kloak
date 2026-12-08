@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Check, X, Shield, Sparkles, Filter } from 'lucide-react';
+import { Check, X, Shield } from 'lucide-react';
 import { KloakLogo } from './KloakLogo';
+import { VariableProximity, TextPressure } from './reactbits';
 
 type FilterCategory = 'all' | 'cloud' | 'local';
 
@@ -181,18 +182,18 @@ export const ComparisonSection: React.FC = () => {
       },
     },
     {
-      title: 'Raycast Command Palette Extension',
-      desc: 'Instant fuzzy vault search and token generation from Raycast.',
+      title: 'All-App Quick Autofill & Session Watch',
+      desc: 'System-wide macOS popup with arrow-key navigation plus per-tab browser session expiration guardrails.',
       category: 'workflow',
       values: {
-        kloak: { status: true, text: 'Native Extension' },
-        '1password': { status: true, text: 'Official' },
-        bitwarden: { status: true, text: 'Community' },
-        apple: { status: false, text: 'AppleScript' },
-        keepassxc: { status: false, text: 'Community' },
-        dashlane: { status: false, text: 'None' },
-        proton: { status: false, text: 'None' },
-        lastpass: { status: false, text: 'None' },
+        kloak: { status: true, text: 'Built-In Native' },
+        '1password': { status: true, text: 'Quick Access only' },
+        bitwarden: { status: false, text: 'No Session Watch' },
+        apple: { status: false, text: 'No Session Watch' },
+        keepassxc: { status: false, text: 'Auto-Type only' },
+        dashlane: { status: false, text: 'No Popup' },
+        proton: { status: false, text: 'No Popup' },
+        lastpass: { status: false, text: 'No Popup' },
       },
     },
     {
@@ -220,11 +221,21 @@ export const ComparisonSection: React.FC = () => {
             <Shield size={14} color="#10b981" />
             <span>Comprehensive Evaluation</span>
           </div>
-          <h2 style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 800, letterSpacing: '-1px', marginBottom: '12px' }}>
-            How Kloak Compares to 7 Other Managers
+          <h2 style={{ fontSize: 'clamp(28px, 4vw, 44px)', letterSpacing: '-0.03em', marginBottom: '12px', color: '#ffffff' }}>
+            <VariableProximity
+              label="How Kloak Compares to 7 Other Managers"
+              fromWeight={600}
+              toWeight={900}
+              accentWords={['Kloak', 'Compares']}
+              accentColor="#a78bfa"
+            />
           </h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '16px', maxWidth: '680px', margin: '0 auto' }}>
-            Compare Kloak against the leading cloud and local password managers. Filter by ecosystem or view the complete landscape.
+            <TextPressure
+              text="Compare Kloak against the leading cloud and local password managers across encryption, telemetry, and daily speed."
+              baseWeight={410}
+              maxWeight={800}
+            />
           </p>
         </div>
 
