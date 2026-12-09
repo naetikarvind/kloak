@@ -20,7 +20,7 @@
 
 Kloak is a fast, local-first password manager, 2FA authenticator, and session guard built for speed, zero-knowledge privacy, and seamless autofill. Powered by your local encrypted vault and native macOS KloakHelper daemon, Kloak keeps your passwords, passkeys, TOTP seeds, and active session monitors strictly on your own device—never on third-party cloud servers.
 
-Enjoy instant inline credential autofill on any website, live 2FA countdown rings, Touch ID biometric unlock, anti-phishing domain verification, per-tab Session Expiration Watch, and high-entropy password generation right inside Chrome, Arc, Brave, Edge, and Opera.
+Enjoy instant inline credential autofill on any website, live 2FA countdown rings, Touch ID biometric unlock, anti-phishing domain verification, per-tab Session Expiration Watch, and high-entropy password generation directly inside your browser.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 KEY FEATURES & CAPABILITIES
@@ -33,13 +33,13 @@ Your master password, credentials, and encryption keys never leave your machine.
 Detects login, registration, and 2FA fields in an isolated Shadow DOM container without letting host page scripts read your vault. Fill usernames and passwords together with Fill All, copy individual fields cleanly, or review exact hostname risk before submitting.
 
 • PER-TAB SESSION EXPIRATION WATCH & GUARDRAILS
-Prevent losing unsaved drafts and active sessions in dashboards like Linear, AWS Console, or GitHub. Kloak tracks authenticated session expiry metadata strictly per tab and cookie store—alerting you cleanly before timeout with 1-click Renew or interactive Sign In while pruning closed tabs immediately.
+Prevent losing unsaved drafts and active sessions across your web dashboards and cloud consoles. Kloak tracks authenticated session expiry metadata strictly per tab and cookie store—alerting you cleanly before timeout with 1-click Renew or interactive Sign In while pruning closed tabs immediately.
 
 • INTEGRATED 2FA TOTP AUTHENTICATOR
 Generates standard RFC 6238 two-factor authentication codes with live 30-second countdown rings inside the inline overlay, toolbar popup, and docked Chrome Side Panel—letting you copy or fill 6-digit codes with one click.
 
-• TOUCH ID & HARDWARE SECURITY KEYS (FIDO2 / YUBIKEY)
-Unlock your vault directly from the browser extension popup or inline overlay using Touch ID via your macOS helper, or authorize access with a physical FIDO2 / YubiKey hardware key when enrolled.
+• TOUCH ID & FIDO2 HARDWARE SECURITY KEYS
+Unlock your vault directly from the browser extension popup or inline overlay using Touch ID via your macOS helper, or authorize access with a physical FIDO2 security key when enrolled.
 
 • REAL-TIME PHISHING & HOMOGRAPH DEFENSE
 Verifies exact origin hostnames, certificate context, and lookalike patterns before surfacing credentials, displaying clear risk indicators right inside the autofill card.
@@ -51,14 +51,14 @@ Keep your full credential vault and live session status open alongside complex w
 Generate WebCrypto CSPRNG random passwords, EFF multi-word passphrases, or masked email aliases directly during account sign-up and save them cleanly into your local vault.
 
 • UNIVERSAL 1-CLICK MIGRATION & ENCRYPTED NOTES
-Import logins, OTP secrets, and secure notes cleanly from 1Password, Bitwarden, Apple Passwords, Chrome CSV, LastPass, KeePass XML, or plain text/markdown files (.txt, .md, .note).
+Migrate existing logins, two-factor secrets, and encrypted notes effortlessly from standard CSV, JSON, XML, or plain text export files directly into your local vault.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 WHAT'S NEW IN VERSION 1.3 (RELEASE NOTES)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 • NEW: PER-TAB SESSION EXPIRATION WATCH & COOKIE-STORE ISOLATION
-Monitor live authenticated sessions across Linear, AWS Console, GitHub, and custom origins right inside the new Sessions toolbar view, docked Side Panel, and native desktop notifications. Multi-tab sessions on the same origin remain isolated per tab and browser cookieStoreId so duplicate tabs never trigger false cross-tab banners or carry stale expiry timestamps onto fresh logins.
+Monitor live authenticated sessions across signed-in web apps right inside the new Sessions toolbar view, docked Side Panel, and native desktop notifications. Multi-tab sessions on the same origin remain isolated per tab and browser cookie store so duplicate tabs never trigger false cross-tab banners or carry stale expiry timestamps onto fresh logins.
 
 • IMPROVED: NON-RELOADING TAB SWITCHING & ALERT DEDUPLICATION
 Clicking Open on any monitored session switches smoothly to the exact active tab without reloading or losing unsaved drafts. Dismissed session alerts stay synced across duplicate tabs and clear immediately when tabs close.
@@ -70,7 +70,7 @@ Updated inline autofill panel with direct Fill All, separate USER / PASS quick c
 Extension popup card highlights now clear automatically when your cursor exits the card or popup loses focus, while Side Panel settings, favorites, and session statuses update cleanly in-place without full-screen resets.
 
 • ENHANCED: REAL-TIME BI-DIRECTIONAL LOCK & PNA HARDENING
-Locking your vault from Chrome immediately wipes in-memory plaintext secrets and locks the companion macOS app (and vice versa), backed by full Chrome Private Network Access (PNA) local IPC hardening and expanded permissions transparency (`cookies`, `alarms`, `notifications`).
+Locking your vault from the browser immediately wipes in-memory plaintext secrets and locks the companion macOS app (and vice versa), backed by local IPC hardening and full permission disclosures.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 HOW TO USE
@@ -98,13 +98,13 @@ Here is why Kloak v1.3 declares each Manifest V3 permission:
 • "Read and change data on all websites" (<all_urls>): Enables the Shadow-DOM autofill content script to detect login, registration, and 2FA fields and insert requested credentials cleanly.
 • "Read browsing history" (tabs): Identifies active tab hostnames and tab IDs for matching logins, phishing checks, and switching directly to expiring tabs when clicking Open.
 • "Access current tab" (activeTab): Grants temporary page access only when you explicitly click the toolbar popup or trigger autofill.
-• "Read and modify cookies" (cookies): Inspects cookie expiration timestamps (`expirationDate`) scoped by `cookieStoreId` strictly in local RAM for Session Expiration Watch warnings. Cookie values are never stored, logged, or transmitted.
+• "Read and modify cookies" (cookies): Inspects cookie expiration timestamps scoped by cookie store strictly in local RAM for Session Expiration Watch warnings. Cookie values are never stored, logged, or transmitted.
 • "Schedule background checks" (alarms): Powers periodic local session-expiration checks and idle auto-lock timers without keeping unnecessary background pages awake.
 • "Display notifications" (notifications): Sends local OS/browser notifications when an active login session is about to expire so you do not lose unsaved form drafts.
 • "Manage side panel" (sidePanel): Renders the docked Side Panel view alongside active tabs.
-• "Communicate with cooperating native applications" (nativeMessaging): Bridges over local OS IPC to the companion Kloak macOS daemon (`com.kloak.daemon`).
+• "Communicate with cooperating native applications" (nativeMessaging): Bridges over local OS IPC to the companion Kloak macOS daemon.
 • "Modify clipboard" (clipboardWrite): Enables one-click copying for passwords, aliases, and 2FA codes.
-• "Storage" (storage): Saves local UI preferences, lock timeouts, and session-alert settings inside isolated `chrome.storage.local`.
+• "Storage" (storage): Saves local UI preferences, lock timeouts, and session-alert settings inside local browser storage.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SUPPORT & PRIVACY POLICY
