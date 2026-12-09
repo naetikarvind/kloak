@@ -1287,7 +1287,7 @@
           />
         </div>
         <span>Kloak</span>
-        <span class="nav-version-pill">v1.2.1</span>
+        <span class="nav-version-pill">v1.3</span>
       </a>
 
       <div class="nav-links">
@@ -1359,7 +1359,7 @@
           <strong>Effective Date:</strong> September 19, 2026
         </div>
         <div class="meta-chip">
-          <strong>Last Updated:</strong> November 17, 2026
+          <strong>Last Updated:</strong> December 9, 2026
         </div>
         <div class="meta-chip">
           <strong>Chrome Store ID:</strong> <span class="code-badge">hajgkgmajepndkhjhcgjenjnfojlphod</span>
@@ -1640,9 +1640,8 @@
             This Privacy Policy applies to the entire <strong>Kloak Password Manager</strong> software ecosystem, specifically:
           </p>
           <ul>
-            <li><strong>Kloak Password Manager Chrome Extension</strong> (Chrome Web Store Extension ID: <span class="code-badge">hajgkgmajepndkhjhcgjenjnfojlphod</span>);</li>
+            <li><strong>Kloak Password Manager Browser Extension v1.3</strong> (Chrome Web Store Extension ID: <span class="code-badge">hajgkgmajepndkhjhcgjenjnfojlphod</span>);</li>
             <li><strong>Kloak Password Manager Native macOS Desktop Application</strong>;</li>
-            <li><strong>Kloak Raycast Command Palette Extension</strong>;</li>
             <li>Official open-source source repositories and documentation hosted under <a href="https://github.com/naetikarvind/kloak" target="_blank" rel="noopener noreferrer" style="color: var(--primary);">github.com/naetikarvind/kloak</a>.</li>
           </ul>
 
@@ -1690,15 +1689,15 @@
             <strong>Native On-Device Confinement:</strong> The content script inspects input attributes purely to display the Kloak autofill badge inside the field and insert requested credentials upon explicit user action. <em>All found form elements and input structures remain strictly native to the local system and browser session. Neither the extension nor the application ever sends any found data back to our servers, developers, or external infrastructure.</em>
           </p>
 
-          <div class="sub-heading">2.3 Web History &amp; Active Tab Domain (URLs)</div>
+          <div class="sub-heading">2.3 Web History, Active Tab Domain &amp; Cookie Expiry Metadata</div>
           <p>
-            <strong>What is accessed:</strong> The active tab's domain name (e.g. <span class="code-badge">github.com</span>) accessed via the <span class="code-badge">tabs</span> and <span class="code-badge">activeTab</span> browser APIs.
+            <strong>What is accessed:</strong> The active tab's domain name (e.g. <span class="code-badge">github.com</span>) accessed via the <span class="code-badge">tabs</span> and <span class="code-badge">activeTab</span> APIs, plus local cookie expiration timestamps (<span class="code-badge">expirationDate</span>) scoped per tab <span class="code-badge">cookieStoreId</span> via the <span class="code-badge">cookies</span> API for Session Expiration Watch.
           </p>
           <p>
-            <strong>Source &amp; Method of Collection:</strong> Read in transient, volatile local memory when a tab is loaded or focused.
+            <strong>Source &amp; Method of Collection:</strong> Read exclusively in transient, volatile local memory when a tab is loaded, focused, or checked by a local expiration alarm.
           </p>
           <p>
-            <strong>Collection Scope &amp; Zero Remote Sharing:</strong> The domain hostname is evaluated solely in local RAM to search the local vault for matching logins and verify domain legitimacy against phishing attacks. <em>Your browsing history is never recorded, never logged to disk, and never shared back to any server or remote entity.</em>
+            <strong>Collection Scope &amp; Zero Remote Sharing:</strong> Domain hostnames and session TTL timestamps are evaluated solely in local RAM to surface matching logins, guard against phishing lookalikes, and alert you before an active web session expires. <em>Your browsing history and cookie values are never recorded to disk, never exported, and never shared back to any server or remote entity.</em>
           </p>
 
           <div class="sub-heading">2.4 Categories of User Data That Are NEVER Collected</div>
@@ -1871,8 +1870,23 @@
                 </tr>
                 <tr>
                   <td><span class="code-badge">storage</span></td>
-                  <td>Saves extension UI preferences, lock timers, and display modes.</td>
+                  <td>Saves extension UI preferences, lock timers, and Session Watch alert dismissals.</td>
                   <td>Uses isolated, local browser storage (<span class="code-badge">chrome.storage.local</span>) without remote cloud sync.</td>
+                </tr>
+                <tr>
+                  <td><span class="code-badge">cookies</span></td>
+                  <td>Reads session cookie expiration timestamps (<span class="code-badge">expirationDate</span>) scoped per <span class="code-badge">cookieStoreId</span> to warn before signed-in tabs time out.</td>
+                  <td>Processed strictly in local volatile RAM; raw cookie values are never stored on disk, inspected externally, or sent over any network.</td>
+                </tr>
+                <tr>
+                  <td><span class="code-badge">alarms</span></td>
+                  <td>Schedules periodic local session-expiration checks and idle auto-lock timers inside the MV3 service worker.</td>
+                  <td>Operates completely offline inside your browser runtime with zero external polling or network wakeups.</td>
+                </tr>
+                <tr>
+                  <td><span class="code-badge">notifications</span></td>
+                  <td>Displays local OS/browser notifications when an active authenticated session is nearing expiry.</td>
+                  <td>Generated 100% locally on your device, deduplicated per cookie store and domain, with zero push servers.</td>
                 </tr>
               </tbody>
             </table>
@@ -2049,7 +2063,7 @@
           onerror="if(this.src.indexOf('kloak-logo.svg')===-1)this.src='kloak-logo.svg';"
         />
         <span>Kloak Password Manager</span>
-        <span class="nav-version-pill">v1.2.1</span>
+        <span class="nav-version-pill">v1.3</span>
         <span style="font-size: 13px; color: var(--text-dim); margin-left: 6px;">&bull; 100% Local-First &bull; MIT License</span>
       </div>
 

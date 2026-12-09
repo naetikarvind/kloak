@@ -3,289 +3,239 @@
 ## Store Metadata
 
 - **Name**: Kloak Password Manager
-- **Version**: 1.2.1
+- **Version**: 1.3
+- **Extension ID**: `hajgkgmajepndkhjhcgjenjnfojlphod`
 - **Category**: Productivity / Privacy & Security
-- **Short Description** (128 / 132 chars max):
-  Local-first password manager with instant autofill, built-in 2FA authenticator, phishing protection, and desktop vault sync.
+- **Short Description** (117 / 132 chars max):
+  Local-first password manager with instant autofill, built-in 2FA authenticator, session watch, and phishing defense.
 - **Single Purpose Statement (Concise — Recommended for Dashboard input field)**:
-  Securely autofill and manage login credentials and two-factor authentication codes from the local Kloak vault into web forms.
+  Securely autofill and manage login credentials, two-factor authentication codes, and active web sessions from the local Kloak vault.
 
 - **Single Purpose Description (Detailed / Reviewer Explanation)**:
-  The single purpose of Kloak Password Manager is to securely autofill login credentials, passkeys, and two-factor authentication (TOTP) codes from the user's local, encrypted vault directly into website login fields. All features—including 1-click autofill, credential lookup, secure password generation for registration forms, and anti-phishing domain verification—exist solely to facilitate and protect this singular credential filling flow.
+  The single purpose of Kloak Password Manager is to securely autofill login credentials, passkeys, and two-factor authentication (TOTP) codes from the user's local, encrypted vault directly into website login fields while protecting active signed-in sessions. All features—including 1-click Shadow-DOM autofill, per-tab Session Expiration Watch, secure password generation for registration forms, and anti-phishing domain verification—exist solely to facilitate and protect this credential filling and session security flow.
 
 ---
 
 ## Detailed Description (Store-Facing Plain Text)
 
-Kloak is a fast, local-first password manager and 2FA authenticator designed for uncompromising speed, privacy, and seamless autofill. Powered by your native Kloak desktop vault, Kloak keeps your passwords, passkeys, and two-factor codes securely on your own device—never on third-party cloud servers.
+Kloak is a fast, local-first password manager, 2FA authenticator, and session guard built for speed, zero-knowledge privacy, and seamless autofill. Powered by your local encrypted vault and native macOS KloakHelper daemon, Kloak keeps your passwords, passkeys, TOTP seeds, and active session monitors strictly on your own device—never on third-party cloud servers.
 
-Enjoy instant, intelligent credential autofill on any website, built-in TOTP two-factor countdowns, Touch ID biometric unlock, anti-phishing domain verification, and high-entropy password generation directly within Google Chrome.
+Enjoy instant inline credential autofill on any website, live 2FA countdown rings, Touch ID biometric unlock, anti-phishing domain verification, per-tab Session Expiration Watch, and high-entropy password generation right inside Chrome, Arc, Brave, Edge, and Opera.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 KEY FEATURES & CAPABILITIES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 • 100% LOCAL-FIRST & ZERO-KNOWLEDGE SECURITY
-Your master password, credentials, and encryption keys never leave your machine. Your vault is encrypted locally with authenticated AES-256-GCM and hardened with Argon2id / PBKDF2 key derivation. No remote accounts, zero third-party cloud exposure, and zero telemetry.
+Your master password, credentials, and encryption keys never leave your machine. Your vault is encrypted locally using authenticated AES-256-GCM and hardened with Argon2id key derivation. Zero cloud accounts, zero third-party server exposure, and zero telemetry.
 
-• INTELLIGENT 1-CLICK AUTOFILL
-Instantly detects login, registration, and payment fields across any website. Automatically fills usernames, passwords, credit card numbers, and identities with a single click or keyboard shortcut.
+• INTELLIGENT SHADOW-DOM IN-PAGE AUTOFILL
+Detects login, registration, and 2FA fields in an isolated Shadow DOM container without letting host page scripts read your vault. Fill usernames and passwords together with Fill All, copy individual fields cleanly, or review exact hostname risk before submitting.
+
+• PER-TAB SESSION EXPIRATION WATCH & GUARDRAILS
+Prevent losing unsaved drafts and active sessions in dashboards like Linear, AWS Console, or GitHub. Kloak tracks authenticated session expiry metadata strictly per tab and cookie store—alerting you cleanly before timeout with 1-click Renew or interactive Sign In while pruning closed tabs immediately.
 
 • INTEGRATED 2FA TOTP AUTHENTICATOR
-Eliminate the need for separate mobile authenticator apps. Kloak generates standard RFC 6238 two-factor authentication codes with live visual countdown timers and automatically pastes them into 2FA verification prompts.
+Generates standard RFC 6238 two-factor authentication codes with live 30-second countdown rings inside the inline overlay, toolbar popup, and docked Chrome Side Panel—letting you copy or fill 6-digit codes with one click.
 
-• TOUCH ID BIOMETRIC UNLOCK IN THE BROWSER
-Unlock your encrypted vault directly from the extension popup or inline autofill dropdown using Apple Touch ID on macOS—fast, secure, and passwordless without typing your master password every time.
-
-• HARDWARE SECURITY KEY COMPATIBILITY (FIDO2 / YUBIKEY)
-Connect physical security keys for hardware-bound authorization. Kloak dynamically detects enrolled security keys and offers one-tap physical cryptographic unlocking.
+• TOUCH ID & HARDWARE SECURITY KEYS (FIDO2 / YUBIKEY)
+Unlock your vault directly from the browser extension popup or inline overlay using Touch ID via your macOS helper, or authorize access with a physical FIDO2 / YubiKey hardware key when enrolled.
 
 • REAL-TIME PHISHING & HOMOGRAPH DEFENSE
-Protects you against counterfeit websites, lookalike domains, and homograph attacks. Kloak strictly checks the authenticated domain before suggesting credentials, ensuring you never inadvertently expose passwords to fraudulent pages.
+Verifies exact origin hostnames, certificate context, and lookalike patterns before surfacing credentials, displaying clear risk indicators right inside the autofill card.
 
-• CONVENIENT CHROME SIDE PANEL & QUICK POPUP
-Access your entire credential vault alongside any active web page via Chrome's native Side Panel, or use the lightweight toolbar popup for lightning-fast credential searches and quick copies.
+• DOCKED CHROME SIDE PANEL & CONTEXTUAL POPUP
+Keep your full credential vault and live session status open alongside complex workflows via Chrome's native Side Panel, or open the lightweight popup for instant domain matches, quick 2FA copies, and password generation.
 
-• SECURE NOTES & PLAIN TEXT / MARKDOWN IMPORT
-Safely store software licenses, recovery codes, server configurations, and sensitive notes. Import plain text and markdown files (.txt, .md, .note) directly into your vault with automatic Secure Note categorization.
+• HIGH-ENTROPY PASSWORD, PASSPHRASE & ALIAS TOOLS
+Generate WebCrypto CSPRNG random passwords, EFF multi-word passphrases, or masked email aliases directly during account sign-up and save them cleanly into your local vault.
 
-• HIGH-ENTROPY PASSWORD & PASSPHRASE GENERATOR
-Create unbreakable random passwords, alphanumeric PINs, and memorable EFF multi-word passphrases with custom length, character rules, and instant one-click copying.
-
-• ADAPTIVE BRAND VISUALS & SQUIRCLE FAVICONS
-Crisp, high-resolution brand icons featuring autonomous contrast detection for dark and light themes, color-matched squircle plates, and high-DPI resolution.
-
-• CONNECTED SSO ECOSYSTEM & SUBDOMAIN INTELLIGENCE
-Smart domain recognition links related subdomains and Single Sign-On (SSO) services (such as Google, Microsoft, Apple, and corporate portals) so the correct credentials are always ready without duplicate entries.
-
-• USER-AWARE AUTO-LOCK & VOLATILE MEMORY PROTECTION
-The auto-lock timer dynamically resets upon active typing and user interaction, ensuring your vault never unexpectedly locks while in use, while strictly clearing cryptographic keys from memory when locked.
+• UNIVERSAL 1-CLICK MIGRATION & ENCRYPTED NOTES
+Import logins, OTP secrets, and secure notes cleanly from 1Password, Bitwarden, Apple Passwords, Chrome CSV, LastPass, KeePass XML, or plain text/markdown files (.txt, .md, .note).
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-WHAT'S NEW IN VERSION 1.2.1 (RELEASE NOTES)
+WHAT'S NEW IN VERSION 1.3 (RELEASE NOTES)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-• REAL-TIME BI-DIRECTIONAL LOCK SYNCHRONIZATION
-Seamless desktop-browser vault state coordination. Locking your vault in the macOS desktop app automatically locks the Chrome extension in real time (clearing plaintext credentials from memory and resetting tab badges). Locking the extension from the toolbar popup or side panel immediately locks the desktop app.
+• NEW: PER-TAB SESSION EXPIRATION WATCH & COOKIE-STORE ISOLATION
+Monitor live authenticated sessions across Linear, AWS Console, GitHub, and custom origins right inside the new Sessions toolbar view, docked Side Panel, and native desktop notifications. Multi-tab sessions on the same origin remain isolated per tab and browser cookieStoreId so duplicate tabs never trigger false cross-tab banners or carry stale expiry timestamps onto fresh logins.
 
-• PRIVATE NETWORK ACCESS (PNA) HARDENING
-Full compliance with Chrome's Private Network Access security standard for ultra-fast direct local communication between the browser extension and the native macOS app daemon.
+• IMPROVED: NON-RELOADING TAB SWITCHING & ALERT DEDUPLICATION
+Clicking Open on any monitored session switches smoothly to the exact active tab without reloading or losing unsaved drafts. Dismissed session alerts stay synced across duplicate tabs and clear immediately when tabs close.
 
-• DIRECT TOUCH ID BIOMETRIC UNLOCK
-Unlock your vault directly from the extension toolbar popup or the inline autofill badge using Touch ID on macOS—fast, secure, and passwordless.
+• REFINED: SHADOW-DOM IN-PAGE AUTOFILL OVERLAY
+Updated inline autofill panel with direct Fill All, separate USER / PASS quick controls, live circular 2FA countdown badge with one-click Copy, instant New Pass & Mask Alias shortcuts, and 0% Risk domain verification status.
 
-• CONTEXT-AWARE HARDWARE KEY DETECTION
-Dynamic security key integration: Hardware key authentication options (FIDO2 / YubiKey) now appear automatically only when a physical key is enrolled, maintaining an uncluttered interface.
+• POLISHED: HOVER SPOTLIGHT & DOCKED SIDE PANEL STATE SYNC
+Extension popup card highlights now clear automatically when your cursor exits the card or popup loses focus, while Side Panel settings, favorites, and session statuses update cleanly in-place without full-screen resets.
 
-• FLUID ACCORDION TAB ANIMATIONS
-Two-phase smooth transitions when switching between All Items, Logins, and Favorites. Filtered items collapse vertically in place before surviving items glide into position using native spring FLIP physics.
-
-• SECURE NOTE & TEXT FILE IMPORT
-Easily import unencrypted text and markdown files (.txt, .md, .note) directly into Kloak and save them automatically as encrypted Secure Notes.
-
-• INSTANT AUTOFILL REFRESH
-The inline autofill dropdown instantly refreshes and animates newly discovered credentials the moment your vault is unlocked.
-
-• USER-AWARE AUTO-LOCK TIMEOUT
-The auto-lock timer dynamically resets on active typing and interaction, preventing premature locks while you are actively working.
-
-• STREAMLINED INTERFACE
-Cleaner popup header with secondary account-management actions neatly consolidated into the contextual Add menu.
+• ENHANCED: REAL-TIME BI-DIRECTIONAL LOCK & PNA HARDENING
+Locking your vault from Chrome immediately wipes in-memory plaintext secrets and locks the companion macOS app (and vice versa), backed by full Chrome Private Network Access (PNA) local IPC hardening and expanded permissions transparency (`cookies`, `alarms`, `notifications`).
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 HOW TO USE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-1. Install the Kloak Chrome Extension.
-2. Open the Kloak macOS desktop application and unlock your vault.
-3. Browse to any website—Kloak will display matching credentials for that domain.
-4. Click the Kloak badge in any login field or press the extension icon in the toolbar to autofill your username and password.
-5. When a website asks for two-factor verification, Kloak automatically copies or fills your 6-digit TOTP code.
+1. Install the Kloak Password Manager browser extension (v1.3).
+2. Open the Kloak macOS app (or standalone daemon) and unlock with your master password or Touch ID.
+3. Visit any website—click the Kloak shield icon inside username/password fields for inline autofill, live 2FA codes, and 0% risk checks.
+4. Open the Sessions tab in the toolbar popup or Chrome Side Panel to monitor expiring logins before unsaved work is lost.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PRIVACY & DATA SAFETY
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-• Zero Remote Tracking: Kloak does not collect, transmit, store, or sell any personal data, usage analytics, or browsing history.
-• No Third-Party Cloud Servers: Your credentials remain encrypted exclusively on your local computer.
-• Offline Capability: All encryption, credential lookups, and TOTP generation happen entirely offline on your device.
+• Zero Remote Tracking: Kloak does not collect, transmit, store, or sell personal data, analytics, or browsing history.
+• No Third-Party Cloud Servers: Credentials, TOTP secrets, and keys stay 100% encrypted locally on your device.
+• Strict Cookie & Session Hygiene: Session Watch reads only cookie expiration metadata in volatile RAM per active tab—secret session values never leave your browser.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PERMISSIONS TRANSPARENCY
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-We believe in complete transparency. Here is why Kloak requests each browser permission:
+Here is why Kloak v1.3 declares each Manifest V3 permission:
 
-• "Read and change data on all websites" (<all_urls>): Allows the autofill engine to detect input fields and securely insert your saved credentials and 2FA codes on the websites you visit.
-• "Read browsing history" (tabs): Used solely to identify the current tab's active domain to find matching logins and protect against phishing attempts. Your browsing history is never logged or stored.
-• "Access current tab" (activeTab): Used to interact with login fields when you explicitly click the extension action.
-• "Manage side panel" (sidePanel): Allows you to view and manage your credential vault side-by-side with web pages.
-• "Communicate with cooperating native applications" (nativeMessaging): Connects the browser extension to your local Kloak desktop app over local inter-process communication.
-• "Modify clipboard" (clipboardWrite): Allows you to copy generated passwords and TOTP codes with a single click.
-• "Storage" (storage): Stores extension preferences (such as auto-lock timer and visual theme) locally in your browser.
+• "Read and change data on all websites" (<all_urls>): Enables the Shadow-DOM autofill content script to detect login, registration, and 2FA fields and insert requested credentials cleanly.
+• "Read browsing history" (tabs): Identifies active tab hostnames and tab IDs for matching logins, phishing checks, and switching directly to expiring tabs when clicking Open.
+• "Access current tab" (activeTab): Grants temporary page access only when you explicitly click the toolbar popup or trigger autofill.
+• "Read and modify cookies" (cookies): Inspects cookie expiration timestamps (`expirationDate`) scoped by `cookieStoreId` strictly in local RAM for Session Expiration Watch warnings. Cookie values are never stored, logged, or transmitted.
+• "Schedule background checks" (alarms): Powers periodic local session-expiration checks and idle auto-lock timers without keeping unnecessary background pages awake.
+• "Display notifications" (notifications): Sends local OS/browser notifications when an active login session is about to expire so you do not lose unsaved form drafts.
+• "Manage side panel" (sidePanel): Renders the docked Side Panel view alongside active tabs.
+• "Communicate with cooperating native applications" (nativeMessaging): Bridges over local OS IPC to the companion Kloak macOS daemon (`com.kloak.daemon`).
+• "Modify clipboard" (clipboardWrite): Enables one-click copying for passwords, aliases, and 2FA codes.
+• "Storage" (storage): Saves local UI preferences, lock timeouts, and session-alert settings inside isolated `chrome.storage.local`.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SUPPORT & COMMUNITY
+SUPPORT & PRIVACY POLICY
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-• Live Privacy Policy (Web Store Submission URL): https://naetikarvind.github.io/kloak/privacy.html
+• Live Privacy Policy (Web Store URL): https://naetikarvind.github.io/kloak/privacy.html
+• Official Website: https://naetikarvind.github.io/kloak/
 • Open Source Repository: https://github.com/naetikarvind/kloak
-• Issues & Feedback: https://github.com/naetikarvind/kloak/issues
-• Requires: Google Chrome 116+ and the Kloak macOS App (or companion native host).
+• Manual Package (.zip): https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.3.zip
 
 ---
 
-## Permissions Justification (For Google Review Team)
+## Permissions Justification (For Google Review Team — Complete v1.3 Audit)
 
 | Permission | Review Justification |
 |---|---|
-| `<all_urls>` | Required so the autofill content script can detect username, password, and 2FA input elements on login pages across arbitrary websites visited by the user and fill credentials upon user request. |
-| `tabs` | Required to retrieve the URL/hostname of the active tab to query the local vault for matching credentials and prevent credential submission to phishing/lookalike domains. |
-| `activeTab` | Grants temporary execution permission to autofill login forms when the user triggers autofill via the extension popup or context menu. |
-| `nativeMessaging` | Required to exchange encrypted messages with the local Kloak desktop daemon (`app.kloak.native`) running on macOS, ensuring all passwords stay stored on-device. |
-| `sidePanel` | Enables the side panel UI so users can search, view, and manage vault credentials in a persistent side view alongside their active webpage. |
-| `clipboardWrite` | Enables users to copy generated passwords, usernames, and 2FA TOTP codes to the system clipboard with a single click. |
-| `storage` | Required to store user UI preferences (theme, default view, auto-lock timeouts) locally within the browser. |
+| `<all_urls>` | Required so `dist/content.js` can detect login, registration, and 2FA input fields across arbitrary websites visited by the user and render the isolated Shadow-DOM autofill overlay upon user interaction. |
+| `tabs` | Required to read the active tab's hostname to query matching local vault logins, defend against phishing/lookalike domains, isolate Session Watch state by tab, and focus an expiring tab when the user clicks "Open". |
+| `activeTab` | Grants temporary execution access when the user explicitly interacts with the popup, Side Panel, or inline autofill control on the current tab. |
+| `cookies` | Used strictly in volatile RAM by Session Expiration Watch to read cookie expiration metadata (`expirationDate`) per `cookieStoreId` so Kloak can warn the user before an authenticated session times out and causes unsaved form loss. Raw cookie secrets are never logged or transmitted anywhere. |
+| `alarms` | Used by the Manifest V3 service worker to schedule lightweight periodic session-expiration checks and local auto-lock idle enforcement. |
+| `notifications` | Used solely to display local desktop notifications warning the user before an authenticated work session expires (deduplicated per cookie store and domain). |
+| `sidePanel` | Enables Chrome's native docked Side Panel so users can browse credentials, copy TOTP codes, and inspect active tab sessions alongside web applications. |
+| `nativeMessaging` | Exchanges encrypted IPC messages with the local Kloak native helper (`com.kloak.daemon`) on macOS so vault secrets stay stored strictly on-device. |
+| `clipboardWrite` | Enables one-click copying of generated passwords, usernames, aliases, and 2FA codes upon explicit user clicks. |
+| `storage` | Persists local preferences, idle lock timers, and Session Watch dismissals locally in `chrome.storage.local` with zero external cloud sync. |
 
 ---
 
-## User Data Privacy Compliance (Purple Nickel Resolution)
+## Promotional & Store Graphic Assets (v1.3)
 
-### Required Sections Checklist
-Google Chrome Web Store User Data Policy mandates that the privacy policy explicitly detail all four stages of user data treatment without omission:
-1. **User Data Collection**: Explicitly covers Authentication Information, Website Content & Input Fields, Active Tab Domain (URLs), Financial Info, and lists non-collected categories (no analytics, no communications, no location, no device IDs).
-2. **User Data Handling & Purpose**: Confines all data processing strictly to the single purpose (credential autofill and password security). Contains required negative declarations: no unrelated usage, no advertising, no creditworthiness/lending, no profiling.
-3. **User Data Storage, Retention & Security**: Discloses local-only storage (`~/.kloak/vault.kloak` and `chrome.storage.local`), AES-256-GCM encryption, Argon2id key derivation, ephemeral memory handling for URLs, and complete local deletion/wipe mechanisms. **Section 4.4 explicitly guarantees that neither the app nor the extension ever shares any data back, keeping all found data 100% natively on the local operating system.**
-4. **User Data Sharing & Disclosure**: Explicitly declares zero third-party sharing, zero data monetization/sales, and transparently details the read-only public DNS/RDAP queries used for anti-phishing domain checks. **Section 5 strictly guarantees that neither the app nor the extension shares any data back to developers or servers, with all found data confined to the local OS.**
+All required visual assets are pre-rendered in `packages/browser-extension/promo/`:
 
-- **Live Privacy Policy URL**: `https://naetikarvind.github.io/kloak/privacy.html`
-- **Fallback URL**: `https://naetikarvind.github.io/kloak/privacy`
+- **Screenshots (5 × `1280×800` Opaque 24-bit RGB PNG, `hasAlpha: no`)**:
+  1. `promo/screenshots/screenshot-1-autofill.png` — Shadow-DOM In-Page Autofill Overlay (`Fill All`, Live 2FA Ring, `New Pass`, `Mask Alias`, `0% Risk · Verified`)
+  2. `promo/screenshots/screenshot-2-vault.png` — Context-Aware Toolbar Vault Popup
+  3. `promo/screenshots/screenshot-3-sessions.png` — Per-Tab Session Expiration Watch (`ALERTS`, `Renew`, `Sign In`, OAuth/IAM Expiry Monitoring)
+  4. `promo/screenshots/screenshot-4-generator.png` — Cryptographic Password & Alias Generator Popup
+  5. `promo/screenshots/screenshot-5-sidepanel.png` — Docked Chrome Side Panel & Live Session State
+- **Small Promo Tile**: `promo/small-promo-440x280.png` (`440×280`)
+- **Marquee Promo Tile**: `promo/marquee-promo-1400x560.png` (`1400×560`)
 
 ---
 
-## Version 1.2.1 Submission — Notes for Reviewer
+## Version 1.3 Submission — Notes for Reviewer
 
-When clicking **Submit for review** in the Chrome Web Store Developer Console, paste the following text into the **Notes for the reviewer** text area:
+When submitting **Version 1.3** (`dist/kloak-browser-extension-v1.3.zip`) in the **Chrome Web Store Developer Console**, paste the following into **Notes for the reviewer**:
 
 ```text
 Dear Chrome Web Store Review Team,
 
-Thank you for reviewing Kloak Password Manager (Version 1.2.1).
+Thank you for reviewing Kloak Password Manager (Version 1.3).
 
-Below is the complete testing guide, verification steps, permission justifications, and release highlights for this update.
+Below is our testing guide, permission justifications covering every permission in manifest.json (including cookies, alarms, notifications), release highlights, and privacy compliance confirmation.
 
 ============================================================
 1. TESTING GUIDE (NO ACCOUNT OR SIGNUP REQUIRED)
 ============================================================
-Kloak is 100% local-first and zero-knowledge. You do not need an account, email, cloud registration, or payment to test the extension.
+Kloak is 100% local-first and zero-knowledge. No cloud account, registration, email, or payment is required.
 
 A. Initial Setup & Vault Unlock:
-1. Click the Kloak extension icon in the Chrome toolbar.
-2. If opening for the first time, set a test Master Password (e.g., "KloakTest2026!").
-3. The vault will open in unlocked state showing the main dashboard with Logins, Cards, and Secure Notes tabs.
+1. Click the Kloak icon in the Chrome toolbar.
+2. Create a local test Master Password when prompted (e.g., "KloakTest2026!").
+3. The vault unlocks in-memory showing suggested items, vault categories, Generator, and Sessions tabs.
 
-B. Testing Credential Creation & Autofill:
-1. Click the "+" button to add a new login:
-   - Title: Example Test
-   - Website / Domain: example.com
-   - Username: testuser@example.com
-   - Password: Click the key icon to generate a strong password (or enter "SecretPassword123!").
-   - Click "Save".
-2. Navigate to https://example.com in any Chrome tab.
-3. Observe the inline Kloak shield/keyhole badge inside the login input fields.
-4. Click the badge or select the suggested login to trigger 1-click autofill.
+B. Testing Credential Creation & Shadow-DOM In-Page Autofill:
+1. Click "+" to add a test login (Title: Example Test, Website: example.com, Username: testuser@example.com, Password: generate via Key icon, Save).
+2. Open https://example.com or any standard sign-in form.
+3. Click the Kloak shield badge inside the login input field to open the inline Shadow-DOM overlay, and click "Fill All" or individual USER / PASS fill actions.
 
-C. Testing Bi-Directional Lock & Memory Wipe:
-1. Open the Kloak toolbar popup or side panel.
-2. Click the Lock icon in the upper-right corner.
-3. The extension immediately wipes all decrypted credential secrets from active memory and returns to the locked master password screen.
-4. Entering your master password (or using macOS Touch ID if paired with companion app) instantly unlocks the vault again.
+C. Testing Session Expiration Watch (New in v1.3):
+1. Click the "Sessions" icon in the left navigation rail of the popup (or open the Chrome Side Panel).
+2. View active tab/session tracking status, policy mode indicators, and draft-preservation guardrails. Session expiry timestamps are inspected strictly locally in RAM.
+
+D. Testing Bi-Directional Lock & Memory Zeroization:
+1. Click the Lock button in the popup or Side Panel navigation rail.
+2. All decrypted secrets are wiped immediately from volatile extension memory and the UI returns cleanly to the locked screen.
 
 ============================================================
 2. OPTIONAL DESKTOP COMPANION APP INTEGRATION
 ============================================================
-Kloak also supports an optional native companion app for macOS:
-- Download URL: https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg
-- Communication: Extension communicates strictly over standard Chrome nativeMessaging (com.kloak.daemon) and localhost loopback (127.0.0.1:24127).
-- Compliance: Complies with Chrome's Private Network Access (PNA) specifications with standard preflight CORS headers.
-- Zero Cloud: 100% local IPC. Zero internet servers, zero data exfiltration, zero cloud telemetry.
+Kloak integrates seamlessly with the optional Kloak macOS app/daemon:
+- Release URL: https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg
+- Local IPC: Strictly standard Chrome nativeMessaging and localhost loopback (127.0.0.1:24127) with Private Network Access (PNA) preflight headers.
+- Zero Cloud: Zero remote servers, zero analytics, zero external credential transmission.
 
 ============================================================
-3. PERMISSION JUSTIFICATIONS (SINGLE PURPOSE POLICY)
+3. COMPLETE MANIFEST PERMISSION JUSTIFICATIONS
 ============================================================
-Kloak strictly adheres to the Chrome Web Store Single Purpose Policy:
-- "storage": Saves user local configuration and encrypted vault settings in chrome.storage.local.
-- "tabs" & "activeTab": Inspects the domain of the active tab to query matching vault credentials for autofill, and to perform phishing/homograph domain defense.
-- "clipboardWrite": Allows one-click copying of passwords, usernames, and 2FA TOTP codes directly from the popup and side panel.
-- "sidePanel": Renders the Chrome Side Panel interface for side-by-side vault searching while browsing.
-- "nativeMessaging": Enables zero-latency IPC with the local desktop daemon (com.kloak.daemon) for Touch ID biometric unlock and vault synchronization.
-- Host Permissions ("<all_urls>"): Required for content scripts (dist/content.js) to detect input fields and render the inline autofill badge on web pages.
+Every permission declared in manifest.json v1.3 strictly supports credential security and active session protection:
+- "<all_urls>": Detects login/2FA inputs in dist/content.js and renders the isolated Shadow-DOM autofill overlay upon user interaction.
+- "tabs" & "activeTab": Reads the active tab origin hostname to match credentials locally, block phishing lookalikes, isolate session monitoring per tab, and focus existing tabs via "Open".
+- "cookies": Inspects cookie expiration timestamps (`expirationDate`) per `cookieStoreId` strictly in local volatile RAM to warn users before an authenticated web session drops. Cookie values are never exported or transmitted remotely.
+- "alarms": Schedules lightweight periodic Session Watch countdown checks and auto-lock idle timers.
+- "notifications": Displays local desktop warnings when a tracked session is expiring (deduplicated per tab/cookie store).
+- "sidePanel": Provides Chrome's native docked Side Panel alongside web pages.
+- "nativeMessaging": Communicates with the local Kloak desktop daemon over local OS pipes.
+- "clipboardWrite": Supports one-click copy of passwords, aliases, and 2FA codes.
+- "storage": Stores UI preferences and lock settings locally in chrome.storage.local.
 
 ============================================================
-4. WHAT'S NEW IN VERSION 1.2.1
+4. WHAT'S NEW IN VERSION 1.3
 ============================================================
-- Real-Time Bi-Directional Lock Sync: Synchronizes vault lock/unlock states between the macOS desktop app and the Chrome extension in real time, securely wiping in-memory credentials upon locking.
-- Private Network Access (PNA) Support: Added standard PNA CORS headers (Access-Control-Allow-Private-Network) for reliable local communication between browser extension and local desktop bridge.
-- Biometric Touch ID Unlock: Enables direct local biometric vault unlocking from the extension popup and autofill overlay on macOS via native messaging.
-- Context-Aware Security Keys: Hardware security key (FIDO2 / YubiKey) prompt is only displayed when an enrolled key is configured.
-- UI Transitions & Fluidity: Added smooth accordion vertical collapse and spring FLIP transitions for list filtering.
-- Dynamic Auto-Lock Resets: Auto-lock timer dynamically resets on active typing to avoid premature locks during active credential use.
-- Secure Notes Importer: Added drag-and-drop import support for .txt, .md, and .note files into encrypted Secure Notes.
+- Added Per-Tab Session Expiration Watch (`cookies`, `alarms`, `notifications`) with cookieStoreId isolation so duplicate tabs never cross-contaminate session banners.
+- Added non-reloading tab switching on "Open" and closed-tab session pruning.
+- Refined Shadow-DOM In-Page Autofill overlay (Fill All, live 2FA ring + COPY, New Pass, Mask Alias, 0% Risk domain verification).
+- Fixed cursor spotlight highlight cleanup in popup cards on exit/blur and streamlined Side Panel live updates.
+- Updated Privacy Policy (https://naetikarvind.github.io/kloak/privacy.html) to v1.3 with complete technical disclosures for every manifest permission.
 
 ============================================================
 5. PRIVACY & COMPLIANCE CONFIRMATION
 ============================================================
-- Privacy Policy: https://naetikarvind.github.io/kloak/privacy.html
-- No external analytics, tracking, advertising, or remote code execution.
-- All dependencies bundled statically in dist/ via esbuild.
+- Live Privacy Policy: https://naetikarvind.github.io/kloak/privacy.html
+- Zero third-party analytics, tracking, advertising, or remote code execution.
+- All JavaScript dependencies are bundled statically in dist/ via esbuild.
 
-If you have any questions or require additional details, please contact:
-Developer Email: privacy@kloak.app / arvind@kloak.app
-GitHub Repository: https://github.com/naetikarvind/kloak
+Contact:
+Privacy / Developer Contact: privacy@kloak.app
+Repository: https://github.com/naetikarvind/kloak
 ```
 
 ---
 
-## Chrome Web Store Appeal / Re-Submission Response
+## Privacy Practices Tab Checklist (Developer Console)
 
-When submitting an Appeal or new revision in the **Chrome Web Store Developer Dashboard**:
-
-### Action in Dashboard:
-1. Navigate to your item: **Kloak Password Manager** (`hajgkgmajepndkhjhcgjenjnfojlphod`).
-2. Go to **Privacy practices** tab:
-   - Verify the Privacy Policy URL is set to: `https://naetikarvind.github.io/kloak/privacy.html`
-   - In **Data usage**, verify that the declared data categories match (Authentication info, Website content).
-   - In **Certification**, ensure all required compliance checkboxes are checked:
-     - [x] "I do not sell user data to third parties"
-     - [x] "I do not use or transfer user data for purposes unrelated to my item's core functionality"
-     - [x] "I do not use or transfer user data to determine creditworthiness or for lending purposes"
-3. Go to **Build > Status** and click **Appeal** (or submit a new review):
-   - Paste the following response text:
-
-### Appeal / Reviewer Notes Template:
-```text
-Dear Chrome Web Store Review Team,
-
-Thank you for your review and feedback regarding our item "Kloak Password Manager" (ID: hajgkgmajepndkhjhcgjenjnfojlphod).
-
-We have thoroughly updated our publicly accessible Privacy Policy (available at https://naetikarvind.github.io/kloak/privacy.html) to strictly rectify the User Data Privacy "Purple Nickel" notice and address all four required sections without omission:
-
-1. User Data Collection (Section 2): Explicitly details every data category accessed (Authentication Information, Website Form Elements, Active Tab Domain URLs, and UI Preferences), source of collection, and explicitly enumerates all data categories that are NEVER collected (no personal communications, no location data, no browsing history logs, no telemetry/analytics). Section 2.2 clarifies that detected form elements are processed 100% natively in local volatile memory and never transmitted or phoned home.
-
-2. User Data Handling and Purpose (Section 3): Confines all data handling strictly to the item's single purpose (credential autofill and 2FA assistance) and explicitly affirms all mandatory policy statements: no unrelated usage, no personalized advertising, no creditworthiness/lending use, and no surveillance/profiling.
-
-3. User Data Storage, Retention, and Security (Section 4): Discloses that 100% of user vault data is stored on-device (~/.kloak/vault.kloak) and browser settings in chrome.storage.local with zero cloud databases, protected by authenticated AES-256-GCM encryption and Argon2id. Section 4.4 explicitly states that neither the app nor the extension ever shares any data back to our developers or servers, and keeps all found, inspected, or managed data strictly and natively within the user's local operating system. Retention schedules and one-click user deletion/wipe procedures are detailed.
-
-4. User Data Sharing, Transfer, and Disclosure (Section 5): Explicitly declares an absolute ban on selling, leasing, or sharing user data with third parties, data brokers, or advertising networks. It explicitly affirms that neither the desktop app nor the browser extension shares any data back to developers or remote servers. Read-only domain reputation queries (Cloudflare DoH / RDAP) for anti-phishing protection are transparently documented with strict safeguards ensuring no personal data is transmitted.
-
-Furthermore, our Chrome Web Store Developer Console "Privacy practices" declarations and certification checkboxes have been verified to match our published Privacy Policy.
-
-We kindly request a re-review of our extension. Please let us know if any further information is needed.
-
-Sincerely,
-Kloak Development Team
-privacy@kloak.app
-```
-
-
-
+Before clicking **Submit for review**:
+1. **Privacy Policy URL**: `https://naetikarvind.github.io/kloak/privacy.html`
+2. **Upload `dist/kloak-browser-extension-v1.3.zip`** under **Package** (`version: 1.3`).
+3. **Upload Updated Screenshots** (`1280×800`) from `packages/browser-extension/promo/screenshots/screenshot-1..5`.
+4. **Data Usage Disclosures**: Confirm *Authentication information*, *Website content*, and *Web history (ephemeral active-tab URLs & local cookie TTL metadata)* — zero remote storage or sharing.
+5. **Certifications**:
+   - [x] I do not sell or transfer user data to third parties
+   - [x] I do not use or transfer user data for purposes unrelated to my item's single purpose
+   - [x] I do not use or transfer user data to determine creditworthiness or for lending purposes

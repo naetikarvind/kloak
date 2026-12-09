@@ -121,7 +121,7 @@ export const ExtensionShowcaseSection: React.FC = () => {
             }}
           >
             <Puzzle size={13} color="#34d399" />
-            <span>Product 02 · Browser Extension (Manifest V3)</span>
+            <span>Product 02 · Browser Extension v1.3 (Manifest V3)</span>
           </div>
 
           <h2
@@ -174,11 +174,11 @@ export const ExtensionShowcaseSection: React.FC = () => {
             </SpecularButton>
 
             <SpecularButton
-              href="https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.2.1.zip"
+              href="https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.3.zip"
               variant="dark"
               size="md"
             >
-              <span>Download Extension (.zip)</span>
+              <span>Download v1.3 (.zip)</span>
               <ArrowUpRight size={15} data-spec-icon />
             </SpecularButton>
           </div>

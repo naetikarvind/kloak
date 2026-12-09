@@ -36,7 +36,7 @@ export const DownloadsSection: React.FC = () => {
     extension: {
       title: 'Chrome, Brave, Arc, Edge & Opera Companion',
       steps: [
-        'Install Kloak directly from the Chrome Web Store or download the v1.2.1 extension zip.',
+        'Install Kloak directly from the Chrome Web Store or download the v1.3 extension zip.',
         'Click the toolbar icon to auto-discover your running KloakHelper LaunchAgent via Native Messaging.',
         'Press Cmd+Shift+L anywhere or click inline Kloak badges for 1-click auto-fill, 2FA rings, and Session Watch.',
       ],
@@ -66,7 +66,7 @@ export const DownloadsSection: React.FC = () => {
         <div data-reveal style={{ textAlign: 'center', marginBottom: '48px' }}>
           <div className="badge-pill" style={{ marginBottom: '14px' }}>
             <Sparkles size={13} color="#34d399" />
-            <span>Release v1.2.1 · Dual Package</span>
+            <span>Release v1.3 · Desktop + Browser</span>
           </div>
           <h2
             style={{
@@ -172,12 +172,12 @@ export const DownloadsSection: React.FC = () => {
                   <ArrowUpRight size={16} data-spec-icon />
                 </SpecularButton>
                 <a
-                  href="https://github.com/naetikarvind/kloak/releases/tag/v1.2.1"
+                  href="https://github.com/naetikarvind/kloak/releases/latest"
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ fontSize: '12px', color: 'var(--text-dim)', textDecoration: 'none', textAlign: 'center' }}
                 >
-                  View v1.2.1 Release Checksums &amp; Notes →
+                  View Release Checksums &amp; Notes →
                 </a>
               </div>
             </div>
@@ -208,7 +208,7 @@ export const DownloadsSection: React.FC = () => {
                   </span>
                 </div>
                 <h3 style={{ fontSize: '21px', fontWeight: 750, color: '#ffffff', marginBottom: '8px' }}>
-                  Browser Extension v1.2.1
+                  Browser Extension v1.3
                 </h3>
                 <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.6 }}>
                   Shadow-DOM inline autofill bar, live 2FA countdown rings, per-tab Session Watch alerts, and Side Panel for Chrome, Brave, Arc &amp; Edge.
@@ -231,10 +231,10 @@ export const DownloadsSection: React.FC = () => {
                   <ArrowUpRight size={16} data-spec-icon />
                 </SpecularButton>
                 <a
-                  href="https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.2.1.zip"
+                  href="https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.3.zip"
                   style={{ fontSize: '12px', color: 'var(--text-dim)', textDecoration: 'none', textAlign: 'center' }}
                 >
-                  Or download manual v1.2.1 .zip →
+                  Or download manual v1.3 .zip →
                 </a>
               </div>
             </div>

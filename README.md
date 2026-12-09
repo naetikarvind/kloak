@@ -1,8 +1,8 @@
 # Kloak — Local-First Password Manager
 
-[![Release](https://img.shields.io/badge/release-v1.2.0-blue.svg)](https://github.com/naetikarvind/kloak/releases/tag/v1.2.0)
+[![Release](https://img.shields.io/badge/release-v1.3-blue.svg)](https://github.com/naetikarvind/kloak/releases/latest)
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B%20Sonoma%20%7C%2015%2B%20Sequoia-38bdf8.svg)](https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg)
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-v1.2.0%20Official-10b981.svg)](https://chrome.google.com/webstore/detail/kloak-password-manager/hajgkgmajepndkhjhcgjenjnfojlphod)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-v1.3%20Official-10b981.svg)](https://chrome.google.com/webstore/detail/kloak-password-manager/hajgkgmajepndkhjhcgjenjnfojlphod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 > **A 100% local-first, zero-knowledge password manager and 2FA authenticator with a native macOS app (Liquid Glass + Touch ID), a cross-browser extension (Manifest V3), a Raycast extension, and an offline cryptographic CLI.**
@@ -29,8 +29,8 @@
 
 ## 📦 Downloads & Installation
 
-- **macOS Native App**: [Download Kloak-macOS-v1.2.0.dmg](https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg) (Apple Silicon M1–M4 & Intel Universal)
-- **Chrome Extension**: [Add to Chrome via Web Store](https://chrome.google.com/webstore/detail/kloak-password-manager/hajgkgmajepndkhjhcgjenjnfojlphod) or [Download Extension Package .zip](https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.2.0.zip)
+- **macOS Native App**: [Download Kloak-macOS.dmg](https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg) (Apple Silicon M1–M4 & Intel Universal)
+- **Chrome Extension (v1.3)**: [Add to Chrome via Web Store](https://chrome.google.com/webstore/detail/kloak-password-manager/hajgkgmajepndkhjhcgjenjnfojlphod) or [Download Extension Package v1.3 .zip](https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.3.zip)
 - **Official Website & Docs**: [https://naetikarvind.github.io/kloak/](https://naetikarvind.github.io/kloak/)
 - **Privacy Policy**: [https://naetikarvind.github.io/kloak/privacy.html](https://naetikarvind.github.io/kloak/privacy.html)
 

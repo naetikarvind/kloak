@@ -68,7 +68,7 @@ const PANELS: Record<Exclude<DropdownPanel, null>, PanelConfig> = {
           },
           {
             label: 'macOS Release Notes',
-            desc: 'v1.2.1 Universal Apple Silicon + Intel build',
+            desc: 'macOS Universal Apple Silicon + Intel build',
             href: '#downloads',
           },
         ],
@@ -111,9 +111,9 @@ const PANELS: Record<Exclude<DropdownPanel, null>, PanelConfig> = {
         heading: 'Installation',
         links: [
           {
-            label: 'Manual .zip Package',
-            desc: 'Side-load v1.2.1 directly in any Chromium fork',
-            href: 'https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.2.1.zip',
+            label: 'Manual .zip Package (v1.3)',
+            desc: 'Side-load v1.3 directly in any Chromium fork',
+            href: 'https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.3.zip',
           },
           {
             label: 'Setup Checklist',

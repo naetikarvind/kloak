@@ -41,7 +41,7 @@ export const Footer: React.FC = () => {
                   color: '#c4b5fd',
                 }}
               >
-                v1.2.1
+                v1.3
               </span>
             </div>
             <p style={{ color: 'var(--text-muted)', fontSize: '13.5px', lineHeight: 1.6, marginBottom: '16px' }}>
@@ -93,7 +93,7 @@ export const Footer: React.FC = () => {
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px' }}>
               <li>
                 <a href="https://github.com/naetikarvind/kloak/releases/latest/download/Kloak-macOS.dmg" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-                  macOS App (v1.2.1 .dmg)
+                  macOS App (.dmg)
                 </a>
               </li>
               <li>
@@ -107,18 +107,18 @@ export const Footer: React.FC = () => {
                 </a>
               </li>
               <li>
-                <a href="https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.2.1.zip" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-                  Extension Manual (.zip)
+                <a href="https://github.com/naetikarvind/kloak/releases/latest/download/kloak-browser-extension-v1.3.zip" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
+                  Extension Manual (v1.3 .zip)
                 </a>
               </li>
               <li>
                 <a
-                  href="https://github.com/naetikarvind/kloak/releases/tag/v1.2.1"
+                  href="https://github.com/naetikarvind/kloak/releases/latest"
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ color: 'var(--text-muted)', textDecoration: 'none' }}
                 >
-                  Release Notes (v1.2.1)
+                  Release Notes (v1.3)
                 </a>
               </li>
             </ul>
