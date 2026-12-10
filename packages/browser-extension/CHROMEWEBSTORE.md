@@ -239,3 +239,21 @@ Before clicking **Submit for review**:
    - [x] I do not sell or transfer user data to third parties
    - [x] I do not use or transfer user data for purposes unrelated to my item's single purpose
    - [x] I do not use or transfer user data to determine creditworthiness or for lending purposes
+
+---
+
+## Yellow Argon Appeal Note (Version 1.3)
+
+```text
+Dear Chrome Web Store Review Team,
+
+Regarding Kloak Password Manager (ID: hajgkgmajepndkhjhcgjenjnfojlphod, v1.3) and Violation Reference ID: Yellow Argon:
+
+The flagged text listed supported third-party import formats in our local migration feature. There was zero intent to manipulate search placement or keyword stuff.
+
+We have updated the Store Listing description to remove all third-party brand names, browser names, and file extension lists, replacing them with a concise plain-language summary of local CSV/JSON/XML import support. Our permissions and Privacy Policy (https://naetikarvind.github.io/kloak/privacy.html) are also fully updated and saved.
+
+We kindly request a re-review of our updated v1.3 listing. Thank you.
+
+Kloak Development Team (privacy@kloak.app)
+```
