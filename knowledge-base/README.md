@@ -29,9 +29,11 @@ knowledge-base/
 │   ├── browser-extension-and-sessions.md      # 285px oscillation, spotlight stickiness, tab-isolated sessions, lock sync
 │   ├── security-parsers-and-favicons.md       # Phishing false positives, IOHID hardware keys, parsers, JEV AI contrast
 │   └── distribution-and-store-reviews.md      # Chrome Web Store rejections (Purple Nickel, Yellow Argon), Raycast, F-Droid
-└── 04-operations-and-releases/
-    ├── chrome-web-store-v1.3.md               # MV3 packager, 1280x800 screenshots, privacy disclosures & appeal
-    └── build-test-and-release.md              # Test suites, macOS .app/.dmg build, Windows CI & GitHub Pages
+├── 04-operations-and-releases/
+│   ├── chrome-web-store-v1.3.md               # MV3 packager, 1280x800 screenshots, privacy disclosures & appeal
+│   └── build-test-and-release.md              # Test suites, macOS .app/.dmg build, Windows CI & GitHub Pages
+└── 05-code-quality-and-security/
+    └── full-codebase-audit-2026-12.md         # Full 10-package audit: unauthenticated IPC, stored XSS, fake FIDO2/biometric gates, dead settings
 ```
 
 ---
@@ -61,3 +63,4 @@ Kloak is built as an **offline-first, zero-cloud-required password ecosystem** c
 - **Platform Internals**: Dive into [`macOS App & Helper`](02-platforms/macos-app-and-helper.md), [`Browser Extension`](02-platforms/browser-extension.md), [`iOS & Android`](02-platforms/mobile-ios-and-android.md), [`Core, Daemon, CLI, Raycast & Windows`](02-platforms/core-daemon-cli-and-peers.md), and [`Website & Privacy Pages`](02-platforms/website-and-privacy-pages.md).
 - **Problems Faced & Engineering Fixes**: Read the [`Overview Timeline`](03-problems-and-solutions/overview-timeline.md) or jump straight into deep-dive postmortems on [`macOS Signing, Keychain & Icons`](03-problems-and-solutions/macos-signing-keychain-and-icons.md), [`Quick Autofill Panel & UI`](03-problems-and-solutions/macos-autofill-panel-and-ui.md), [`Browser Extension & Sessions`](03-problems-and-solutions/browser-extension-and-sessions.md), [`Security, Parsers & Favicons`](03-problems-and-solutions/security-parsers-and-favicons.md), and [`Store Reviews & Distribution`](03-problems-and-solutions/distribution-and-store-reviews.md).
 - **Shipping & Store Compliance**: See [`Chrome Web Store v1.3`](04-operations-and-releases/chrome-web-store-v1.3.md) and [`Build, Test & Release`](04-operations-and-releases/build-test-and-release.md).
+- **Code Quality & Security**: See [`Full Codebase Audit (Dec 2026)`](05-code-quality-and-security/full-codebase-audit-2026-12.md) — a complete findings-first review of all ten packages, led by an unauthenticated local IPC trust boundary that needs fixing first.
