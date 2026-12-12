@@ -6,10 +6,21 @@
 import * as net from 'node:net';
 import * as path from 'node:path';
 import * as os from 'node:os';
+import * as fs from 'node:fs';
 
 const SOCKET_PATH = path.join(os.homedir(), '.kloak', 'kloak.sock');
 const TCP_PORT = 53152;
 const TCP_HOST = '127.0.0.1';
+const TOKEN_PATH = path.join(os.homedir(), '.kloak', 'daemon.token');
+
+/** The daemon auth token, read from disk (same machine, same user as the daemon). */
+function readDaemonToken(): string | null {
+  try {
+    return fs.readFileSync(TOKEN_PATH, 'utf-8').trim() || null;
+  } catch {
+    return null;
+  }
+}
 
 export interface CardDetails {
   cardholderName?: string;
@@ -87,11 +98,13 @@ function tryConnect<T>(isTcp: boolean, method: string, params: any): Promise<T> 
     let buffer = '';
 
     client.on('connect', () => {
+      const token = readDaemonToken();
+      const authedParams = method === 'daemon.ping' || !token ? params : { ...params, token };
       const payload = JSON.stringify({
         jsonrpc: '2.0',
         id: Date.now(),
         method,
-        params
+        params: authedParams
       });
       client.write(payload + '\n');
     });

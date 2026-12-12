@@ -8,20 +8,28 @@ import {
   VaultItem,
   SessionCoordinator,
   evaluateSessionPolicy,
+  getOrCreateDaemonToken,
 } from '@kloak/core';
-import { IpcSocketServer } from '../../daemon/dist/ipc/socket-server.js';
+import { IpcSocketServer, JsonRpcRequest } from '../../daemon/dist/ipc/socket-server.js';
 
 describe('Session Expiration Notification & Auto-Login Guardrails', () => {
   const tempDir = path.join(os.tmpdir(), `kloak-session-test-${Date.now()}`);
   const tempVaultPath = path.join(tempDir, 'vault.kloak');
   let manager: VaultManager;
   let server: IpcSocketServer;
+  let TOKEN: string;
+
+  /** Dispatches a request with the daemon auth token attached. */
+  function call(req: JsonRpcRequest) {
+    return server.dispatch({ ...req, params: { ...(req.params || {}), token: TOKEN } });
+  }
 
   before(() => {
     fs.mkdirSync(tempDir, { recursive: true });
     manager = new VaultManager(tempVaultPath);
     manager.createVault('SessionTestPass123!');
     server = new IpcSocketServer(manager);
+    TOKEN = getOrCreateDaemonToken();
   });
 
   after(() => {
@@ -235,7 +243,7 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
   });
 
   it('handles cross-app session.* IPC RPC flow end-to-end', async () => {
-    const added = await server.dispatch({
+    const added = await call({
       jsonrpc: '2.0',
       id: 1,
       method: 'vault.addItem',
@@ -260,7 +268,7 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
     });
 
     const itemId = added.result.id;
-    const reportRes = await server.dispatch({
+    const reportRes = await call({
       jsonrpc: '2.0',
       id: 2,
       method: 'session.reportEvent',
@@ -277,7 +285,7 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
     assert.strictEqual(reportRes.result.evaluation.decision, 'WARN_PRE_EXPIRY');
     assert.ok(reportRes.result.alert);
 
-    const statusRes = await server.dispatch({
+    const statusRes = await call({
       jsonrpc: '2.0',
       id: 3,
       method: 'session.getStatus',
@@ -287,21 +295,21 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
     assert.ok(statusRes.result.alerts.some((a: any) => a.domain === 'wiki.local'));
 
     const alertId = statusRes.result.alerts.find((a: any) => a.domain === 'wiki.local').id;
-    await server.dispatch({
+    await call({
       jsonrpc: '2.0',
       id: 4,
       method: 'session.dismissAlert',
       params: { alertId },
     });
 
-    const afterDismiss = await server.dispatch({
+    const afterDismiss = await call({
       jsonrpc: '2.0',
       id: 5,
       method: 'session.getStatus',
     });
     assert.ok(!afterDismiss.result.alerts.some((a: any) => a.id === alertId));
 
-    const syncRes = await server.dispatch({
+    const syncRes = await call({
       jsonrpc: '2.0',
       id: 6,
       method: 'session.syncActiveTabs',
@@ -309,7 +317,7 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
     });
     assert.strictEqual(syncRes.result.removed, 1);
 
-    const afterSync = await server.dispatch({
+    const afterSync = await call({
       jsonrpc: '2.0',
       id: 7,
       method: 'session.getStatus',
@@ -317,7 +325,7 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
     assert.strictEqual(afterSync.result.sessions.length, 0);
 
     // Re-report and test explicit session.remove and session.clearAll
-    await server.dispatch({
+    await call({
       jsonrpc: '2.0',
       id: 8,
       method: 'session.reportEvent',
@@ -330,9 +338,9 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
         ttlSeconds: 600,
       },
     });
-    const beforeRemove = await server.dispatch({ jsonrpc: '2.0', id: 9, method: 'session.getStatus' });
+    const beforeRemove = await call({ jsonrpc: '2.0', id: 9, method: 'session.getStatus' });
     const wikiSessionId = beforeRemove.result.sessions[0].id;
-    const removeRes = await server.dispatch({
+    const removeRes = await call({
       jsonrpc: '2.0',
       id: 10,
       method: 'session.remove',
@@ -340,7 +348,7 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
     });
     assert.strictEqual(removeRes.result.removed, true);
 
-    await server.dispatch({
+    await call({
       jsonrpc: '2.0',
       id: 11,
       method: 'session.reportEvent',
@@ -353,8 +361,8 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
         ttlSeconds: 600,
       },
     });
-    await server.dispatch({ jsonrpc: '2.0', id: 12, method: 'session.clearAll' });
-    const afterClear = await server.dispatch({ jsonrpc: '2.0', id: 13, method: 'session.getStatus' });
+    await call({ jsonrpc: '2.0', id: 12, method: 'session.clearAll' });
+    const afterClear = await call({ jsonrpc: '2.0', id: 13, method: 'session.getStatus' });
     assert.strictEqual(afterClear.result.sessions.length, 0);
   });
 

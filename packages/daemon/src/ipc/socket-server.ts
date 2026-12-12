@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { VaultManager, DEFAULT_VAULT_DIR } from '@kloak/core';
 import { generateTotp, generatePassword, generatePassphrase, evaluatePasswordStrength } from '@kloak/core';
+import { getOrCreateDaemonToken, isValidDaemonToken } from '@kloak/core';
 import { LanSyncServer } from '../sync/lan-sync-server.js';
 
 export const SOCKET_PATH = process.platform === 'win32'
@@ -62,6 +63,9 @@ export class IpcSocketServer {
           } catch {}
         }
       }
+
+      // Generate the per-install auth token before accepting connections.
+      getOrCreateDaemonToken();
 
       // Start Unix Domain Socket (macOS/Linux) or Windows Named Pipe
       this.unixServer = net.createServer((socket) => this.handleClient(socket));
@@ -207,6 +211,14 @@ export class IpcSocketServer {
 
   public async dispatch(req: JsonRpcRequest): Promise<JsonRpcResponse> {
     const id = req.id ?? null;
+
+    if (req.method !== 'daemon.ping' && !isValidDaemonToken(req.params?.token)) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32001, message: 'Unauthorized: missing or invalid daemon token' }
+      };
+    }
 
     try {
       const result = await this.handleMethod(req.method, req.params || {});

@@ -13,7 +13,8 @@ import {
   generatePassword,
   generatePassphrase,
   generateTotp,
-  evaluatePasswordStrength
+  evaluatePasswordStrength,
+  getOrCreateDaemonToken
 } from '@kloak/core';
 import { IpcSocketServer, SOCKET_PATH, TCP_PORT, TCP_HOST } from '../ipc/socket-server.js';
 import { NativeMessagingHost } from '../native-messaging/host.js';
@@ -85,7 +86,8 @@ async function callDaemonIpc(method: string, params: any = {}): Promise<any> {
       let responseBuffer = '';
 
       client.on('connect', () => {
-        const req = { jsonrpc: '2.0', id: 1, method, params };
+        const authedParams = method === 'daemon.ping' ? params : { ...params, token: getOrCreateDaemonToken() };
+        const req = { jsonrpc: '2.0', id: 1, method, params: authedParams };
         client.write(JSON.stringify(req) + '\n');
       });
 

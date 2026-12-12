@@ -142,6 +142,52 @@ async function notifyMacOSApp(url: string) {
   } catch {}
 }
 
+let cachedDaemonToken: string | null = null;
+
+/**
+ * The daemon now requires a per-install shared-secret token on every RPC
+ * call that reaches it directly over HTTP (the native messaging host, a
+ * trusted channel Chrome only launches for this extension's own ID, injects
+ * it on our behalf for requests that go through it). We can't read the
+ * token file ourselves, so we ask the host for it once and cache it.
+ */
+async function getDaemonToken(): Promise<string | null> {
+  if (cachedDaemonToken) return cachedDaemonToken;
+  try {
+    const stored = await chrome.storage.local.get('kloakDaemonToken');
+    if (stored && stored.kloakDaemonToken) {
+      cachedDaemonToken = stored.kloakDaemonToken;
+      return cachedDaemonToken;
+    }
+  } catch {}
+
+  const token = await new Promise<string | null>((resolve) => {
+    try {
+      chrome.runtime.sendNativeMessage(
+        NATIVE_HOST,
+        { jsonrpc: '2.0', id: rpcIdCounter++, method: 'daemon.getToken', params: {} },
+        (response) => {
+          if (chrome.runtime.lastError || !response || !response.result || !response.result.token) {
+            resolve(null);
+          } else {
+            resolve(response.result.token);
+          }
+        }
+      );
+    } catch {
+      resolve(null);
+    }
+  });
+
+  if (token) {
+    cachedDaemonToken = token;
+    try {
+      chrome.storage.local.set({ kloakDaemonToken: token });
+    } catch {}
+  }
+  return token;
+}
+
 /**
  * Sends a JSON-RPC request to the Kloak Native Messaging Host or local daemon HTTP endpoint.
  */
@@ -181,10 +227,12 @@ async function sendNativeRequest(method: string, params: any = {}): Promise<any>
 
   // 2. Direct HTTP Fallback to local Kloak macOS App daemon (127.0.0.1:53152)
   try {
+    const token = method === 'daemon.ping' ? null : await getDaemonToken();
+    const authedReq = token ? { ...req, params: { ...req.params, token } } : req;
     const res = await fetch('http://127.0.0.1:53152/rpc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(req)
+      body: JSON.stringify(authedReq)
     });
     if (res.ok) {
       const data = await res.json();
@@ -1611,10 +1659,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         } catch {}
 
         try {
+          const lockToken = await getDaemonToken();
           await fetch('http://127.0.0.1:53152/rpc', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'vault.lock' })
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: Date.now(),
+              method: 'vault.lock',
+              params: lockToken ? { token: lockToken } : {}
+            })
           });
         } catch {}
 

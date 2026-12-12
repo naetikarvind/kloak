@@ -28,4 +28,5 @@ __exportStar(require("./storage/vault-manager.js"), exports);
 __exportStar(require("./session/session-monitor.js"), exports);
 __exportStar(require("./sync/vault-merge.js"), exports);
 __exportStar(require("./sync/lan-sync-protocol.js"), exports);
+__exportStar(require("./ipc/daemon-token.js"), exports);
 //# sourceMappingURL=index.js.map

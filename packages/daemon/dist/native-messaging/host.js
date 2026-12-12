@@ -87,15 +87,31 @@ class NativeMessagingHost {
         });
     }
     async handleMessage(request) {
+        // The browser extension can't read local files, so it asks the (trusted,
+        // Chrome-launched-only) native host for the daemon auth token once and
+        // caches it, for use on its own direct HTTP calls to the daemon.
+        if (request.method === 'daemon.getToken') {
+            try {
+                this.sendMessage({ jsonrpc: '2.0', id: request.id ?? null, result: { token: (0, core_1.getOrCreateDaemonToken)() } });
+            }
+            catch (err) {
+                this.sendMessage({ jsonrpc: '2.0', id: request.id ?? null, error: { code: -32000, message: err.message } });
+            }
+            return;
+        }
+        // Native messaging is itself a trusted channel (Chrome only launches this
+        // host for extension IDs in the manifest's allowed_origins), so inject
+        // the auth token on the extension's behalf before relaying its request.
+        const authedRequest = this.withToken(request);
         // 1. Try to forward to running desktop app or daemon on 127.0.0.1:53152
-        const forwarded = await this.tryForwardToDaemon(request);
+        const forwarded = await this.tryForwardToDaemon(authedRequest);
         if (forwarded)
             return;
         // 2. Desktop app is NOT running!
         // Handle the request directly using VaultManager and IpcSocketServer
         try {
             const server = this.getFallbackServer();
-            const response = await server.dispatch(request);
+            const response = await server.dispatch(authedRequest);
             this.sendMessage(response);
             // In the background, auto-spawn the standalone daemon so port 53152
             // is up for subsequent HTTP requests, Raycast, and CLI
@@ -108,6 +124,11 @@ class NativeMessagingHost {
                 error: { code: -32000, message: err.message || 'Vault operation failed' }
             });
         }
+    }
+    withToken(request) {
+        if (request.method === 'daemon.ping')
+            return request;
+        return { ...request, params: { ...(request.params || {}), token: (0, core_1.getOrCreateDaemonToken)() } };
     }
     tryConnectTransport(useSocket, request) {
         return new Promise((resolve) => {

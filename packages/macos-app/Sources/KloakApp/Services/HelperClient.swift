@@ -29,6 +29,16 @@ public final class HelperClient: @unchecked Sendable {
         return nextRequestId
     }
 
+    /// Attaches the shared-secret daemon auth token to every call except
+    /// daemon.ping. The GUI app and Helper run on the same machine, so the
+    /// token file (shared with IPCServer) is directly readable here.
+    private static func withToken(method: String, params: [String: AnyCodableValue]?) -> [String: AnyCodableValue]? {
+        if method == "daemon.ping" { return params }
+        var p = params ?? [:]
+        p["token"] = .string(IPCServer.getOrCreateToken())
+        return p
+    }
+
     public static func pingSync(timeoutSeconds: TimeInterval = 0.5) -> (reachable: Bool, pid: Int32?, version: String?) {
         let res = shared.callSync(method: "daemon.ping", timeoutSeconds: timeoutSeconds)
         switch res {
@@ -49,7 +59,7 @@ public final class HelperClient: @unchecked Sendable {
         timeoutSeconds: TimeInterval = 5.0
     ) -> Result<AnyCodableValue, HelperRpcError> {
         let reqId = nextId()
-        let req = JsonRpcRequest(jsonrpc: "2.0", id: .int(reqId), method: method, params: params)
+        let req = JsonRpcRequest(jsonrpc: "2.0", id: .int(reqId), method: method, params: Self.withToken(method: method, params: params))
         guard var payload = try? JSONEncoder().encode(req) else {
             return .failure(HelperRpcError(code: -32700, message: "Failed to encode RPC request"))
         }
@@ -156,7 +166,7 @@ public final class HelperClient: @unchecked Sendable {
             subscriptionFD = fd
             stateLock.unlock()
 
-            let subReq = JsonRpcRequest(jsonrpc: "2.0", id: .int(nextId()), method: "vault.subscribe", params: nil)
+            let subReq = JsonRpcRequest(jsonrpc: "2.0", id: .int(nextId()), method: "vault.subscribe", params: Self.withToken(method: "vault.subscribe", params: nil))
             guard var subData = try? JSONEncoder().encode(subReq) else {
                 Darwin.close(fd)
                 break

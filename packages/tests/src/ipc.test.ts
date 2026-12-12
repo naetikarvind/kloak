@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { VaultManager } from '@kloak/core';
+import { VaultManager, getOrCreateDaemonToken } from '@kloak/core';
 import { IpcSocketServer } from '../../daemon/dist/ipc/socket-server.js';
 import {
   generateMacOSLaunchAgentPlist,
@@ -16,12 +16,14 @@ describe('Kloak IPC Daemon Protocol', () => {
   const tempVaultPath = path.join(tempDir, 'vault.kloak');
   let manager: VaultManager;
   let server: IpcSocketServer;
+  let TOKEN: string;
 
   before(async () => {
     fs.mkdirSync(tempDir, { recursive: true });
     manager = new VaultManager(tempVaultPath);
     manager.createVault('IpcTestPassword123!');
     server = new IpcSocketServer(manager);
+    TOKEN = getOrCreateDaemonToken();
   });
 
   after(() => {
@@ -41,11 +43,31 @@ describe('Kloak IPC Daemon Protocol', () => {
     assert.strictEqual(res.result.version, '1.0.0');
   });
 
+  it('rejects requests with a missing or invalid daemon token', async () => {
+    const missing = await server.dispatch({
+      jsonrpc: '2.0',
+      id: 100,
+      method: 'vault.status'
+    });
+    assert.ok(missing.error);
+    assert.match(missing.error.message, /unauthorized/i);
+
+    const invalid = await server.dispatch({
+      jsonrpc: '2.0',
+      id: 101,
+      method: 'vault.status',
+      params: { token: 'not-the-real-token' }
+    });
+    assert.ok(invalid.error);
+    assert.match(invalid.error.message, /unauthorized/i);
+  });
+
   it('handles vault.status method', async () => {
     const res = await server.dispatch({
       jsonrpc: '2.0',
       id: 2,
-      method: 'vault.status'
+      method: 'vault.status',
+      params: { token: TOKEN }
     });
 
     assert.strictEqual(res.result.isInitialized, true);
@@ -58,6 +80,7 @@ describe('Kloak IPC Daemon Protocol', () => {
       id: 3,
       method: 'vault.addItem',
       params: {
+        token: TOKEN,
         item: {
           type: 'login',
           title: 'Slack',
@@ -73,7 +96,8 @@ describe('Kloak IPC Daemon Protocol', () => {
     const getRes = await server.dispatch({
       jsonrpc: '2.0',
       id: 4,
-      method: 'vault.getItems'
+      method: 'vault.getItems',
+      params: { token: TOKEN }
     });
 
     assert.ok(getRes.result.some((i: any) => i.title === 'Slack'));
@@ -84,7 +108,7 @@ describe('Kloak IPC Daemon Protocol', () => {
       jsonrpc: '2.0',
       id: 5,
       method: 'vault.generatePassword',
-      params: { options: { length: 25 } }
+      params: { token: TOKEN, options: { length: 25 } }
     });
 
     assert.strictEqual(genRes.result.password.length, 25);
@@ -94,7 +118,7 @@ describe('Kloak IPC Daemon Protocol', () => {
       jsonrpc: '2.0',
       id: 6,
       method: 'vault.generateTotp',
-      params: { secret: 'JBSWY3DPEHPK3PXP' }
+      params: { token: TOKEN, secret: 'JBSWY3DPEHPK3PXP' }
     });
 
     assert.strictEqual(totpRes.result.token.length, 6);
@@ -105,7 +129,8 @@ describe('Kloak IPC Daemon Protocol', () => {
     const lockRes = await server.dispatch({
       jsonrpc: '2.0',
       id: 7,
-      method: 'vault.lock'
+      method: 'vault.lock',
+      params: { token: TOKEN }
     });
     assert.strictEqual(lockRes.result.success, true);
     assert.strictEqual(lockRes.result.status.isUnlocked, false);
@@ -114,7 +139,8 @@ describe('Kloak IPC Daemon Protocol', () => {
     const statusRes = await server.dispatch({
       jsonrpc: '2.0',
       id: 8,
-      method: 'vault.status'
+      method: 'vault.status',
+      params: { token: TOKEN }
     });
     assert.strictEqual(statusRes.result.isUnlocked, false);
 
@@ -123,7 +149,7 @@ describe('Kloak IPC Daemon Protocol', () => {
       jsonrpc: '2.0',
       id: 9,
       method: 'vault.unlock',
-      params: { masterPassword: 'WrongPassword999!' }
+      params: { token: TOKEN, masterPassword: 'WrongPassword999!' }
     });
     assert.ok(failRes.error);
     assert.match(failRes.error.message, /master password incorrect/i);
@@ -133,7 +159,7 @@ describe('Kloak IPC Daemon Protocol', () => {
       jsonrpc: '2.0',
       id: 10,
       method: 'vault.unlock',
-      params: { masterPassword: 'IpcTestPassword123!' }
+      params: { token: TOKEN, masterPassword: 'IpcTestPassword123!' }
     });
     assert.strictEqual(unlockRes.result.success, true);
     assert.strictEqual(unlockRes.result.status.isUnlocked, true);
@@ -142,7 +168,8 @@ describe('Kloak IPC Daemon Protocol', () => {
     const itemsRes = await server.dispatch({
       jsonrpc: '2.0',
       id: 11,
-      method: 'vault.getItems'
+      method: 'vault.getItems',
+      params: { token: TOKEN }
     });
     assert.ok(Array.isArray(itemsRes.result));
     assert.ok(itemsRes.result.some((i: any) => i.title === 'Slack'));

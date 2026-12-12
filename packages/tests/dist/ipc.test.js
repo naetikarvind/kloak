@@ -46,11 +46,13 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
     const tempVaultPath = path.join(tempDir, 'vault.kloak');
     let manager;
     let server;
+    let TOKEN;
     (0, node_test_1.before)(async () => {
         fs.mkdirSync(tempDir, { recursive: true });
         manager = new core_1.VaultManager(tempVaultPath);
         manager.createVault('IpcTestPassword123!');
         server = new socket_server_js_1.IpcSocketServer(manager);
+        TOKEN = (0, core_1.getOrCreateDaemonToken)();
     });
     (0, node_test_1.after)(() => {
         try {
@@ -67,11 +69,29 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
         assert.strictEqual(res.result.pong, true);
         assert.strictEqual(res.result.version, '1.0.0');
     });
+    (0, node_test_1.it)('rejects requests with a missing or invalid daemon token', async () => {
+        const missing = await server.dispatch({
+            jsonrpc: '2.0',
+            id: 100,
+            method: 'vault.status'
+        });
+        assert.ok(missing.error);
+        assert.match(missing.error.message, /unauthorized/i);
+        const invalid = await server.dispatch({
+            jsonrpc: '2.0',
+            id: 101,
+            method: 'vault.status',
+            params: { token: 'not-the-real-token' }
+        });
+        assert.ok(invalid.error);
+        assert.match(invalid.error.message, /unauthorized/i);
+    });
     (0, node_test_1.it)('handles vault.status method', async () => {
         const res = await server.dispatch({
             jsonrpc: '2.0',
             id: 2,
-            method: 'vault.status'
+            method: 'vault.status',
+            params: { token: TOKEN }
         });
         assert.strictEqual(res.result.isInitialized, true);
         assert.strictEqual(res.result.isUnlocked, true);
@@ -82,6 +102,7 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
             id: 3,
             method: 'vault.addItem',
             params: {
+                token: TOKEN,
                 item: {
                     type: 'login',
                     title: 'Slack',
@@ -95,7 +116,8 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
         const getRes = await server.dispatch({
             jsonrpc: '2.0',
             id: 4,
-            method: 'vault.getItems'
+            method: 'vault.getItems',
+            params: { token: TOKEN }
         });
         assert.ok(getRes.result.some((i) => i.title === 'Slack'));
     });
@@ -104,7 +126,7 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
             jsonrpc: '2.0',
             id: 5,
             method: 'vault.generatePassword',
-            params: { options: { length: 25 } }
+            params: { token: TOKEN, options: { length: 25 } }
         });
         assert.strictEqual(genRes.result.password.length, 25);
         assert.ok(genRes.result.strength);
@@ -112,7 +134,7 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
             jsonrpc: '2.0',
             id: 6,
             method: 'vault.generateTotp',
-            params: { secret: 'JBSWY3DPEHPK3PXP' }
+            params: { token: TOKEN, secret: 'JBSWY3DPEHPK3PXP' }
         });
         assert.strictEqual(totpRes.result.token.length, 6);
     });
@@ -121,7 +143,8 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
         const lockRes = await server.dispatch({
             jsonrpc: '2.0',
             id: 7,
-            method: 'vault.lock'
+            method: 'vault.lock',
+            params: { token: TOKEN }
         });
         assert.strictEqual(lockRes.result.success, true);
         assert.strictEqual(lockRes.result.status.isUnlocked, false);
@@ -129,7 +152,8 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
         const statusRes = await server.dispatch({
             jsonrpc: '2.0',
             id: 8,
-            method: 'vault.status'
+            method: 'vault.status',
+            params: { token: TOKEN }
         });
         assert.strictEqual(statusRes.result.isUnlocked, false);
         // 3. Unlock with wrong password fails
@@ -137,7 +161,7 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
             jsonrpc: '2.0',
             id: 9,
             method: 'vault.unlock',
-            params: { masterPassword: 'WrongPassword999!' }
+            params: { token: TOKEN, masterPassword: 'WrongPassword999!' }
         });
         assert.ok(failRes.error);
         assert.match(failRes.error.message, /master password incorrect/i);
@@ -146,7 +170,7 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
             jsonrpc: '2.0',
             id: 10,
             method: 'vault.unlock',
-            params: { masterPassword: 'IpcTestPassword123!' }
+            params: { token: TOKEN, masterPassword: 'IpcTestPassword123!' }
         });
         assert.strictEqual(unlockRes.result.success, true);
         assert.strictEqual(unlockRes.result.status.isUnlocked, true);
@@ -154,7 +178,8 @@ const platform_js_1 = require("../../daemon/dist/platform.js");
         const itemsRes = await server.dispatch({
             jsonrpc: '2.0',
             id: 11,
-            method: 'vault.getItems'
+            method: 'vault.getItems',
+            params: { token: TOKEN }
         });
         assert.ok(Array.isArray(itemsRes.result));
         assert.ok(itemsRes.result.some((i) => i.title === 'Slack'));

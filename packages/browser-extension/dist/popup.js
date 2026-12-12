@@ -4227,12 +4227,51 @@ ${notes}`;
       listEl.appendChild(row);
     });
   }
+  var DIRECT_NATIVE_HOST = "app.kloak.native";
+  var cachedDirectDaemonToken = null;
+  async function getDaemonTokenDirect() {
+    if (cachedDirectDaemonToken) return cachedDirectDaemonToken;
+    try {
+      const stored = await chrome.storage.local.get("kloakDaemonToken");
+      if (stored && stored.kloakDaemonToken) {
+        cachedDirectDaemonToken = stored.kloakDaemonToken;
+        return cachedDirectDaemonToken;
+      }
+    } catch {
+    }
+    const token = await new Promise((resolve) => {
+      try {
+        chrome.runtime.sendNativeMessage(
+          DIRECT_NATIVE_HOST,
+          { jsonrpc: "2.0", id: Date.now(), method: "daemon.getToken", params: {} },
+          (response) => {
+            if (chrome.runtime.lastError || !response || !response.result || !response.result.token) {
+              resolve(null);
+            } else {
+              resolve(response.result.token);
+            }
+          }
+        );
+      } catch {
+        resolve(null);
+      }
+    });
+    if (token) {
+      cachedDirectDaemonToken = token;
+      try {
+        chrome.storage.local.set({ kloakDaemonToken: token });
+      } catch {
+      }
+    }
+    return token;
+  }
   async function fetchVaultItemsDirect() {
     try {
+      const token = await getDaemonTokenDirect();
       const statusRes = await fetch("http://127.0.0.1:53152/rpc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "vault.status" })
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "vault.status", params: token ? { token } : {} })
       });
       if (!statusRes.ok) return null;
       const statusData = await statusRes.json();
@@ -4242,7 +4281,7 @@ ${notes}`;
       const itemsRes = await fetch("http://127.0.0.1:53152/rpc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "vault.getItems" })
+        body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "vault.getItems", params: token ? { token } : {} })
       });
       if (!itemsRes.ok) return { isUnlocked: true, items: [] };
       const itemsData = await itemsRes.json();
@@ -4256,6 +4295,7 @@ ${notes}`;
   }
   async function unlockVaultDirect(password) {
     try {
+      const token = await getDaemonTokenDirect();
       const res = await fetch("http://127.0.0.1:53152/rpc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -4263,7 +4303,7 @@ ${notes}`;
           jsonrpc: "2.0",
           id: Date.now(),
           method: "vault.unlock",
-          params: { masterPassword: password }
+          params: { masterPassword: password, ...token ? { token } : {} }
         })
       });
       if (!res.ok) return { success: false, error: "HTTP error " + res.status };
@@ -4278,13 +4318,15 @@ ${notes}`;
   }
   async function unlockVaultWithBiometricsDirect() {
     try {
+      const token = await getDaemonTokenDirect();
       const res = await fetch("http://127.0.0.1:53152/rpc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           jsonrpc: "2.0",
           id: Date.now(),
-          method: "vault.unlockWithBiometrics"
+          method: "vault.unlockWithBiometrics",
+          params: token ? { token } : {}
         })
       });
       if (!res.ok) return { success: false, error: "HTTP error " + res.status };
@@ -4299,13 +4341,15 @@ ${notes}`;
   }
   async function lockVaultDirect() {
     try {
+      const token = await getDaemonTokenDirect();
       const res = await fetch("http://127.0.0.1:53152/rpc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           jsonrpc: "2.0",
           id: Date.now(),
-          method: "vault.lock"
+          method: "vault.lock",
+          params: token ? { token } : {}
         })
       });
       return res.ok;
@@ -4335,6 +4379,7 @@ ${notes}`;
       ...Array.isArray(item.passwordHistory) && item.passwordHistory.length > 0 ? { passwordHistory: item.passwordHistory } : {}
     };
     try {
+      const token = await getDaemonTokenDirect();
       let res = await fetch("http://127.0.0.1:53152/rpc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -4342,7 +4387,7 @@ ${notes}`;
           jsonrpc: "2.0",
           id: Date.now(),
           method: "vault.saveItem",
-          params: { item: normalizedItem }
+          params: { item: normalizedItem, ...token ? { token } : {} }
         })
       });
       if (res.ok) {
@@ -4358,7 +4403,7 @@ ${notes}`;
           jsonrpc: "2.0",
           id: Date.now(),
           method: "vault.updateItem",
-          params: { id: normalizedItem.id, updates: normalizedItem, item: normalizedItem }
+          params: { id: normalizedItem.id, updates: normalizedItem, item: normalizedItem, ...token ? { token } : {} }
         })
       });
       if (res.ok) {
@@ -4374,7 +4419,7 @@ ${notes}`;
           jsonrpc: "2.0",
           id: Date.now(),
           method: "vault.addItem",
-          params: { item: normalizedItem }
+          params: { item: normalizedItem, ...token ? { token } : {} }
         })
       });
       if (res.ok) {

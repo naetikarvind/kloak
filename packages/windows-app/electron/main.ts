@@ -45,6 +45,18 @@ const TCP_PORT = 53152;
 /** Named-pipe path — kept as a constant for future pipe-transport support. */
 const PIPE_PATH = '\\\\.\\pipe\\kloak'; // eslint-disable-line @typescript-eslint/no-unused-vars
 
+/** Per-install daemon auth token file — same VAULT_DIR the daemon writes it into. */
+const TOKEN_PATH = path.join(VAULT_DIR, 'daemon.token');
+
+/** Reads the daemon auth token from disk; null until the daemon has created one. */
+function readDaemonToken(): string | null {
+  try {
+    return fs.readFileSync(TOKEN_PATH, 'utf-8').trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 /** Resolved at runtime; falls back gracefully when the icon file is absent. */
 const ICON_PATH = path.join(__dirname, '..', 'public', 'icon.ico');
 
@@ -216,8 +228,11 @@ async function callDaemon<T = unknown>(method: string, params: unknown = {}): Pr
     const socket = new net.Socket();
     let buffer = '';
 
+    const token = readDaemonToken();
+    const authedParams =
+      method === 'daemon.ping' || !token ? params : { ...(params as object), token };
     const request =
-      JSON.stringify({ jsonrpc: '2.0', id: rpcIdCounter++, method, params }) + '\n';
+      JSON.stringify({ jsonrpc: '2.0', id: rpcIdCounter++, method, params: authedParams }) + '\n';
 
     socket.connect(TCP_PORT, TCP_HOST, () => {
       socket.write(request);

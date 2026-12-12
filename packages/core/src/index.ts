@@ -13,3 +13,4 @@ export * from './storage/vault-manager.js';
 export * from './session/session-monitor.js';
 export * from './sync/vault-merge.js';
 export * from './sync/lan-sync-protocol.js';
+export * from './ipc/daemon-token.js';

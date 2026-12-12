@@ -8,15 +8,63 @@ import { authenticateHardwareSecurityKey } from './webauthn-hardware-key';
 
 let cachedSideItems: any[] = [];
 
+const SIDE_NATIVE_HOST = 'app.kloak.native';
+let cachedSideDaemonToken: string | null = null;
+
+/**
+ * The daemon requires a per-install shared-secret token on every direct RPC
+ * call. The side panel can't read the token file itself, so it asks the
+ * native messaging host (a trusted channel Chrome only launches for this
+ * extension's own ID) for it once and caches it in chrome.storage.local.
+ */
+async function getSideDaemonToken(): Promise<string | null> {
+  if (cachedSideDaemonToken) return cachedSideDaemonToken;
+  try {
+    const stored = await chrome.storage.local.get('kloakDaemonToken');
+    if (stored && stored.kloakDaemonToken) {
+      cachedSideDaemonToken = stored.kloakDaemonToken;
+      return cachedSideDaemonToken;
+    }
+  } catch {}
+
+  const token = await new Promise<string | null>((resolve) => {
+    try {
+      chrome.runtime.sendNativeMessage(
+        SIDE_NATIVE_HOST,
+        { jsonrpc: '2.0', id: Date.now(), method: 'daemon.getToken', params: {} },
+        (response) => {
+          if (chrome.runtime.lastError || !response || !response.result || !response.result.token) {
+            resolve(null);
+          } else {
+            resolve(response.result.token);
+          }
+        }
+      );
+    } catch {
+      resolve(null);
+    }
+  });
+
+  if (token) {
+    cachedSideDaemonToken = token;
+    try {
+      chrome.storage.local.set({ kloakDaemonToken: token });
+    } catch {}
+  }
+  return token;
+}
+
 async function checkDirectStatus(): Promise<{ isUnlocked: boolean; items?: any[] } | null> {
   try {
+    const token = await getSideDaemonToken();
     const res = await fetch('http://127.0.0.1:53152/rpc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: Date.now(),
-        method: 'vault.getItems'
+        method: 'vault.getItems',
+        params: token ? { token } : {}
       })
     });
     if (!res.ok) return null;
@@ -38,6 +86,7 @@ async function checkDirectStatus(): Promise<{ isUnlocked: boolean; items?: any[]
 
 async function unlockVaultDirect(password: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const token = await getSideDaemonToken();
     const res = await fetch('http://127.0.0.1:53152/rpc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -45,7 +94,7 @@ async function unlockVaultDirect(password: string): Promise<{ success: boolean; 
         jsonrpc: '2.0',
         id: Date.now(),
         method: 'vault.unlock',
-        params: { masterPassword: password }
+        params: { masterPassword: password, ...(token ? { token } : {}) }
       })
     });
     if (!res.ok) {
@@ -66,13 +115,15 @@ async function unlockVaultDirect(password: string): Promise<{ success: boolean; 
 
 async function lockVaultDirect(): Promise<boolean> {
   try {
+    const token = await getSideDaemonToken();
     const res = await fetch('http://127.0.0.1:53152/rpc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: Date.now(),
-        method: 'vault.lock'
+        method: 'vault.lock',
+        params: token ? { token } : {}
       })
     });
     return res.ok;

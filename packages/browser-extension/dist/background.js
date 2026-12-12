@@ -1298,6 +1298,43 @@
     } catch {
     }
   }
+  var cachedDaemonToken = null;
+  async function getDaemonToken() {
+    if (cachedDaemonToken) return cachedDaemonToken;
+    try {
+      const stored = await chrome.storage.local.get("kloakDaemonToken");
+      if (stored && stored.kloakDaemonToken) {
+        cachedDaemonToken = stored.kloakDaemonToken;
+        return cachedDaemonToken;
+      }
+    } catch {
+    }
+    const token = await new Promise((resolve) => {
+      try {
+        chrome.runtime.sendNativeMessage(
+          NATIVE_HOST,
+          { jsonrpc: "2.0", id: rpcIdCounter++, method: "daemon.getToken", params: {} },
+          (response) => {
+            if (chrome.runtime.lastError || !response || !response.result || !response.result.token) {
+              resolve(null);
+            } else {
+              resolve(response.result.token);
+            }
+          }
+        );
+      } catch {
+        resolve(null);
+      }
+    });
+    if (token) {
+      cachedDaemonToken = token;
+      try {
+        chrome.storage.local.set({ kloakDaemonToken: token });
+      } catch {
+      }
+    }
+    return token;
+  }
   async function sendNativeRequest(method, params = {}) {
     const req = {
       jsonrpc: "2.0",
@@ -1329,10 +1366,12 @@
       return nativeResult;
     }
     try {
+      const token = method === "daemon.ping" ? null : await getDaemonToken();
+      const authedReq = token ? { ...req, params: { ...req.params, token } } : req;
       const res = await fetch("http://127.0.0.1:53152/rpc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(req)
+        body: JSON.stringify(authedReq)
       });
       if (res.ok) {
         const data = await res.json();
@@ -2559,10 +2598,16 @@
           } catch {
           }
           try {
+            const lockToken = await getDaemonToken();
             await fetch("http://127.0.0.1:53152/rpc", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "vault.lock" })
+              body: JSON.stringify({
+                jsonrpc: "2.0",
+                id: Date.now(),
+                method: "vault.lock",
+                params: lockToken ? { token: lockToken } : {}
+              })
             });
           } catch {
           }

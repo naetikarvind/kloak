@@ -2146,12 +2146,59 @@ function renderSmartSuggestions(items: any[]) {
   });
 }
 
+const DIRECT_NATIVE_HOST = 'app.kloak.native';
+let cachedDirectDaemonToken: string | null = null;
+
+/**
+ * The daemon requires a per-install shared-secret token on every direct RPC
+ * call. The popup can't read the token file itself, so it asks the native
+ * messaging host (a trusted channel Chrome only launches for this
+ * extension's own ID) for it once and caches it in chrome.storage.local.
+ */
+async function getDaemonTokenDirect(): Promise<string | null> {
+  if (cachedDirectDaemonToken) return cachedDirectDaemonToken;
+  try {
+    const stored = await chrome.storage.local.get('kloakDaemonToken');
+    if (stored && stored.kloakDaemonToken) {
+      cachedDirectDaemonToken = stored.kloakDaemonToken;
+      return cachedDirectDaemonToken;
+    }
+  } catch {}
+
+  const token = await new Promise<string | null>((resolve) => {
+    try {
+      chrome.runtime.sendNativeMessage(
+        DIRECT_NATIVE_HOST,
+        { jsonrpc: '2.0', id: Date.now(), method: 'daemon.getToken', params: {} },
+        (response) => {
+          if (chrome.runtime.lastError || !response || !response.result || !response.result.token) {
+            resolve(null);
+          } else {
+            resolve(response.result.token);
+          }
+        }
+      );
+    } catch {
+      resolve(null);
+    }
+  });
+
+  if (token) {
+    cachedDirectDaemonToken = token;
+    try {
+      chrome.storage.local.set({ kloakDaemonToken: token });
+    } catch {}
+  }
+  return token;
+}
+
 async function fetchVaultItemsDirect(): Promise<{ isUnlocked: boolean; items: any[] } | null> {
   try {
+    const token = await getDaemonTokenDirect();
     const statusRes = await fetch('http://127.0.0.1:53152/rpc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'vault.status' })
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'vault.status', params: token ? { token } : {} })
     });
     if (!statusRes.ok) return null;
     const statusData = await statusRes.json();
@@ -2162,7 +2209,7 @@ async function fetchVaultItemsDirect(): Promise<{ isUnlocked: boolean; items: an
     const itemsRes = await fetch('http://127.0.0.1:53152/rpc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'vault.getItems' })
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'vault.getItems', params: token ? { token } : {} })
     });
     if (!itemsRes.ok) return { isUnlocked: true, items: [] };
     const itemsData = await itemsRes.json();
@@ -2177,6 +2224,7 @@ async function fetchVaultItemsDirect(): Promise<{ isUnlocked: boolean; items: an
 
 async function unlockVaultDirect(password: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const token = await getDaemonTokenDirect();
     const res = await fetch('http://127.0.0.1:53152/rpc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2184,7 +2232,7 @@ async function unlockVaultDirect(password: string): Promise<{ success: boolean; 
         jsonrpc: '2.0',
         id: Date.now(),
         method: 'vault.unlock',
-        params: { masterPassword: password }
+        params: { masterPassword: password, ...(token ? { token } : {}) }
       })
     });
     if (!res.ok) return { success: false, error: 'HTTP error ' + res.status };
@@ -2200,13 +2248,15 @@ async function unlockVaultDirect(password: string): Promise<{ success: boolean; 
 
 async function unlockVaultWithBiometricsDirect(): Promise<{ success: boolean; error?: string }> {
   try {
+    const token = await getDaemonTokenDirect();
     const res = await fetch('http://127.0.0.1:53152/rpc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: Date.now(),
-        method: 'vault.unlockWithBiometrics'
+        method: 'vault.unlockWithBiometrics',
+        params: token ? { token } : {}
       })
     });
     if (!res.ok) return { success: false, error: 'HTTP error ' + res.status };
@@ -2222,13 +2272,15 @@ async function unlockVaultWithBiometricsDirect(): Promise<{ success: boolean; er
 
 async function lockVaultDirect(): Promise<boolean> {
   try {
+    const token = await getDaemonTokenDirect();
     const res = await fetch('http://127.0.0.1:53152/rpc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: Date.now(),
-        method: 'vault.lock'
+        method: 'vault.lock',
+        params: token ? { token } : {}
       })
     });
     return res.ok;
@@ -2260,6 +2312,8 @@ async function saveVaultItemDirect(item: any): Promise<boolean> {
   };
 
   try {
+    const token = await getDaemonTokenDirect();
+
     // 1. Try vault.saveItem directly to local daemon / macOS app
     let res = await fetch('http://127.0.0.1:53152/rpc', {
       method: 'POST',
@@ -2268,7 +2322,7 @@ async function saveVaultItemDirect(item: any): Promise<boolean> {
         jsonrpc: '2.0',
         id: Date.now(),
         method: 'vault.saveItem',
-        params: { item: normalizedItem }
+        params: { item: normalizedItem, ...(token ? { token } : {}) }
       })
     });
     if (res.ok) {
@@ -2286,7 +2340,7 @@ async function saveVaultItemDirect(item: any): Promise<boolean> {
         jsonrpc: '2.0',
         id: Date.now(),
         method: 'vault.updateItem',
-        params: { id: normalizedItem.id, updates: normalizedItem, item: normalizedItem }
+        params: { id: normalizedItem.id, updates: normalizedItem, item: normalizedItem, ...(token ? { token } : {}) }
       })
     });
     if (res.ok) {
@@ -2304,7 +2358,7 @@ async function saveVaultItemDirect(item: any): Promise<boolean> {
         jsonrpc: '2.0',
         id: Date.now(),
         method: 'vault.addItem',
-        params: { item: normalizedItem }
+        params: { item: normalizedItem, ...(token ? { token } : {}) }
       })
     });
     if (res.ok) {

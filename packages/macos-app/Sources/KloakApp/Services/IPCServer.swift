@@ -2,6 +2,7 @@ import Foundation
 import Network
 import Combine
 import Darwin
+import Security
 
 @_silgen_name("flock")
 private func c_flock(_ fd: Int32, _ operation: Int32) -> Int32
@@ -197,6 +198,43 @@ public final class IPCServer: ObservableObject {
             .appendingPathComponent("helper.lock", isDirectory: false)
     }
 
+    /// Per-install shared-secret IPC auth token, at the same path the TS daemon
+    /// uses (~/.kloak/daemon.token), so either backend accepts the same token.
+    nonisolated public static var tokenURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".kloak", isDirectory: true)
+            .appendingPathComponent("daemon.token", isDirectory: false)
+    }
+
+    /// Reads the token from disk, generating and persisting a new one on first run.
+    @discardableResult
+    nonisolated public static func getOrCreateToken() -> String {
+        if let existing = readToken() { return existing }
+        let dir = tokenURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        var bytes = [UInt8](repeating: 0, count: 32)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        let token = bytes.map { String(format: "%02x", $0) }.joined()
+        try? token.write(to: tokenURL, atomically: true, encoding: .utf8)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tokenURL.path)
+        return token
+    }
+
+    nonisolated public static func readToken() -> String? {
+        guard let token = try? String(contentsOf: tokenURL, encoding: .utf8) else { return nil }
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Constant-time-ish comparison; relies on String == which is not strictly
+    /// constant-time in Swift, but the token is only reachable by local
+    /// processes already, so this closes the trust-boundary gap that mattered.
+    nonisolated public static func isValidToken(_ candidate: AnyCodableValue?) -> Bool {
+        guard case .string(let candidateStr)? = candidate, !candidateStr.isEmpty else { return false }
+        guard let expected = readToken() else { return false }
+        return candidateStr == expected
+    }
+
     private var tcpListener: NWListener?
     private var unixSocketFD: Int32 = -1
     private var lockFileFD: Int32 = -1
@@ -336,6 +374,9 @@ public final class IPCServer: ObservableObject {
         // Clean up any rogue/orphaned node daemons holding port 53152 or kloak.sock on macOS
         terminateOrphanedDaemons()
         usleep(120_000)
+
+        // Generate the per-install auth token before accepting connections.
+        Self.getOrCreateToken()
 
         startUnixSocketServer()
 
@@ -745,6 +786,11 @@ public final class IPCServer: ObservableObject {
 
         func replyError(_ code: Int, _ message: String) {
             self.sendError(on: transport, id: reqId, code: code, message: message)
+        }
+
+        if method != "daemon.ping" && method != "helper.getInfo" && !Self.isValidToken(params?["token"]) {
+            replyError(-32001, "Unauthorized: missing or invalid daemon token")
+            return
         }
 
         switch method {
@@ -1809,16 +1855,32 @@ public final class IPCServer: ObservableObject {
         let bridgeScriptURL = kloakDir.appendingPathComponent("kloak-native-bridge.sh")
         let pythonBridge = """
         #!/usr/bin/env python3
-        import os, sys, socket, struct, subprocess, time
+        import os, sys, socket, struct, subprocess, time, json, secrets
 
         PORT = 53152
         HOST = '127.0.0.1'
         SOCK_PATH = os.path.expanduser('~/.kloak/kloak.sock')
+        TOKEN_PATH = os.path.expanduser('~/.kloak/daemon.token')
         HELPER_CANDIDATES = [
             os.path.expanduser('~/Library/Application Support/Kloak/KloakHelper.app'),
             '/Applications/Kloak.app/Contents/Helpers/KloakHelper.app',
             '/Applications/KloakHelper.app',
         ]
+
+        def get_or_create_token():
+            try:
+                with open(TOKEN_PATH, 'r') as f:
+                    existing = f.read().strip()
+                    if existing:
+                        return existing
+            except Exception:
+                pass
+            os.makedirs(os.path.dirname(TOKEN_PATH), exist_ok=True, mode=0o700)
+            token = secrets.token_hex(32)
+            with open(TOKEN_PATH, 'w') as f:
+                f.write(token)
+            os.chmod(TOKEN_PATH, 0o600)
+            return token
 
         def connect_helper(timeout=5.0):
             if os.path.exists(SOCK_PATH):
@@ -1872,6 +1934,31 @@ public final class IPCServer: ObservableObject {
                 raw_msg = sys.stdin.buffer.read(length)
                 if not raw_msg or len(raw_msg) < length:
                     break
+
+                try:
+                    parsed = json.loads(raw_msg.decode('utf-8'))
+                except Exception:
+                    parsed = None
+
+                # The extension can't read local files, so it asks this
+                # trusted bridge (Chrome only launches it for allowed
+                # extension IDs) for the daemon auth token once and caches it.
+                if isinstance(parsed, dict) and parsed.get('method') == 'daemon.getToken':
+                    token_resp = json.dumps({
+                        'jsonrpc': '2.0',
+                        'id': parsed.get('id'),
+                        'result': {'token': get_or_create_token()}
+                    }).encode('utf-8')
+                    out_header = struct.pack('<I', len(token_resp))
+                    sys.stdout.buffer.write(out_header + token_resp)
+                    sys.stdout.buffer.flush()
+                    continue
+
+                if isinstance(parsed, dict) and parsed.get('method') != 'daemon.ping':
+                    params = parsed.get('params') or {}
+                    params['token'] = get_or_create_token()
+                    parsed['params'] = params
+                    raw_msg = json.dumps(parsed).encode('utf-8')
 
                 s = None
                 try:

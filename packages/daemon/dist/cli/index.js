@@ -104,7 +104,8 @@ async function callDaemonIpc(method, params = {}) {
                 : net.createConnection(socket_server_js_1.TCP_PORT, socket_server_js_1.TCP_HOST);
             let responseBuffer = '';
             client.on('connect', () => {
-                const req = { jsonrpc: '2.0', id: 1, method, params };
+                const authedParams = method === 'daemon.ping' ? params : { ...params, token: (0, core_1.getOrCreateDaemonToken)() };
+                const req = { jsonrpc: '2.0', id: 1, method, params: authedParams };
                 client.write(JSON.stringify(req) + '\n');
             });
             client.on('data', (chunk) => {

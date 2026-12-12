@@ -44,6 +44,7 @@ const fs = __importStar(require("node:fs"));
 const path = __importStar(require("node:path"));
 const core_1 = require("@kloak/core");
 const core_2 = require("@kloak/core");
+const core_3 = require("@kloak/core");
 const lan_sync_server_js_1 = require("../sync/lan-sync-server.js");
 exports.SOCKET_PATH = process.platform === 'win32'
     ? '\\\\.\\pipe\\kloak'
@@ -74,6 +75,8 @@ class IpcSocketServer {
                     catch { }
                 }
             }
+            // Generate the per-install auth token before accepting connections.
+            (0, core_3.getOrCreateDaemonToken)();
             // Start Unix Domain Socket (macOS/Linux) or Windows Named Pipe
             this.unixServer = net.createServer((socket) => this.handleClient(socket));
             this.unixServer.listen(exports.SOCKET_PATH, () => {
@@ -210,6 +213,13 @@ class IpcSocketServer {
     }
     async dispatch(req) {
         const id = req.id ?? null;
+        if (req.method !== 'daemon.ping' && !(0, core_3.isValidDaemonToken)(req.params?.token)) {
+            return {
+                jsonrpc: '2.0',
+                id,
+                error: { code: -32001, message: 'Unauthorized: missing or invalid daemon token' }
+            };
+        }
         try {
             const result = await this.handleMethod(req.method, req.params || {});
             return {
