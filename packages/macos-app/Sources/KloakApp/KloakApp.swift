@@ -65,6 +65,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { _ in
             Task { @MainActor in
                 VaultStore.shared.recordUserActivity()
+                if VaultStore.shared.isClientMode {
+                    let migrated = ICloudSyncService.shared.ensureLocalRegularVaultFile()
+                    let pulled = ICloudSyncService.shared.pullCloudVaultToLocalIfNewer()
+                    if migrated || pulled {
+                        if VaultStore.shared.isUnlocked {
+                            _ = await VaultStore.shared.reloadFromDiskIfUnlocked()
+                        } else {
+                            await VaultStore.shared.refreshSnapshotFromHelper()
+                        }
+                    }
+                }
             }
         }
 

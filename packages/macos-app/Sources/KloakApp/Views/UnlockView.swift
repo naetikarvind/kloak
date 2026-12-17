@@ -349,7 +349,7 @@ public struct UnlockView: View {
             if success {
                 isUnlocked = true
             } else {
-                errorMessage = "Incorrect master password."
+                errorMessage = VaultStore.shared.lastError ?? "Incorrect master password."
             }
         }
     }

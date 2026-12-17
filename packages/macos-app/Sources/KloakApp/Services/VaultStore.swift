@@ -128,6 +128,7 @@ public final class VaultStore: ObservableObject {
             return
         }
         let fm = FileManager.default
+        _ = ICloudSyncService.shared.ensureLocalRegularVaultFile()
         if fm.fileExists(atPath: Self.vaultFileURL.path) {
             self.hasVault = true
             return
@@ -142,6 +143,30 @@ public final class VaultStore: ObservableObject {
         }
 
         self.hasVault = false
+    }
+
+    private func readVaultFileData() throws -> Data {
+        _ = ICloudSyncService.shared.ensureLocalRegularVaultFile()
+        let url = Self.vaultFileURL
+        do {
+            return try Data(contentsOf: url)
+        } catch let firstErr as NSError {
+            let resolved = url.resolvingSymlinksInPath()
+            if resolved != url, let coordinated = try? ICloudSyncService.coordinatedReadData(from: resolved) {
+                return coordinated
+            }
+            if firstErr.domain == NSCocoaErrorDomain && (firstErr.code == NSFileReadNoPermissionError || firstErr.code == 256 || firstErr.code == 257) {
+                let targetDesc = resolved.path.contains("com~apple~CloudDocs")
+                    ? "macOS blocked background access to the iCloud-linked vault file. Open Kloak once to migrate ~/.kloak/vault.kloak locally."
+                    : firstErr.localizedDescription
+                throw NSError(
+                    domain: firstErr.domain,
+                    code: firstErr.code,
+                    userInfo: [NSLocalizedDescriptionKey: targetDesc]
+                )
+            }
+            throw firstErr
+        }
     }
 
     // MARK: - Vault Creation (First Launch)
@@ -302,7 +327,10 @@ public final class VaultStore: ObservableObject {
         // 8. Write complete VaultFile atomically
         let vaultFile = VaultFile(header: header, encryptedPayload: encryptedPayload)
         let fileData = try JSONEncoder().encode(vaultFile)
-        try fileData.write(to: Self.vaultFileURL, options: .atomic)
+        let destinationURL = Self.vaultFileURL.resolvingSymlinksInPath()
+        try fileData.write(to: destinationURL, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destinationURL.path)
+        ICloudSyncService.shared.pushLocalVaultToCloudIfEnabled()
 
         // 9. Store in Keychain for biometric unlock if requested and keychain sync enabled
         if enableBiometrics && keychainSyncEnabled {
@@ -348,7 +376,7 @@ public final class VaultStore: ObservableObject {
         }
 
         do {
-            let data = try Data(contentsOf: Self.vaultFileURL)
+            let data = try readVaultFileData()
             let vaultFile = try JSONDecoder().decode(VaultFile.self, from: data)
             let header = vaultFile.header
 
@@ -367,10 +395,7 @@ public final class VaultStore: ObservableObject {
                 let unwrappedVaultKey = CryptoEngine.shared.keyFromData(vaultKeyData)
 
                 // 2. Decrypt Payload
-                guard let decryptedPayloadData = try? CryptoEngine.shared.decrypt(key: unwrappedVaultKey, container: vaultFile.encryptedPayload) else {
-                    return nil
-                }
-
+                let decryptedPayloadData = try CryptoEngine.shared.decrypt(key: unwrappedVaultKey, container: vaultFile.encryptedPayload)
                 let payload = try JSONDecoder().decode(VaultPayload.self, from: decryptedPayloadData)
                 return (unwrappedVaultKey, payload)
             }.value
@@ -514,79 +539,104 @@ public final class VaultStore: ObservableObject {
                         return
                     }
 
+                    let data: Data
                     do {
-                        let data = try Data(contentsOf: Self.vaultFileURL)
-                        let vaultFile = try JSONDecoder().decode(VaultFile.self, from: data)
+                        data = try self.readVaultFileData()
+                    } catch {
+                        self.lastError = "Cannot open vault file: \(error.localizedDescription)"
+                        continuation.resume(returning: false)
+                        return
+                    }
 
-                        let decryptedPayloadData = try CryptoEngine.shared.decrypt(
+                    let vaultFile: VaultFile
+                    do {
+                        vaultFile = try JSONDecoder().decode(VaultFile.self, from: data)
+                    } catch {
+                        self.lastError = "Vault file appears corrupted or invalid: \(error.localizedDescription)"
+                        continuation.resume(returning: false)
+                        return
+                    }
+
+                    let decryptedPayloadData: Data
+                    do {
+                        decryptedPayloadData = try CryptoEngine.shared.decrypt(
                             key: validKey,
                             container: vaultFile.encryptedPayload
                         )
-
-                        let payload = try JSONDecoder().decode(VaultPayload.self, from: decryptedPayloadData)
-
-                        var sanitizedItems: [VaultItem] = []
-                        var didModify = false
-
-                        for var item in payload.items {
-                            if KeychainManager.isSystemOrDeveloperItem(
-                                server: item.urls.first ?? "",
-                                service: item.title,
-                                account: item.username ?? "",
-                                label: item.title
-                            ) {
-                                didModify = true
-                                continue
-                            }
-
-                            let cleanedTitle = KeychainManager.cleanTitle(item.title)
-                            if cleanedTitle != item.title {
-                                item.title = cleanedTitle
-                                didModify = true
-                            }
-
-                            if let noteText = item.notes, (
-                                noteText.contains("Discovered from macOS Keychain") ||
-                                noteText.contains("Import via Passwords.csv") ||
-                                noteText == "Imported from Apple Passwords"
-                            ) {
-                                item.notes = nil
-                                didModify = true
-                            }
-
-                            sanitizedItems.append(item)
-                        }
-
-                        self.vaultKey = validKey
-                        self.sessionVaultKey = validKey
-                        self.cachedHeader = vaultFile.header
-                        self.items = sanitizedItems
-                        self.folders = payload.folders
-                        self.settings = payload.settings
-            self.syncIgnoredIssuesFromLoadedSettings()
-                        LogoService.shared.prefetchLogos(for: sanitizedItems)
-                        #if !KLOAK_HELPER
-                        AccessibilityAutofillService.shared.updateHotkeyConfig(
-                            keyCode: payload.settings.autofillHotkeyKeyCode,
-                            modifiers: payload.settings.autofillHotkeyModifiers,
-                            enabled: payload.settings.accessibilityAutofillEnabled
-                        )
-                        #endif
-                        self.isUnlocked = true
-                        self.lastError = nil
-
-                        if didModify {
-                            self.saveVault()
-                        }
-
-                        self.startAutoLockTimer()
-                        SessionMonitorService.shared.syncWithVault()
-                        NotificationCenter.default.post(name: .kloakVaultLockStateChanged, object: nil, userInfo: ["isUnlocked": true])
-                        continuation.resume(returning: true)
                     } catch {
-                        self.lastError = "Decryption error"
+                        self.sessionVaultKey = nil
+                        self.lastError = "Biometric key mismatch — unlock once with your master password to refresh Touch ID."
                         continuation.resume(returning: false)
+                        return
                     }
+
+                    let payload: VaultPayload
+                    do {
+                        payload = try JSONDecoder().decode(VaultPayload.self, from: decryptedPayloadData)
+                    } catch {
+                        self.lastError = "Vault data format error: \(error.localizedDescription)"
+                        continuation.resume(returning: false)
+                        return
+                    }
+
+                    var sanitizedItems: [VaultItem] = []
+                    var didModify = false
+
+                    for var item in payload.items {
+                        if KeychainManager.isSystemOrDeveloperItem(
+                            server: item.urls.first ?? "",
+                            service: item.title,
+                            account: item.username ?? "",
+                            label: item.title
+                        ) {
+                            didModify = true
+                            continue
+                        }
+
+                        let cleanedTitle = KeychainManager.cleanTitle(item.title)
+                        if cleanedTitle != item.title {
+                            item.title = cleanedTitle
+                            didModify = true
+                        }
+
+                        if let noteText = item.notes, (
+                            noteText.contains("Discovered from macOS Keychain") ||
+                            noteText.contains("Import via Passwords.csv") ||
+                            noteText == "Imported from Apple Passwords"
+                        ) {
+                            item.notes = nil
+                            didModify = true
+                        }
+
+                        sanitizedItems.append(item)
+                    }
+
+                    self.vaultKey = validKey
+                    self.sessionVaultKey = validKey
+                    self.cachedHeader = vaultFile.header
+                    self.items = sanitizedItems
+                    self.folders = payload.folders
+                    self.settings = payload.settings
+                    self.syncIgnoredIssuesFromLoadedSettings()
+                    LogoService.shared.prefetchLogos(for: sanitizedItems)
+                    #if !KLOAK_HELPER
+                    AccessibilityAutofillService.shared.updateHotkeyConfig(
+                        keyCode: payload.settings.autofillHotkeyKeyCode,
+                        modifiers: payload.settings.autofillHotkeyModifiers,
+                        enabled: payload.settings.accessibilityAutofillEnabled
+                    )
+                    #endif
+                    self.isUnlocked = true
+                    self.lastError = nil
+
+                    if didModify {
+                        self.saveVault()
+                    }
+
+                    self.startAutoLockTimer()
+                    SessionMonitorService.shared.syncWithVault()
+                    NotificationCenter.default.post(name: .kloakVaultLockStateChanged, object: nil, userInfo: ["isUnlocked": true])
+                    continuation.resume(returning: true)
                 }
             }
         }
@@ -656,6 +706,8 @@ public final class VaultStore: ObservableObject {
             let fileData = try JSONEncoder().encode(vaultFile)
             let destinationURL = Self.vaultFileURL.resolvingSymlinksInPath()
             try fileData.write(to: destinationURL, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destinationURL.path)
+            ICloudSyncService.shared.pushLocalVaultToCloudIfEnabled()
         } catch {
             print("[Kloak VaultStore] Sync save error: \(error)")
         }
@@ -695,6 +747,8 @@ public final class VaultStore: ObservableObject {
                 // atomically updates the target file instead of replacing the symlink.
                 let destinationURL = Self.vaultFileURL.resolvingSymlinksInPath()
                 try fileData.write(to: destinationURL, options: .atomic)
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destinationURL.path)
+                ICloudSyncService.shared.pushLocalVaultToCloudIfEnabled()
             } catch {
                 print("[Kloak VaultStore] Error saving vault: \(error)")
             }
@@ -716,7 +770,7 @@ public final class VaultStore: ObservableObject {
         guard FileManager.default.fileExists(atPath: targetURL.path) else { return false }
 
         do {
-            let data = try Data(contentsOf: targetURL)
+            let data = try readVaultFileData()
             let vaultFile = try JSONDecoder().decode(VaultFile.self, from: data)
 
             guard let decryptedData = try? CryptoEngine.shared.decrypt(key: currentVaultKey, container: vaultFile.encryptedPayload) else {
@@ -1153,7 +1207,7 @@ public final class VaultStore: ObservableObject {
         guard let currentVaultKey = vaultKey else { return false }
 
         do {
-            let data = try Data(contentsOf: Self.vaultFileURL)
+            let data = try readVaultFileData()
             let vaultFile = try JSONDecoder().decode(VaultFile.self, from: data)
             let header = vaultFile.header
 
@@ -1305,6 +1359,7 @@ public final class VaultStore: ObservableObject {
         self.vaultKey = nil
         self.sessionVaultKey = nil
         self.cachedHeader = nil
+        self.lastError = nil
 
         try? FileManager.default.removeItem(at: Self.vaultFileURL)
         try? FileManager.default.removeItem(at: Self.vaultDirectoryURL)

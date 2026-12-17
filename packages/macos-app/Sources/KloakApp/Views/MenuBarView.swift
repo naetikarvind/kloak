@@ -765,7 +765,7 @@ public struct MenuBarView: View {
                 refreshContext()
                 LogoService.shared.prefetchLogos(for: vaultStore.items)
             } else {
-                unlockErrorMessage = "Incorrect master password."
+                unlockErrorMessage = vaultStore.lastError ?? "Incorrect master password."
             }
         }
     }

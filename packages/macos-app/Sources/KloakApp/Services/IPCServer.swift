@@ -779,6 +779,9 @@ public final class IPCServer: ObservableObject {
             ]))
 
         case "vault.getSnapshot":
+            if !store.hasVault {
+                store.checkVaultExistence()
+            }
             reply(AnyCodableValue.encodeValue(buildSnapshot()) ?? .dictionary([:]))
 
         case "vault.status":

@@ -2700,7 +2700,10 @@ public struct AccessibilityAutofillPopupView: View {
                         Task {
                             let ok = await vaultStore.unlockWithBiometrics()
                             if ok {
+                                unlockError = nil
                                 autofillService.triggerAutofill()
+                            } else {
+                                unlockError = vaultStore.lastError ?? "Touch ID authentication failed."
                             }
                         }
                     }) {
@@ -2734,7 +2737,7 @@ public struct AccessibilityAutofillPopupView: View {
                 unlockPassword = ""
                 autofillService.triggerAutofill()
             } else {
-                unlockError = "Incorrect password."
+                unlockError = vaultStore.lastError ?? "Incorrect password."
             }
         }
     }
