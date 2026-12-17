@@ -2956,6 +2956,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       triggerCredentialPopupForInput(firstCredInput);
     }
     sendResponse({ success: true });
+  } else if (message.type === 'REVALIDATE_SESSION_TOKENS') {
+    const tokenInfo = scanPageTokenAndMetaSignals(false);
+    sendResponse({ success: true, ...tokenInfo });
   }
 });
 
@@ -3298,8 +3301,13 @@ function showSessionAlertBar(alert: any, session: any) {
   });
 }
 
-function scanPageTokenAndMetaSignals() {
-  if (!window.location.protocol.startsWith('http') || isCurrentlySigningIn()) return;
+function scanPageTokenAndMetaSignals(reportToBackground = true): {
+  expMs: number | null;
+  hasRefreshSibling: boolean;
+} {
+  if (!window.location.protocol.startsWith('http') || isCurrentlySigningIn()) {
+    return { expMs: null, hasRefreshSibling: false };
+  }
   const domain = extractDomainHost(window.location.href);
 
   // 1. Inspect <meta name="kloak-session-expires"> / <meta name="session-expires-at">
@@ -3310,53 +3318,88 @@ function scanPageTokenAndMetaSignals() {
     const raw = metaEl.getAttribute('content') || '';
     if (raw) {
       const parsedMs = /^\d+$/.test(raw.trim()) ? Date.now() + parseInt(raw.trim(), 10) * 1000 : Date.parse(raw);
-      if (Number.isFinite(parsedMs)) {
-        chrome.runtime.sendMessage({
-          type: 'REPORT_WEBAPP_SESSION',
-          url: window.location.href,
-          domain,
-          signalScope: 'tab',
-          status: parsedMs <= Date.now() ? 'expired' : 'active',
-          source: 'webapp_hook',
-          expiresAt: new Date(parsedMs).toISOString(),
-        });
+      if (Number.isFinite(parsedMs) && parsedMs > Date.now()) {
+        if (reportToBackground) {
+          chrome.runtime.sendMessage({
+            type: 'REPORT_WEBAPP_SESSION',
+            url: window.location.href,
+            domain,
+            signalScope: 'tab',
+            status: 'active',
+            source: 'webapp_hook',
+            expiresAt: new Date(parsedMs).toISOString(),
+          });
+        }
+        return { expMs: parsedMs, hasRefreshSibling: false };
       }
     }
   }
 
-  // 2. Peek strictly at numeric `exp` claim of standard JWT keys in web app storage (never reads/sends tokens)
+  // 2. Peek strictly at numeric `exp` claim of active JWT keys in web app storage (never reads/sends tokens).
+  // Ignore already-expired leftover keys and avoid counting down short-lived access tokens paired with a refresh token.
+  let bestExp: number | null = null;
+  let bestScope: 'tab' | 'store' = 'store';
+  let hasRefreshSibling = false;
   try {
+    const nowMs = Date.now();
     const jwtKeys = ['access_token', 'id_token', 'token', 'auth_token', 'jwt'];
-    let earliestExp: number | null = null;
-    let earliestScope: 'tab' | 'store' = 'store';
+    const refreshKeys = ['refresh_token', 'refreshToken', 'oauth_refresh_token'];
     const sources: { store: Storage | undefined; scope: 'tab' | 'store' }[] = [
       { store: window.sessionStorage, scope: 'tab' },
       { store: window.localStorage, scope: 'store' },
     ];
     for (const { store, scope } of sources) {
+      if (!store) continue;
+      for (const rk of refreshKeys) {
+        if (store.getItem(rk)) {
+          hasRefreshSibling = true;
+          break;
+        }
+      }
+      if (!hasRefreshSibling) {
+        for (let i = 0; i < store.length; i++) {
+          const keyName = store.key(i) || '';
+          if (/(^|[._-])(refresh_?token)($|[._-])/i.test(keyName) && store.getItem(keyName)) {
+            hasRefreshSibling = true;
+            break;
+          }
+        }
+      }
       for (const k of jwtKeys) {
-        const val = store?.getItem(k);
+        const val = store.getItem(k);
         if (!val) continue;
         const expMs = tryExtractJwtExpMs(val);
-        if (expMs && (!earliestExp || expMs < earliestExp)) {
-          earliestExp = expMs;
-          earliestScope = scope;
+        if (expMs && expMs > nowMs && (!bestExp || expMs > bestExp)) {
+          bestExp = expMs;
+          bestScope = scope;
         }
       }
     }
-    if (earliestExp) {
+    if (hasRefreshSibling && reportToBackground) {
       chrome.runtime.sendMessage({
         type: 'REPORT_WEBAPP_SESSION',
         url: window.location.href,
         domain,
-        signalScope: earliestScope,
-        status: earliestExp <= Date.now() ? 'expired' : 'active',
+        signalScope: bestScope,
+        status: 'active',
         source: 'jwt_claim',
         authMechanism: 'oauth2_oidc',
-        expiresAt: new Date(earliestExp).toISOString(),
+        clearExpiry: true,
+      });
+    } else if (bestExp && reportToBackground) {
+      chrome.runtime.sendMessage({
+        type: 'REPORT_WEBAPP_SESSION',
+        url: window.location.href,
+        domain,
+        signalScope: bestScope,
+        status: 'active',
+        source: 'jwt_claim',
+        authMechanism: 'oauth2_oidc',
+        expiresAt: new Date(bestExp).toISOString(),
       });
     }
   } catch {}
+  return { expMs: bestExp, hasRefreshSibling };
 }
 
 function checkLoginRedirectOrExpiredPage() {
@@ -3467,6 +3510,14 @@ function initWebAppSessionMonitor() {
     scanPageTokenAndMetaSignals();
     checkLoginRedirectOrExpiredPage();
   }, 600);
+
+  let storageScanDebounce: number | null = null;
+  window.addEventListener('storage', () => {
+    if (storageScanDebounce) clearTimeout(storageScanDebounce);
+    storageScanDebounce = window.setTimeout(() => {
+      scanPageTokenAndMetaSignals();
+    }, 300);
+  });
 
   setInterval(() => {
     promotePendingSignInIfAuthenticated();

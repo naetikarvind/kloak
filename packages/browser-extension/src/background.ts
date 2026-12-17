@@ -17,6 +17,7 @@ import {
   isSharedStoreSignalSource,
   normalizeDomainHost,
   parseTabIdFromSessionId,
+  resolveCookieSessionTimeout,
   tryExtractJwtExpMs,
 } from './session-guardian';
 
@@ -458,6 +459,7 @@ async function processSessionSignal(signal: {
   authMechanism?: 'password_mfa' | 'oauth2_oidc' | 'sso_passive' | 'cookie_timer';
   expiresAt?: string;
   ttlSeconds?: number;
+  clearExpiry?: boolean;
   lastActivityAt?: string;
   error?: string;
 }): Promise<{ session: ExtensionTrackedSession; evaluation: any }> {
@@ -479,40 +481,87 @@ async function processSessionSignal(signal: {
     existing?.cookieStoreId ||
     (typeof effectiveTabId === 'number' ? await resolveTabCookieStoreId(effectiveTabId) : undefined);
 
+  // If a page storage/JWT scan looks expired or short-lived, verify live HTTP cookies first so
+  // healthy cookie-authenticated websites do not pop up false alerts from stale localStorage keys.
+  if (signal.source === 'jwt_claim' && signal.url.startsWith('http')) {
+    const cookieQuery: chrome.cookies.GetAllDetails = { url: signal.url };
+    if (cookieStoreId) cookieQuery.storeId = cookieStoreId;
+    const liveCookies = await chrome.cookies?.getAll(cookieQuery).catch(() => []);
+    const cookieRes = resolveCookieSessionTimeout(Array.isArray(liveCookies) ? liveCookies : [], nowMs);
+    if (cookieRes.hasAuthSession) {
+      const jwtMs = signal.expiresAt ? Date.parse(signal.expiresAt) : NaN;
+      if (cookieRes.isBrowserSessionOnly || signal.status === 'expired' || (Number.isFinite(jwtMs) && jwtMs <= nowMs)) {
+        signal = {
+          ...signal,
+          source: 'cookie_expiry',
+          status: 'active',
+          clearExpiry: cookieRes.isBrowserSessionOnly || !cookieRes.expiresAtMs,
+          expiresAt: cookieRes.expiresAtMs ? new Date(cookieRes.expiresAtMs).toISOString() : undefined,
+        };
+      } else if (cookieRes.expiresAtMs && (!Number.isFinite(jwtMs) || cookieRes.expiresAtMs > jwtMs)) {
+        signal = {
+          ...signal,
+          source: cookieRes.source,
+          status: 'active',
+          expiresAt: new Date(cookieRes.expiresAtMs).toISOString(),
+        };
+      }
+    }
+  }
+
   const canReuseExistingExpiry =
+    !signal.clearExpiry &&
     signal.status !== 'expired' &&
     existing?.status !== 'expired' &&
     existing?.status !== 'revoked' &&
     Boolean(existing?.expiresAt && Date.parse(existing.expiresAt) > nowMs);
 
-  let expiresAt = signal.expiresAt;
-  if (!expiresAt && signal.ttlSeconds && signal.ttlSeconds > 0) {
-    expiresAt = new Date(nowMs + signal.ttlSeconds * 1000).toISOString();
-  } else if (!expiresAt && canReuseExistingExpiry) {
-    expiresAt = existing!.expiresAt;
-  } else if (
-    !expiresAt &&
-    signal.status !== 'expired' &&
-    matchedItem?.oauth?.expiresAt &&
-    (signal.source === 'oauth_token' || Date.parse(matchedItem.oauth.expiresAt) > nowMs)
-  ) {
-    expiresAt = matchedItem.oauth.expiresAt;
-  } else if (!expiresAt && signal.status !== 'expired' && policy?.sessionTtlMinutes && policy.sessionTtlMinutes > 0) {
-    expiresAt = new Date(nowMs + policy.sessionTtlMinutes * 60_000).toISOString();
+  let expiresAt = signal.clearExpiry ? undefined : signal.expiresAt;
+  if (!signal.clearExpiry) {
+    if (!expiresAt && signal.ttlSeconds && signal.ttlSeconds > 0) {
+      expiresAt = new Date(nowMs + signal.ttlSeconds * 1000).toISOString();
+    } else if (!expiresAt && canReuseExistingExpiry) {
+      expiresAt = existing!.expiresAt;
+    } else if (
+      !expiresAt &&
+      signal.status !== 'expired' &&
+      matchedItem?.oauth?.expiresAt &&
+      (signal.source === 'oauth_token' || Date.parse(matchedItem.oauth.expiresAt) > nowMs)
+    ) {
+      expiresAt = matchedItem.oauth.expiresAt;
+    } else if (!expiresAt && signal.status !== 'expired' && policy?.sessionTtlMinutes && policy.sessionTtlMinutes > 0) {
+      expiresAt = new Date(nowMs + policy.sessionTtlMinutes * 60_000).toISOString();
+    }
   }
 
+  const existingExpMs = existing?.expiresAt ? Date.parse(existing.expiresAt) : NaN;
+  const nextExpMs = expiresAt ? Date.parse(expiresAt) : NaN;
+  const sessionExtended =
+    signal.clearExpiry ||
+    (signal.status === 'active' &&
+      Number.isFinite(nextExpMs) &&
+      (!Number.isFinite(existingExpMs) || nextExpMs > existingExpMs + 5000));
+
   const startedAt =
-    signal.status === 'active' && existing?.status === 'expired'
+    (signal.status === 'active' && (existing?.status === 'expired' || sessionExtended))
       ? nowIso
       : existing?.startedAt || nowIso;
 
-  const hardMaxMin = policy?.hardMaxLifetimeMinutes ?? sessionSettings.hardMaxLifetimeMinutes ?? 480;
+  const effectiveModePreview = policy?.reauthMode || existing?.reauthMode || 'notify_only';
+  const hasExplicitHardCap =
+    (typeof policy?.hardMaxLifetimeMinutes === 'number' && policy.hardMaxLifetimeMinutes > 0) ||
+    signal.source === 'oauth_token' ||
+    effectiveModePreview === 'auto_oauth_refresh';
+
+  const hardMaxMin = hasExplicitHardCap
+    ? (policy?.hardMaxLifetimeMinutes ?? sessionSettings.hardMaxLifetimeMinutes ?? 480)
+    : 0;
   const hardDeadlineAt =
-    existing?.hardDeadlineAt && !(signal.status === 'active' && existing.status === 'expired')
-      ? existing.hardDeadlineAt
-      : hardMaxMin > 0
-        ? new Date(Date.parse(startedAt) + hardMaxMin * 60_000).toISOString()
-        : undefined;
+    hasExplicitHardCap && hardMaxMin > 0
+      ? (existing?.hardDeadlineAt && !(signal.status === 'active' && existing.status === 'expired')
+          ? existing.hardDeadlineAt
+          : new Date(Date.parse(startedAt) + hardMaxMin * 60_000).toISOString())
+      : undefined;
 
   const session: ExtensionTrackedSession = {
     id: sid,
@@ -572,6 +621,7 @@ async function processSessionSignal(signal: {
     status: session.status,
     source: session.source,
     expiresAt: session.expiresAt,
+    clearExpiry: !session.expiresAt,
     lastActivityAt: session.lastActivityAt,
     error: session.lastError,
   }).catch(() => {});
@@ -1009,7 +1059,8 @@ async function inspectTabCookiesAndSession(
     const cookieQuery: chrome.cookies.GetAllDetails = { url: urlStr };
     if (storeId) cookieQuery.storeId = storeId;
     const cookies = await chrome.cookies?.getAll(cookieQuery).catch(() => []);
-    const allAuthCookies = Array.isArray(cookies) ? cookies.filter(c => isAuthSessionCookie(c.name)) : [];
+    const allCookies = Array.isArray(cookies) ? cookies : [];
+    const allAuthCookies = allCookies.filter(c => isAuthSessionCookie(c.name, c.value));
 
     // Do not fabricate an active cookie session on an unauthenticated login/signup URL;
     // prune this tab's session (and shared store cookie sessions only if no auth cookies remain).
@@ -1025,9 +1076,8 @@ async function inspectTabCookiesAndSession(
       return;
     }
 
-    const nowSec = Date.now() / 1000;
-    const authCookies = allAuthCookies.filter(c => typeof c.expirationDate === 'number' && c.expirationDate > nowSec);
-    if (authCookies.length === 0) {
+    const resolution = resolveCookieSessionTimeout(allCookies, Date.now());
+    if (!resolution.hasAuthSession) {
       const staleSources: Set<ExtensionTrackedSession['source']> =
         allAuthCookies.length === 0
           ? new Set(['cookie_expiry', 'jwt_claim'])
@@ -1036,14 +1086,18 @@ async function inspectTabCookiesAndSession(
       return;
     }
 
-    let earliestMs = Math.min(...authCookies.map(c => (c.expirationDate! * 1000)));
-    let signalSource: 'cookie_expiry' | 'jwt_claim' = 'cookie_expiry';
-    for (const c of authCookies) {
-      const jwtExp = tryExtractJwtExpMs(c.value || '');
-      if (jwtExp && jwtExp > Date.now() && jwtExp < earliestMs) {
-        earliestMs = jwtExp;
-        signalSource = 'jwt_claim';
-      }
+    if (resolution.isBrowserSessionOnly || !resolution.expiresAtMs) {
+      await processSessionSignal({
+        url: urlStr,
+        domain: host,
+        tabId,
+        cookieStoreId: storeId,
+        signalScope: 'store',
+        status: 'active',
+        source: 'cookie_expiry',
+        clearExpiry: true,
+      });
+      return;
     }
 
     await processSessionSignal({
@@ -1053,10 +1107,91 @@ async function inspectTabCookiesAndSession(
       cookieStoreId: storeId,
       signalScope: 'store',
       status: 'active',
-      source: signalSource,
-      expiresAt: new Date(earliestMs).toISOString(),
+      source: resolution.source,
+      expiresAt: new Date(resolution.expiresAtMs).toISOString(),
     });
   } catch {}
+}
+
+async function revalidateSessionBeforeAlert(
+  session: ExtensionTrackedSession,
+  nowMs: number
+): Promise<boolean> {
+  if (typeof session.tabId !== 'number') return true;
+  if (session.source !== 'cookie_expiry' && session.source !== 'jwt_claim') return true;
+
+  const tab = await chrome.tabs.get(session.tabId).catch(() => null);
+  if (!tab?.url || !tab.url.startsWith('http')) return true;
+
+  const storeId = (tab as any).cookieStoreId || session.cookieStoreId;
+  const cookieQuery: chrome.cookies.GetAllDetails = { url: tab.url };
+  if (storeId) cookieQuery.storeId = storeId;
+  const cookies = await chrome.cookies?.getAll(cookieQuery).catch(() => []);
+  const resolution = resolveCookieSessionTimeout(Array.isArray(cookies) ? cookies : [], nowMs);
+
+  const prevExpMs = session.expiresAt ? Date.parse(session.expiresAt) : NaN;
+  const syncRevalidatedSession = () => {
+    sessionRegistry.set(session.id, session);
+    sendNativeRequest('session.reportEvent', {
+      sessionId: session.id,
+      itemId: session.itemId,
+      appTitle: session.appTitle,
+      url: session.url,
+      domain: session.domain,
+      authMechanism: session.authMechanism,
+      reauthMode: session.reauthMode,
+      status: session.status,
+      source: session.source,
+      expiresAt: session.expiresAt,
+      clearExpiry: !session.expiresAt,
+      lastActivityAt: session.lastActivityAt,
+    }).catch(() => {});
+  };
+  if (resolution.hasAuthSession) {
+    if (resolution.isBrowserSessionOnly || !resolution.expiresAtMs) {
+      session.expiresAt = undefined;
+      session.status = 'active';
+      session.source = 'cookie_expiry';
+      syncRevalidatedSession();
+      return true;
+    }
+    if (!Number.isFinite(prevExpMs) || resolution.expiresAtMs > prevExpMs + 5000) {
+      session.expiresAt = new Date(resolution.expiresAtMs).toISOString();
+      session.status = 'active';
+      session.source = resolution.source;
+      syncRevalidatedSession();
+      return true;
+    }
+  }
+
+  // Ask active SPA tabs to re-inspect localStorage/sessionStorage tokens before firing a JWT warning
+  if (session.source === 'jwt_claim') {
+    const liveTokenRes = await new Promise<any>((resolve) => {
+      try {
+        chrome.tabs.sendMessage(session.tabId!, { type: 'REVALIDATE_SESSION_TOKENS' }, (resp) => {
+          if (chrome.runtime.lastError) resolve(null);
+          else resolve(resp);
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+    if (liveTokenRes?.hasRefreshSibling) {
+      session.expiresAt = undefined;
+      session.status = 'active';
+      syncRevalidatedSession();
+      return true;
+    }
+    if (typeof liveTokenRes?.expMs === 'number' && liveTokenRes.expMs > nowMs) {
+      if (!Number.isFinite(prevExpMs) || liveTokenRes.expMs > prevExpMs + 5000) {
+        session.expiresAt = new Date(liveTokenRes.expMs).toISOString();
+        session.status = 'active';
+        syncRevalidatedSession();
+        return true;
+      }
+    }
+  }
+  return true;
 }
 
 async function evaluateAllTrackedSessions(): Promise<void> {
@@ -1066,10 +1201,21 @@ async function evaluateAllTrackedSessions(): Promise<void> {
   const nowMs = Date.now();
   for (const session of Array.from(sessionRegistry.values())) {
     const matchedItem = findMatchedVaultItemForSession(session.url, session.itemId);
-    const evalRes = evaluateSessionGuardrail({ session, item: matchedItem, settings: sessionSettings, nowMs });
+    let evalRes = evaluateSessionGuardrail({ session, item: matchedItem, settings: sessionSettings, nowMs });
+
+    if (
+      (evalRes.decision === 'WARN_PRE_EXPIRY' || evalRes.decision === 'PROMPT_EXPIRED') &&
+      (session.source === 'cookie_expiry' || session.source === 'jwt_claim')
+    ) {
+      await revalidateSessionBeforeAlert(session, nowMs);
+      evalRes = evaluateSessionGuardrail({ session, item: matchedItem, settings: sessionSettings, nowMs });
+    }
+
     if (evalRes.decision === 'REVOKE_SECURITY') session.status = 'revoked';
     else if (evalRes.decision === 'PROMPT_EXPIRED') session.status = 'expired';
     else if (evalRes.decision === 'WARN_PRE_EXPIRY' || evalRes.decision === 'AUTO_REFRESH') session.status = 'expiring_soon';
+    else if (session.status !== 'revoked') session.status = 'active';
+
     sessionRegistry.set(session.id, session);
     await handleSessionDecisionSideEffects(session, evalRes, matchedItem);
   }
@@ -1104,7 +1250,7 @@ try {
 try {
   chrome.cookies?.onChanged?.addListener(async (changeInfo) => {
     if (!changeInfo.removed || changeInfo.cause === 'overwrite') return;
-    if (!isAuthSessionCookie(changeInfo.cookie?.name || '')) return;
+    if (!isAuthSessionCookie(changeInfo.cookie?.name || '', changeInfo.cookie?.value)) return;
     const cookieDomain = normalizeDomainHost(changeInfo.cookie.domain?.replace(/^\./, '') || '');
     if (!cookieDomain) return;
     const changedStoreId = changeInfo.cookie.storeId;
@@ -1118,7 +1264,7 @@ try {
       if (session.cookieStoreId) cookieQuery.storeId = session.cookieStoreId;
       const remaining = await chrome.cookies?.getAll(cookieQuery).catch(() => []);
       const stillHasAuth = Array.isArray(remaining) && remaining.some(
-        c => isAuthSessionCookie(c.name) && (typeof c.expirationDate !== 'number' || c.expirationDate > Date.now() / 1000)
+        c => isAuthSessionCookie(c.name, c.value) && (typeof c.expirationDate !== 'number' || c.expirationDate > Date.now() / 1000)
       );
       if (!stillHasAuth) {
         clearDismissedSharedKeysForSession(session.domain, session.cookieStoreId);
@@ -2015,6 +2161,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           authMechanism: message.authMechanism,
           expiresAt: message.expiresAt,
           ttlSeconds: message.ttlSeconds,
+          clearExpiry: Boolean(message.clearExpiry),
           lastActivityAt: message.lastActivityAt,
           error: message.error,
         });

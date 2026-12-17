@@ -104,10 +104,150 @@ export interface SessionGuardrailEvaluation {
 }
 
 const IGNORED_COOKIE_PATTERN =
-  /^(_ga|_gid|_gat|_fbp|_fbc|_hj|_clck|_clsk|amplitude|mixpanel|intercom|crisp|hubspot|ajs_|optimizely|segment)/i;
+  /^(_ga|_gid|_gat|_fbp|_fbc|_hj|_clck|_clsk|amplitude|mixpanel|intercom|crisp|hubspot|ajs_|optimizely|segment|__cf_bm|cf_clearance|cf_chl_|_cfuvid)/i;
+
+const NON_SESSION_AUTH_NOISE_PATTERN =
+  /(^|[._-])(csrf|xsrf|state|nonce|pkce|verifier|challenge|clearance|consent|banner|locale|lang|redirect|return_to|callback|analytics|telemetry|ab_test|ab_sess|anon|anonymous|guest|visitor|tracking|device_id|fingerprint|captcha|bot)($|[._-])/i;
+
+const LOGOUT_COOKIE_VALUE_PATTERN = /^(0|false|no|off|null|none|undefined|logged_out)$/i;
 
 const AUTH_COOKIE_PATTERN =
   /(^|[._-])(sess|session|sessionid|phpsessid|jsessionid|asp\.net_sessionid|connect\.sid|auth|auth_token|access_token|id_token|refresh_token|jwt|logged_in|gh_sess|user_session|remember_user|next-auth\.session|__session|__host-session)($|[._-])/i;
+
+// Tier 1: Server-enforced session / refresh credentials (excludes marker cookies like logged_in/remember_user and short access_tokens)
+const PRIMARY_SESSION_COOKIE_PATTERN =
+  /(^|[._-])(refresh_token|session|sessionid|phpsessid|jsessionid|asp\.net_sessionid|connect\.sid|user_session|gh_sess|next-auth\.session|__session|__host-session)($|[._-])/i;
+
+const EPHEMERAL_TOKEN_COOKIE_PATTERN =
+  /(^|[._-])(access_token|id_token|jwt)($|[._-])/i;
+
+export function isAuthSessionCookie(cookieName: string, cookieValue?: string): boolean {
+  if (!cookieName || IGNORED_COOKIE_PATTERN.test(cookieName) || NON_SESSION_AUTH_NOISE_PATTERN.test(cookieName)) {
+    return false;
+  }
+  if (!AUTH_COOKIE_PATTERN.test(cookieName)) return false;
+  if (
+    typeof cookieValue === 'string' &&
+    /(^|[._-])(logged_in|is_logged_in|authenticated)($|[._-])/i.test(cookieName) &&
+    LOGOUT_COOKIE_VALUE_PATTERN.test(cookieValue.trim())
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export interface CookieLike {
+  name: string;
+  value?: string;
+  expirationDate?: number;
+  session?: boolean;
+}
+
+export interface CookieSessionResolution {
+  hasAuthSession: boolean;
+  isBrowserSessionOnly: boolean;
+  expiresAtMs?: number;
+  source: 'cookie_expiry' | 'jwt_claim';
+}
+
+/**
+ * Selects the true session timeout across all auth cookies on an origin:
+ * 1) Server-backed session/refresh cookies (`user_session`, `connect.sid`, `refresh_token`, etc.)
+ * 2) Auth marker cookies (`logged_in`, `remember_user`, `auth`, `auth_token`)
+ * 3) Token cookies (`access_token`, `id_token`, `jwt`) when no session/marker cookie exists
+ * Prevents short rotating tokens or long UI hints from misreporting healthy sites.
+ */
+export function resolveCookieSessionTimeout(
+  cookies: CookieLike[],
+  nowMs: number = Date.now()
+): CookieSessionResolution {
+  const nowSec = nowMs / 1000;
+  const activeAuthCookies = (cookies || []).filter((c) => {
+    if (!isAuthSessionCookie(c?.name || '', c?.value)) return false;
+    if (typeof c.expirationDate === 'number') {
+      return c.expirationDate > nowSec;
+    }
+    return true;
+  });
+
+  if (activeAuthCookies.length === 0) {
+    return { hasAuthSession: false, isBrowserSessionOnly: false, source: 'cookie_expiry' };
+  }
+
+  const tier1Cookies = activeAuthCookies.filter((c) => PRIMARY_SESSION_COOKIE_PATTERN.test(c.name));
+  const tier2Cookies = activeAuthCookies.filter(
+    (c) => !PRIMARY_SESSION_COOKIE_PATTERN.test(c.name) && !EPHEMERAL_TOKEN_COOKIE_PATTERN.test(c.name)
+  );
+  const candidates =
+    tier1Cookies.length > 0
+      ? tier1Cookies
+      : tier2Cookies.length > 0
+        ? tier2Cookies
+        : activeAuthCookies;
+
+  const sessionScoped = candidates.filter((c) => c.session === true || typeof c.expirationDate !== 'number');
+  const persistentCandidates = candidates.filter((c) => typeof c.expirationDate === 'number' && c.expirationDate > nowSec);
+
+  const hasLongPersistentPrimary = persistentCandidates.some(
+    (c) => (c.expirationDate! - nowSec) > 3600
+  );
+
+  // If the governing session relies purely on browser-session cookies (no long persistent cookie),
+  // keep tracking actively without inventing a false countdown from transient cookies.
+  if (sessionScoped.length > 0 && !hasLongPersistentPrimary && (tier1Cookies.length > 0 || tier2Cookies.length > 0)) {
+    let soloJwtExp: number | null = null;
+    if (activeAuthCookies.length === 1) {
+      const exp = tryExtractJwtExpMs(sessionScoped[0].value || '');
+      if (exp && exp > nowMs) soloJwtExp = exp;
+    }
+    if (soloJwtExp) {
+      return {
+        hasAuthSession: true,
+        isBrowserSessionOnly: false,
+        expiresAtMs: soloJwtExp,
+        source: 'jwt_claim',
+      };
+    }
+    return {
+      hasAuthSession: true,
+      isBrowserSessionOnly: true,
+      source: 'cookie_expiry',
+    };
+  }
+
+  if (persistentCandidates.length === 0) {
+    return { hasAuthSession: true, isBrowserSessionOnly: true, source: 'cookie_expiry' };
+  }
+
+  // Pick the longest active cookie within the governing tier so a short rolling token
+  // never overrides a valid primary session or refresh cookie in the same tier.
+  let chosenCookie = persistentCandidates[0];
+  let bestExpiryMs = chosenCookie.expirationDate! * 1000;
+  for (const c of persistentCandidates) {
+    const expMs = c.expirationDate! * 1000;
+    if (expMs > bestExpiryMs) {
+      bestExpiryMs = expMs;
+      chosenCookie = c;
+    }
+  }
+
+  let source: 'cookie_expiry' | 'jwt_claim' = 'cookie_expiry';
+  const hasRefreshOrPersistentSibling = activeAuthCookies.length > 1;
+  if (!hasRefreshOrPersistentSibling) {
+    const jwtExp = tryExtractJwtExpMs(chosenCookie.value || '');
+    if (jwtExp && jwtExp > nowMs && jwtExp < bestExpiryMs) {
+      bestExpiryMs = jwtExp;
+      source = 'jwt_claim';
+    }
+  }
+
+  return {
+    hasAuthSession: true,
+    isBrowserSessionOnly: false,
+    expiresAtMs: bestExpiryMs,
+    source,
+  };
+}
 
 const LOGIN_PAGE_PATH_PATTERN =
   /\/(login|signin|sign-in|log-in|auth\/login|auth\/signin|sso\/login|register|signup|sign-up|forgot-password|reset-password)(\/|$|\?|#)/i;
@@ -116,11 +256,6 @@ const LOGIN_SUBDOMAIN_PATTERN = /^(login|signin|sign-in|log-in|sso)\./i;
 
 const LOGOUT_PAGE_PATH_PATTERN =
   /\/(logout|signout|sign-out|log-out|session\/destroy|endsession)(\/|$|\?|#)/i;
-
-export function isAuthSessionCookie(cookieName: string): boolean {
-  if (!cookieName || IGNORED_COOKIE_PATTERN.test(cookieName)) return false;
-  return AUTH_COOKIE_PATTERN.test(cookieName);
-}
 
 export function isLoginPageUrl(urlStr: string): boolean {
   try {
@@ -269,15 +404,24 @@ export function evaluateSessionGuardrail(params: {
   const startedMs = Date.parse(session.startedAt) || nowMs;
   const lastActiveMs = Date.parse(session.lastActivityAt) || startedMs;
 
-  const hardMaxMin = policy?.hardMaxLifetimeMinutes ?? settings.hardMaxLifetimeMinutes ?? 480;
+  const effectiveMode: SessionReauthMode = policy?.reauthMode ?? session.reauthMode ?? 'notify_only';
+  const enforceHardLifetime =
+    (typeof policy?.hardMaxLifetimeMinutes === 'number' && policy.hardMaxLifetimeMinutes > 0) ||
+    session.source === 'oauth_token' ||
+    effectiveMode === 'auto_oauth_refresh';
+
+  const hardMaxMin = enforceHardLifetime
+    ? (policy?.hardMaxLifetimeMinutes ?? settings.hardMaxLifetimeMinutes ?? 480)
+    : 0;
   const idleMaxMin = policy?.idleTimeoutMinutes ?? 0;
   const warnMin = policy?.notifyLeadMinutes ?? settings.warnMinutes ?? 5;
 
-  const hardDeadlineMs = session.hardDeadlineAt
-    ? Date.parse(session.hardDeadlineAt)
-    : hardMaxMin > 0
-      ? startedMs + hardMaxMin * 60_000
-      : Number.POSITIVE_INFINITY;
+  const hardDeadlineMs =
+    enforceHardLifetime && session.hardDeadlineAt
+      ? Date.parse(session.hardDeadlineAt)
+      : hardMaxMin > 0
+        ? startedMs + hardMaxMin * 60_000
+        : Number.POSITIVE_INFINITY;
 
   const idleDeadlineMs = idleMaxMin > 0 ? lastActiveMs + idleMaxMin * 60_000 : Number.POSITIVE_INFINITY;
 
@@ -300,7 +444,6 @@ export function evaluateSessionGuardrail(params: {
     session.source === 'login_redirect' ||
     (Number.isFinite(expiresAtMs) && nowMs >= expiresAtMs);
 
-  const effectiveMode: SessionReauthMode = policy?.reauthMode ?? session.reauthMode ?? 'notify_only';
   const hasOAuthRefresh = Boolean(item?.oauth?.refreshToken);
 
   // Guardrail: never silently replay passwords; only OAuth refresh grants qualify within hard & idle limits

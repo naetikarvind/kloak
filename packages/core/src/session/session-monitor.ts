@@ -48,6 +48,7 @@ export interface ReportSessionEventInput {
   source: SessionSignalSource;
   expiresAt?: string;
   ttlSeconds?: number;
+  clearExpiry?: boolean;
   lastActivityAt?: string;
   error?: string;
 }
@@ -112,15 +113,25 @@ export function evaluateSessionPolicy(params: {
   const startedMs = Date.parse(session.startedAt) || nowMs;
   const lastActiveMs = Date.parse(session.lastActivityAt) || startedMs;
 
-  const hardMaxMin = policy?.hardMaxLifetimeMinutes ?? settings?.defaultHardMaxLifetimeMinutes ?? 480;
+  const globalAutoRefreshAllowed = settings?.autoOAuthRefreshEnabled !== false;
+  const effectiveMode: SessionReauthMode = policy?.reauthMode ?? session.reauthMode ?? 'notify_only';
+  const enforceHardLifetime =
+    (typeof policy?.hardMaxLifetimeMinutes === 'number' && policy.hardMaxLifetimeMinutes > 0) ||
+    session.source === 'oauth_token' ||
+    effectiveMode === 'auto_oauth_refresh';
+
+  const hardMaxMin = enforceHardLifetime
+    ? (policy?.hardMaxLifetimeMinutes ?? settings?.defaultHardMaxLifetimeMinutes ?? 480)
+    : 0;
   const idleMaxMin = policy?.idleTimeoutMinutes ?? 0;
   const warnMin = policy?.notifyLeadMinutes ?? settings?.defaultSessionWarnMinutes ?? 5;
 
-  const hardDeadlineMs = session.hardDeadlineAt
-    ? Date.parse(session.hardDeadlineAt)
-    : hardMaxMin > 0
-      ? startedMs + hardMaxMin * 60_000
-      : Number.POSITIVE_INFINITY;
+  const hardDeadlineMs =
+    enforceHardLifetime && session.hardDeadlineAt
+      ? Date.parse(session.hardDeadlineAt)
+      : hardMaxMin > 0
+        ? startedMs + hardMaxMin * 60_000
+        : Number.POSITIVE_INFINITY;
 
   const idleDeadlineMs = idleMaxMin > 0 ? lastActiveMs + idleMaxMin * 60_000 : Number.POSITIVE_INFINITY;
 
@@ -143,8 +154,6 @@ export function evaluateSessionPolicy(params: {
     session.source === 'login_redirect' ||
     (Number.isFinite(expiresAtMs) && nowMs >= expiresAtMs);
 
-  const globalAutoRefreshAllowed = settings?.autoOAuthRefreshEnabled !== false;
-  const effectiveMode: SessionReauthMode = policy?.reauthMode ?? session.reauthMode ?? 'notify_only';
   const hasOAuthGrant = Boolean(item?.oauth?.refreshToken && resolveOAuthTokenEndpoint(item, policy));
 
   // Conflict Resolution Guardrail:
@@ -233,42 +242,61 @@ export class SessionCoordinator {
     const existing = this.sessions.get(sessionId);
 
     const policy = item?.sessionPolicy;
-    const hardMaxMin = policy?.hardMaxLifetimeMinutes ?? settings?.defaultHardMaxLifetimeMinutes ?? 480;
+    const effectiveModePreview = input.reauthMode || policy?.reauthMode || existing?.reauthMode || 'notify_only';
+    const hasExplicitHardCap =
+      (typeof policy?.hardMaxLifetimeMinutes === 'number' && policy.hardMaxLifetimeMinutes > 0) ||
+      input.source === 'oauth_token' ||
+      effectiveModePreview === 'auto_oauth_refresh';
+
+    const hardMaxMin = hasExplicitHardCap
+      ? (policy?.hardMaxLifetimeMinutes ?? settings?.defaultHardMaxLifetimeMinutes ?? 480)
+      : 0;
     const ttlMin = policy?.sessionTtlMinutes ?? settings?.defaultSessionTtlMinutes ?? 0;
 
     const canReuseExistingExpiry =
+      !input.clearExpiry &&
       input.status !== 'expired' &&
       existing?.status !== 'expired' &&
       existing?.status !== 'revoked' &&
       Boolean(existing?.expiresAt && Date.parse(existing.expiresAt) > nowMs);
 
-    let expiresAt = input.expiresAt;
-    if (!expiresAt && input.ttlSeconds && input.ttlSeconds > 0) {
-      expiresAt = new Date(nowMs + input.ttlSeconds * 1000).toISOString();
-    } else if (!expiresAt && canReuseExistingExpiry) {
-      expiresAt = existing!.expiresAt;
-    } else if (
-      !expiresAt &&
-      item?.oauth?.expiresAt &&
-      input.status !== 'expired' &&
-      (input.source === 'oauth_token' || Date.parse(item.oauth.expiresAt) > nowMs)
-    ) {
-      expiresAt = item.oauth.expiresAt;
-    } else if (!expiresAt && ttlMin > 0 && input.status !== 'expired') {
-      expiresAt = new Date(nowMs + ttlMin * 60_000).toISOString();
+    let expiresAt = input.clearExpiry ? undefined : input.expiresAt;
+    if (!input.clearExpiry) {
+      if (!expiresAt && input.ttlSeconds && input.ttlSeconds > 0) {
+        expiresAt = new Date(nowMs + input.ttlSeconds * 1000).toISOString();
+      } else if (!expiresAt && canReuseExistingExpiry) {
+        expiresAt = existing!.expiresAt;
+      } else if (
+        !expiresAt &&
+        item?.oauth?.expiresAt &&
+        input.status !== 'expired' &&
+        (input.source === 'oauth_token' || Date.parse(item.oauth.expiresAt) > nowMs)
+      ) {
+        expiresAt = item.oauth.expiresAt;
+      } else if (!expiresAt && ttlMin > 0 && input.status !== 'expired') {
+        expiresAt = new Date(nowMs + ttlMin * 60_000).toISOString();
+      }
     }
 
+    const existingExpMs = existing?.expiresAt ? Date.parse(existing.expiresAt) : NaN;
+    const nextExpMs = expiresAt ? Date.parse(expiresAt) : NaN;
+    const sessionExtended =
+      input.clearExpiry ||
+      (input.status === 'active' &&
+        Number.isFinite(nextExpMs) &&
+        (!Number.isFinite(existingExpMs) || nextExpMs > existingExpMs + 5000));
+
     const startedAt =
-      input.status === 'active' && existing?.status === 'expired'
+      input.status === 'active' && (existing?.status === 'expired' || sessionExtended)
         ? nowIso
         : existing?.startedAt || nowIso;
 
     const hardDeadlineAt =
-      existing?.hardDeadlineAt && !(input.status === 'active' && existing.status === 'expired')
-        ? existing.hardDeadlineAt
-        : hardMaxMin > 0
-          ? new Date(Date.parse(startedAt) + hardMaxMin * 60_000).toISOString()
-          : undefined;
+      hasExplicitHardCap && hardMaxMin > 0
+        ? (existing?.hardDeadlineAt && !(input.status === 'active' && existing.status === 'expired')
+            ? existing.hardDeadlineAt
+            : new Date(Date.parse(startedAt) + hardMaxMin * 60_000).toISOString())
+        : undefined;
 
     const inferredMechanism: SessionAuthMechanism =
       input.authMechanism ||

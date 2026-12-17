@@ -1664,6 +1664,7 @@ public final class IPCServer: ObservableObject {
             let source = (params?["source"]?.stringValue.flatMap { SessionSignalSource(rawValue: $0) }) ?? .cookieExpiry
             let expiresAt = params?["expiresAt"]?.stringValue
             let ttlSeconds = params?["ttlSeconds"]?.intValue
+            let clearExpiry = params?["clearExpiry"]?.boolValue ?? false
             let lastActivityAt = params?["lastActivityAt"]?.stringValue
             let errMsg = params?["error"]?.stringValue
 
@@ -1679,6 +1680,7 @@ public final class IPCServer: ObservableObject {
                 source: source,
                 expiresAt: expiresAt,
                 ttlSeconds: ttlSeconds,
+                clearExpiry: clearExpiry,
                 lastActivityAt: lastActivityAt,
                 error: errMsg
             )

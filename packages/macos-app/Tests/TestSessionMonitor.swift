@@ -233,6 +233,44 @@ struct TestSessionMonitor {
         monitor.clearAllSessions()
         print("✓ Closed-tab sync, removal & domain matching passed.")
 
+        // 7. Healthy long-running cookie session without explicit item hardMaxLifetime must remain healthy
+        let longHealthyCookieSession = TrackedSession(
+            id: "github.com:tab-99",
+            appTitle: "GitHub",
+            url: "https://github.com/issues",
+            domain: "github.com",
+            authMechanism: .cookieTimer,
+            reauthMode: .notifyOnly,
+            status: .active,
+            source: .cookieExpiry,
+            startedAt: iso.string(from: now.addingTimeInterval(-(10 * 3600))),
+            lastActivityAt: iso.string(from: now),
+            expiresAt: iso.string(from: now.addingTimeInterval(14 * 86400))
+        )
+        let longEval = monitor.evaluate(session: longHealthyCookieSession, item: nil, settings: .default, now: now)
+        assert(longEval.hardCapReached == false, "Healthy cookie session without explicit policy must not hit 8h hard cap")
+        assert(longEval.decision == .healthy, "Long-lived cookie session should remain healthy")
+
+        _ = monitor.reportEvent(
+            sessionId: "app.example.com:tab-55",
+            url: "https://app.example.com/app",
+            domain: "app.example.com",
+            status: .active,
+            source: .cookieExpiry,
+            ttlSeconds: 90
+        )
+        let clearedRes = monitor.reportEvent(
+            sessionId: "app.example.com:tab-55",
+            url: "https://app.example.com/app",
+            domain: "app.example.com",
+            status: .active,
+            source: .cookieExpiry,
+            clearExpiry: true
+        )
+        assert(clearedRes.session.expiresAt == nil, "clearExpiry must drop old short timeout")
+        assert(clearedRes.evaluation.decision == .healthy, "Cleared session-only cookie must return to healthy")
+        monitor.clearAllSessions()
+
         print("\n✅ All SessionMonitor macOS Tests Passed!")
     }
 }

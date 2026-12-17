@@ -7,118 +7,118 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		D46E1E14AE7D425EA6DFA165 /* KloakApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 166C874EE7154EB2BC694308 /* KloakApp.swift */; };
-		BE4B6AE20EE345B58DB7C85E /* OnboardingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03C2224D8E7F44698F6508D3 /* OnboardingModels.swift */; };
-		1D75C9605220491F9C69865D /* VaultModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78352EF0C63540B1B9DB30BD /* VaultModels.swift */; };
-		7B9870FA34C947838993A071 /* AccessibilityAutofillService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 708B218347A34CB88BEE7F68 /* AccessibilityAutofillService.swift */; };
-		87FAF55356064181961FDFC6 /* ActiveContextService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E33FEC991BA4476BC6AF742 /* ActiveContextService.swift */; };
-		CF10A80A3B6E4E8CAF23B869 /* BiometricAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = F403900D28494A74AF169E68 /* BiometricAuth.swift */; };
-		073054FB69D04C0EA5A1F983 /* BrandTitleService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 717017F300EB4590A681F250 /* BrandTitleService.swift */; };
-		632A7C4B7822485F92694102 /* CertificateInspectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C78AB2016648D29560F858 /* CertificateInspectorService.swift */; };
-		4B753EDB61B2407A8BDE3703 /* CredentialCombinerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0785351D02499882774C08 /* CredentialCombinerService.swift */; };
-		04BF1571E2AE4EEEBE445908 /* CryptoEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F330CA3F38024BBB88B6296E /* CryptoEngine.swift */; };
-		41E26338AA4347B99CC25148 /* DevModeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D770119960E748EC9B889B83 /* DevModeManager.swift */; };
-		22D067FABA964833891E56DF /* DomainIntelService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D845CF6F846A445A90332B27 /* DomainIntelService.swift */; };
-		05C1EF6234FB48B195B4A2E2 /* DomainTreeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 145CF227849C4D2FA1B8498D /* DomainTreeService.swift */; };
-		D1236944C518464C9F871F27 /* DuplicateDetectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96DFE84303AD4083AF1BB8F3 /* DuplicateDetectorService.swift */; };
-		E9F14C198AF64D3F8F538DA9 /* HardwareSecurityKeyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B671E8F65043EB948BAC4D /* HardwareSecurityKeyService.swift */; };
-		8F8C50FFE59447349D0D253C /* HelperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 099E2374DB32413486081BFB /* HelperClient.swift */; };
-		0FFE8EA8EC3C44639AC5B85D /* HelperInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E323FAAA494EDE94CD740F /* HelperInstaller.swift */; };
-		DE4E21806B1541989EEB9DCD /* ICloudSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE0D2BC5A159405EBC45BBEB /* ICloudSyncService.swift */; };
-		240EAAB7CD4B4FB191D90F87 /* IPCServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 460C8EC8D7C74A49A4B4AD32 /* IPCServer.swift */; };
-		CF95F2FA5160408B857D69DA /* KeychainManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 464AEA3204714233ACB1CDD1 /* KeychainManager.swift */; };
-		4008153AD5BC448CA974F4DC /* LanSyncProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80324694C13542BA95219947 /* LanSyncProtocol.swift */; };
-		E5E0759CFAE841939CC916F6 /* LanSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8BB0090702A4C64AC10A03D /* LanSyncService.swift */; };
-		78EA7EAE82CB4427A589D3CE /* LogoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB4AE1C4C671491094D8ADA5 /* LogoService.swift */; };
-		9D53597043414E1A851FE73A /* OAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 895943C1B72841D893D66A0B /* OAuthManager.swift */; };
-		CFB139D5810841DB939F3A3E /* SessionMonitorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4E2C03C013B46AA82AE14DC /* SessionMonitorService.swift */; };
-		2195CD9531AE46EBBCC2764B /* SmartCredentialUnderstander.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CFF26ADBBCD4E229C265C0F /* SmartCredentialUnderstander.swift */; };
-		BD0F070F4C9D47CE9B8DF6C6 /* TOTPEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 560E8B0A71D4426E9EDA4188 /* TOTPEngine.swift */; };
-		B77C5B7576BF4936AB7FBD38 /* ThreatDetectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D185662FFE14156AD35B078 /* ThreatDetectorService.swift */; };
-		5EFC1F7685FA45D8932656F1 /* TwoFADirectoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D294C58E65B94F48A2D0D7EF /* TwoFADirectoryService.swift */; };
-		50A0B9769C5442AAAC20BA5B /* UpdaterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02CC2415770741E9B33EAECA /* UpdaterService.swift */; };
-		CEEBAE004D5740628448C522 /* VaultStore+HelperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA549AAD18B141F0A353B440 /* VaultStore+HelperClient.swift */; };
-		320300D2FD4F43498A059126 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 435ED933E3984FBF9255BEE0 /* VaultStore.swift */; };
-		463C7ACFE6E149399BBC8E78 /* WindowSizeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11F86246566E4A8DA28670A7 /* WindowSizeManager.swift */; };
-		91FAF590E4FA49989A9164FB /* AccessibilityAutofillPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB9F15B7BACD4BFC9BD66769 /* AccessibilityAutofillPanel.swift */; };
-		BA627ADF38E74FA189979DBE /* FaviconView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1E85C1CA8F54EDA9A7E3A8B /* FaviconView.swift */; };
-		DD0F5A6CA2FB434899022D7F /* LiquidGlassTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 843CCE6C5594471494C95FCE /* LiquidGlassTheme.swift */; };
-		EDA757EC31604DB68B85B2AA /* CombineCredentialsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9F04D3321404E1982C5862A /* CombineCredentialsView.swift */; };
-		F71E3BB645E54672A64CB3D9 /* DevModeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 225878EBEFDB449D833D1999 /* DevModeSheet.swift */; };
-		96E3982BC17C4638913874A7 /* DuplicateManagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DCC92A6E247460F82C9D72E /* DuplicateManagerView.swift */; };
-		E851A540677C41E6AF028003 /* GeneratorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D93FE73A924DFCBCD2DC05 /* GeneratorView.swift */; };
-		71251846982B4BB7921CE3EE /* ImportDuplicateResolverSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91E52964C8B45EC8516E709 /* ImportDuplicateResolverSheet.swift */; };
-		780592FCF04D4D7F8D5739CF /* ImportExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D0CE15962E74EA8BDA2533A /* ImportExportView.swift */; };
-		236E7A2EC18047B2B420B92C /* ItemDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA22503E34E140358513FDF4 /* ItemDetailView.swift */; };
-		E67BC90B892441579E185899 /* ItemListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15DD84AD77834AD097410CAB /* ItemListView.swift */; };
-		899203EFA83B4A039FE65026 /* KloakLogoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27EAA4328214FE3A4C83446 /* KloakLogoView.swift */; };
-		1ACF5FD8A1F54A1797E87031 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E3B8A84052429DB033AED6 /* MenuBarView.swift */; };
-		B590FA5CD712434F940D8108 /* MobileSyncSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4FFF3F9560A43FA9E6C69AA /* MobileSyncSection.swift */; };
-		4E6A71363E454ABBA07B3899 /* OnboardingAccountConnectSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AE33D565D3447D1811B8CB1 /* OnboardingAccountConnectSheet.swift */; };
-		B9F7A5EAF3694B348DF898A7 /* PasswordHealthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F93011F6A134FAD8F25E26E /* PasswordHealthView.swift */; };
-		C960D1C68FF243029FCDA871 /* SessionMonitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 575C294F12D3486DABAF609C /* SessionMonitorView.swift */; };
-		627A948F91CB4BE6926EB7DD /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC7C0E73271741AA842A4968 /* SettingsView.swift */; };
-		B8A90B5C73D9449FA927319E /* SetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40564D15C42438996B3EA7C /* SetupView.swift */; };
-		57CA9A06651341F4BA168256 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50DABB6669542DE8B9F646A /* SidebarView.swift */; };
-		35A8CC70CAE341BF89552235 /* TOTPRingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BADD42E6AD654BAF80292171 /* TOTPRingView.swift */; };
-		741BE9B40982464F80E99A4C /* UnlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B3A1B8B3BA4FF386343561 /* UnlockView.swift */; };
-		CAF3AA79A97F40ABBC33050D /* UpdateSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C7BCA94972742E781847F54 /* UpdateSheet.swift */; };
-		582C8A3C97CA43089BCC75B5 /* VaultMainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5708DF73406241519A8E50CC /* VaultMainView.swift */; };
-		94824BBF488F48C089FAC5CE /* HelperMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40D78C38DA647E6B6DED32F /* HelperMain.swift */; };
-		242AD7BAE22744F591CF5493 /* OnboardingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03C2224D8E7F44698F6508D3 /* OnboardingModels.swift */; };
-		5C14FE0EBB60494C887BC62C /* VaultModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78352EF0C63540B1B9DB30BD /* VaultModels.swift */; };
-		B00538CFD23142D195D6261D /* ActiveContextService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E33FEC991BA4476BC6AF742 /* ActiveContextService.swift */; };
-		7D65339D6B85415E8D09B5D3 /* BiometricAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = F403900D28494A74AF169E68 /* BiometricAuth.swift */; };
-		A6BCFF94CE824C0385D3B11A /* BrandTitleService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 717017F300EB4590A681F250 /* BrandTitleService.swift */; };
-		7B647C88506740CEA6BAFD27 /* CertificateInspectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C78AB2016648D29560F858 /* CertificateInspectorService.swift */; };
-		0EBAE8E2EAFF4052BB68D77B /* CredentialCombinerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0785351D02499882774C08 /* CredentialCombinerService.swift */; };
-		20DD635CFBE441E883A7B59D /* CryptoEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F330CA3F38024BBB88B6296E /* CryptoEngine.swift */; };
-		3AC12864D1FB4AED8286B2D7 /* DevModeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D770119960E748EC9B889B83 /* DevModeManager.swift */; };
-		9F67B66EF21C4008B6F63D84 /* DomainIntelService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D845CF6F846A445A90332B27 /* DomainIntelService.swift */; };
-		730661C5636043F09631F5C8 /* DomainTreeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 145CF227849C4D2FA1B8498D /* DomainTreeService.swift */; };
-		6AF64BEAB13C43A6B615BD6B /* DuplicateDetectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96DFE84303AD4083AF1BB8F3 /* DuplicateDetectorService.swift */; };
-		3ECE7D6AE5544A9A9C0B1D59 /* HardwareSecurityKeyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B671E8F65043EB948BAC4D /* HardwareSecurityKeyService.swift */; };
-		2062A8D724EA41DCB668407C /* HelperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 099E2374DB32413486081BFB /* HelperClient.swift */; };
-		97330F40D38144B88A56A9CA /* HelperInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E323FAAA494EDE94CD740F /* HelperInstaller.swift */; };
-		2691C61F3BB94CBDB30B55AB /* ICloudSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE0D2BC5A159405EBC45BBEB /* ICloudSyncService.swift */; };
-		B9E6A08FB63041F78DED44D5 /* IPCServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 460C8EC8D7C74A49A4B4AD32 /* IPCServer.swift */; };
-		3144C9A085FF4FC3BC40AE89 /* KeychainManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 464AEA3204714233ACB1CDD1 /* KeychainManager.swift */; };
-		B061D5A4B3844E22A474FA6C /* LanSyncProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80324694C13542BA95219947 /* LanSyncProtocol.swift */; };
-		AEC1D37327AE41648FABF11A /* LanSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8BB0090702A4C64AC10A03D /* LanSyncService.swift */; };
-		C517F29DB15F447FA409D18D /* LogoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB4AE1C4C671491094D8ADA5 /* LogoService.swift */; };
-		9D2322D66ECD422EB7AA80C1 /* OAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 895943C1B72841D893D66A0B /* OAuthManager.swift */; };
-		1F4585D11DC24D4BBE6D5F81 /* SessionMonitorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4E2C03C013B46AA82AE14DC /* SessionMonitorService.swift */; };
-		C09C73D8DC5F427FA01B7153 /* SmartCredentialUnderstander.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CFF26ADBBCD4E229C265C0F /* SmartCredentialUnderstander.swift */; };
-		634A028AF7454D9C8801F905 /* TOTPEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 560E8B0A71D4426E9EDA4188 /* TOTPEngine.swift */; };
-		EABA11EE201743A6965A8F1C /* ThreatDetectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D185662FFE14156AD35B078 /* ThreatDetectorService.swift */; };
-		97D06FFA43EF42259D34D08E /* TwoFADirectoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D294C58E65B94F48A2D0D7EF /* TwoFADirectoryService.swift */; };
-		DABBA8C4824245B09898360C /* UpdaterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02CC2415770741E9B33EAECA /* UpdaterService.swift */; };
-		3FF8E581F9D3434BA0A6E999 /* VaultStore+HelperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA549AAD18B141F0A353B440 /* VaultStore+HelperClient.swift */; };
-		2935FF16022147688D775ED4 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 435ED933E3984FBF9255BEE0 /* VaultStore.swift */; };
-		88120504A6D349F88131ECF4 /* LiquidGlassTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 843CCE6C5594471494C95FCE /* LiquidGlassTheme.swift */; };
-		846879D4EABA47E6BA05F72D /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 2B8B0D849A654BA58555403C /* AppIcon.icon */; };
-		ABD7EBD01CFF4EBDBACD7117 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 2B8B0D849A654BA58555403C /* AppIcon.icon */; };
-		CA9A298057AB455596A283E9 /* KloakHelper.app in Embed Core Helper */ = {isa = PBXBuildFile; fileRef = 8EDFDA46949A4211ACD0C833 /* KloakHelper.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		0BF06B2340A24585BD0E43EE /* KloakApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 882CD18604C64C18825651A0 /* KloakApp.swift */; };
+		AF5EDF57503240238059FADD /* OnboardingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F1AEACCD3394097ADDE63EE /* OnboardingModels.swift */; };
+		52DD20DC970646E4B6652652 /* VaultModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F39234298434E3FA47CD1B3 /* VaultModels.swift */; };
+		DA354E890DB14A378CC3A624 /* AccessibilityAutofillService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7874A25F663C4F8584802F72 /* AccessibilityAutofillService.swift */; };
+		D99C69308D5747C0AF89CAB5 /* ActiveContextService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9DD555384C840EC99FC9677 /* ActiveContextService.swift */; };
+		27CBEDF9F5A14147909AED84 /* BiometricAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58CEF4E07B5840B09D80068D /* BiometricAuth.swift */; };
+		2E909FC66CB84EA3AC572B9E /* BrandTitleService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F73CB3E3414432CA0CA9CB2 /* BrandTitleService.swift */; };
+		7C1A2E2B562C4F44B7EF64BE /* CertificateInspectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91E241B771DE4C8D9AE1DBE6 /* CertificateInspectorService.swift */; };
+		6CC8227BDBBD4B0D988F1920 /* CredentialCombinerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB28AF7780D94C8C95B34ACF /* CredentialCombinerService.swift */; };
+		7F88DB4587384DE3A8752E2A /* CryptoEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 446A874B58624C1B9F906EFA /* CryptoEngine.swift */; };
+		15C5554A93F14EE7A2D00DC5 /* DevModeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 139018BCDCB948E39CE81B47 /* DevModeManager.swift */; };
+		E8DDDBF5C49442C3989AF056 /* DomainIntelService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6B0D37F124B4A75AF8A0754 /* DomainIntelService.swift */; };
+		4CC287B6F02440818E0379A9 /* DomainTreeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47509F2461C44A32B6E34E71 /* DomainTreeService.swift */; };
+		CA7752CFA7244B2EAB8C5022 /* DuplicateDetectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DF8E01CC4A045B8BE636FD6 /* DuplicateDetectorService.swift */; };
+		B7039893FB524F5F9229B1BF /* HardwareSecurityKeyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F865403EF7C644FB81BFC624 /* HardwareSecurityKeyService.swift */; };
+		C85AE6D298614F939B79694A /* HelperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4783745FFCB46D38132AD59 /* HelperClient.swift */; };
+		461A4BF470A84CC684D6DE08 /* HelperInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 370A77AFF865413A8140F406 /* HelperInstaller.swift */; };
+		EC969E89A2DF47A6A0F3F09D /* ICloudSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0458E260E65E409CA98E7B32 /* ICloudSyncService.swift */; };
+		735E7EE8483942D8A2895E28 /* IPCServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A05AB64652A14DD1B54A2B3C /* IPCServer.swift */; };
+		82F331C7A2B041AF8DB5F178 /* KeychainManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211D61CA4BAD44BBB4710FB3 /* KeychainManager.swift */; };
+		E1687BC0601A4B2D94E39C6A /* LanSyncProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79EB74FD32C34EC99E6170F6 /* LanSyncProtocol.swift */; };
+		AA1ADA22BE8E419D82800133 /* LanSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AFFCDF6C32840C6A74F375A /* LanSyncService.swift */; };
+		C6CEC909FB374FF6AD36A225 /* LogoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A98FB79B654D90B3330D55 /* LogoService.swift */; };
+		D2BB5AED1F1849C08189BF95 /* OAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49EFF77D4B894FF9846AFAFE /* OAuthManager.swift */; };
+		B4635430EDDD4FC4904C2603 /* SessionMonitorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE1490999BC547F0BA77A53E /* SessionMonitorService.swift */; };
+		FFABC1A1E0A1441C87539DAC /* SmartCredentialUnderstander.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FF4D02B46E64F6E8C8B9EC1 /* SmartCredentialUnderstander.swift */; };
+		CAE1A5605C1B4427940CE440 /* TOTPEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F76457F317A44959BD3B687 /* TOTPEngine.swift */; };
+		BE06485B17164702BCD1E679 /* ThreatDetectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A46068D822C941BCA9F14A2C /* ThreatDetectorService.swift */; };
+		08397DA9AB484357A0216BC1 /* TwoFADirectoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6E52D9C23A8446894C77690 /* TwoFADirectoryService.swift */; };
+		9F930F9030044C91B70A28EF /* UpdaterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AC6EC1850D54E49852781ED /* UpdaterService.swift */; };
+		360B2D9F1777439E8FDE0517 /* VaultStore+HelperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF0DFCA2F9E40B6B59EA58A /* VaultStore+HelperClient.swift */; };
+		5C7922EFC39846C1BD1EA159 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0291F686BE6946C981C38F8E /* VaultStore.swift */; };
+		F0C55C772CC549389816AF79 /* WindowSizeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0078C7D04404E5C91243A97 /* WindowSizeManager.swift */; };
+		BF4D394751E54E7F9C0BAFDA /* AccessibilityAutofillPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A40740517A24D3D8F94B8DA /* AccessibilityAutofillPanel.swift */; };
+		F3E0203FE4564D789951EB98 /* FaviconView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BB1B1EEE7C34C5EB6FCAE7B /* FaviconView.swift */; };
+		B2C8DEEEDBD84A5B94E663C2 /* LiquidGlassTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91AA59B00BF344A7A636B979 /* LiquidGlassTheme.swift */; };
+		4BB0D81ABF994DB589A8DDE5 /* CombineCredentialsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B33BFA2439444686AF0BEB8D /* CombineCredentialsView.swift */; };
+		59177EF95FC349769E8F3F78 /* DevModeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AE4BD47060B4A83A8E558AF /* DevModeSheet.swift */; };
+		1C2D41CAF4874A0D8CA51F26 /* DuplicateManagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64B3B198FA904039A38AF30A /* DuplicateManagerView.swift */; };
+		28EBBA330761456DA4B9BC62 /* GeneratorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71E009AD3169438AAB3B4BCD /* GeneratorView.swift */; };
+		20DD1AD171A8456CA72A2D0B /* ImportDuplicateResolverSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD06F514BD314A85BFD72033 /* ImportDuplicateResolverSheet.swift */; };
+		0E0D5AEE69C341159E71D12E /* ImportExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E88FB8395496420A9BD0E34A /* ImportExportView.swift */; };
+		E3E0B23835DB442DBD434FEE /* ItemDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3358077E438946D19187876D /* ItemDetailView.swift */; };
+		F9D763C2C93445B2B834B8D8 /* ItemListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BADC8D094E86449E898EEBC9 /* ItemListView.swift */; };
+		76827100C4FE40E4A7F6177C /* KloakLogoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD0F3506085B4EFEBB0BAC53 /* KloakLogoView.swift */; };
+		9838B0D10293408D9EC70449 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D980E5BE70EE41929EAB3B7D /* MenuBarView.swift */; };
+		48CDA586DAED47F8AF0D056A /* MobileSyncSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F9194EC724D4495B5789E03 /* MobileSyncSection.swift */; };
+		E3E52512B20E47AF9051DAFC /* OnboardingAccountConnectSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D7B96BF3734B0BBADD8F9D /* OnboardingAccountConnectSheet.swift */; };
+		AA96F361E23E44CC8F017B42 /* PasswordHealthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EC7AD53F1B04EEEA0A84B8A /* PasswordHealthView.swift */; };
+		B357C0303C534EDEBD516695 /* SessionMonitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C285D34CD88E4A4F8C743697 /* SessionMonitorView.swift */; };
+		9C42EB1EB2904C308C99050E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76649BE40A6745C69F5F555C /* SettingsView.swift */; };
+		2B3BB0DDB13F4E069C469FEB /* SetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C8B6A59F5454A7381F6DF38 /* SetupView.swift */; };
+		1A315FDC66EA48BAA19057A8 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D794B8FEA954A33AA6324F9 /* SidebarView.swift */; };
+		7F8693CC40BF47A8A972D330 /* TOTPRingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07697109D32C4EEDB77C262D /* TOTPRingView.swift */; };
+		AA2E5BF5BA1A41D487A321BA /* UnlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A0ACD8FB9AC4BCE897BC052 /* UnlockView.swift */; };
+		F71CEA96698A45118CFA334E /* UpdateSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7A315DED9D4736B0ECB3BF /* UpdateSheet.swift */; };
+		AAE6C6B4727F4DC1AF33901F /* VaultMainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91036A0DD06247278DAF7695 /* VaultMainView.swift */; };
+		AAE516400CEF408CB6EA4DEA /* HelperMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D2BF540B8D4FCDA5C86E4D /* HelperMain.swift */; };
+		58DCCB8F1AA7477FA8AB61EF /* OnboardingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F1AEACCD3394097ADDE63EE /* OnboardingModels.swift */; };
+		5F0F176FE47D4D089A0936AD /* VaultModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F39234298434E3FA47CD1B3 /* VaultModels.swift */; };
+		B8B68EE19B97472D89AF9D3D /* ActiveContextService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9DD555384C840EC99FC9677 /* ActiveContextService.swift */; };
+		9B9E07CD805F4B1888E33E1D /* BiometricAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58CEF4E07B5840B09D80068D /* BiometricAuth.swift */; };
+		3086335026F04E858820A7C4 /* BrandTitleService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F73CB3E3414432CA0CA9CB2 /* BrandTitleService.swift */; };
+		1C50C0AC12304719975EFD8D /* CertificateInspectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91E241B771DE4C8D9AE1DBE6 /* CertificateInspectorService.swift */; };
+		73429D007CE743FAAE9DE406 /* CredentialCombinerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB28AF7780D94C8C95B34ACF /* CredentialCombinerService.swift */; };
+		5DCF99388E7C4F83888F1E62 /* CryptoEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 446A874B58624C1B9F906EFA /* CryptoEngine.swift */; };
+		EA7A8A063EEA488695F6F7C9 /* DevModeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 139018BCDCB948E39CE81B47 /* DevModeManager.swift */; };
+		D20F09A8D01A47E4AB8DC9D0 /* DomainIntelService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6B0D37F124B4A75AF8A0754 /* DomainIntelService.swift */; };
+		DDFAD7F53B8F40E58C3989FB /* DomainTreeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47509F2461C44A32B6E34E71 /* DomainTreeService.swift */; };
+		A31A0A657E8C45B885943731 /* DuplicateDetectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DF8E01CC4A045B8BE636FD6 /* DuplicateDetectorService.swift */; };
+		94B756C9A2D94827BBB6BEC3 /* HardwareSecurityKeyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F865403EF7C644FB81BFC624 /* HardwareSecurityKeyService.swift */; };
+		8DFFED546785496A87DFDA74 /* HelperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4783745FFCB46D38132AD59 /* HelperClient.swift */; };
+		955E31EE9DCC4B458BD84D5E /* HelperInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 370A77AFF865413A8140F406 /* HelperInstaller.swift */; };
+		0641076B6BEB49D687863B05 /* ICloudSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0458E260E65E409CA98E7B32 /* ICloudSyncService.swift */; };
+		8B065FECE4B64ED9840F82D6 /* IPCServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A05AB64652A14DD1B54A2B3C /* IPCServer.swift */; };
+		A417A92F179642B1AA554441 /* KeychainManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211D61CA4BAD44BBB4710FB3 /* KeychainManager.swift */; };
+		587F70FD0A7D48A7944C2317 /* LanSyncProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79EB74FD32C34EC99E6170F6 /* LanSyncProtocol.swift */; };
+		A107056C8BC847D6B175753C /* LanSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AFFCDF6C32840C6A74F375A /* LanSyncService.swift */; };
+		2CFC29AFDB1C4C299FBE0762 /* LogoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A98FB79B654D90B3330D55 /* LogoService.swift */; };
+		A6E806B3AF15485CBB8949FF /* OAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49EFF77D4B894FF9846AFAFE /* OAuthManager.swift */; };
+		0A4920F8D11F453398D83E8D /* SessionMonitorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE1490999BC547F0BA77A53E /* SessionMonitorService.swift */; };
+		346415D9C4CC4A6A8C5D4F60 /* SmartCredentialUnderstander.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FF4D02B46E64F6E8C8B9EC1 /* SmartCredentialUnderstander.swift */; };
+		540F316263374A918828536D /* TOTPEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F76457F317A44959BD3B687 /* TOTPEngine.swift */; };
+		1D6C38DA865848638CC65463 /* ThreatDetectorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A46068D822C941BCA9F14A2C /* ThreatDetectorService.swift */; };
+		0065CEBCEDBC45048C0CA666 /* TwoFADirectoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6E52D9C23A8446894C77690 /* TwoFADirectoryService.swift */; };
+		8D673566AAD3486CAE9BD67C /* UpdaterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AC6EC1850D54E49852781ED /* UpdaterService.swift */; };
+		09CF691D5A904FC6AEDFE355 /* VaultStore+HelperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF0DFCA2F9E40B6B59EA58A /* VaultStore+HelperClient.swift */; };
+		EC99157FA6C047DEA156FE96 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0291F686BE6946C981C38F8E /* VaultStore.swift */; };
+		07CDA4D9069F47C69F2A7121 /* LiquidGlassTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91AA59B00BF344A7A636B979 /* LiquidGlassTheme.swift */; };
+		8B016D8746A6438BB74F2CC6 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 096300A0AB494FAE9C790877 /* AppIcon.icon */; };
+		D067E4A3956F41A79A655E02 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 096300A0AB494FAE9C790877 /* AppIcon.icon */; };
+		2FDA7BD4AD9A4846AC42219E /* KloakHelper.app in Embed Core Helper */ = {isa = PBXBuildFile; fileRef = 7A09254615744E1AA57F7D1A /* KloakHelper.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		5FF0DA00CB9E42BA8944515E /* PBXContainerItemProxy */ = {
+		F647F5D952FD4D92A219D003 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = 055D93C93F31464B862FE5EB /* Project object */;
+			containerPortal = 2B8A6739A72A40C9868813C1 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 17303A9C67CE472FAD1964FD;
+			remoteGlobalIDString = 4F7BF1B71DD542B698AB7F72;
 			remoteInfo = KloakHelper;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		BCC43B8CB4EE49F8BF50ED05 /* Embed Core Helper */ = {
+		BB3D836CA03849D89BD713E2 /* Embed Core Helper */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "Contents/Helpers";
 			dstSubfolderSpec = 1;
 			files = (
-				CA9A298057AB455596A283E9 /* KloakHelper.app in Embed Core Helper */,
+				2FDA7BD4AD9A4846AC42219E /* KloakHelper.app in Embed Core Helper */,
 			);
 			name = "Embed Core Helper";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -126,82 +126,82 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		166C874EE7154EB2BC694308 /* KloakApp.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/KloakApp.swift"; sourceTree = "<group>"; };
-		03C2224D8E7F44698F6508D3 /* OnboardingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Models/OnboardingModels.swift"; sourceTree = "<group>"; };
-		78352EF0C63540B1B9DB30BD /* VaultModels.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Models/VaultModels.swift"; sourceTree = "<group>"; };
-		708B218347A34CB88BEE7F68 /* AccessibilityAutofillService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/AccessibilityAutofillService.swift"; sourceTree = "<group>"; };
-		9E33FEC991BA4476BC6AF742 /* ActiveContextService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/ActiveContextService.swift"; sourceTree = "<group>"; };
-		F403900D28494A74AF169E68 /* BiometricAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/BiometricAuth.swift"; sourceTree = "<group>"; };
-		717017F300EB4590A681F250 /* BrandTitleService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/BrandTitleService.swift"; sourceTree = "<group>"; };
-		86C78AB2016648D29560F858 /* CertificateInspectorService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/CertificateInspectorService.swift"; sourceTree = "<group>"; };
-		0A0785351D02499882774C08 /* CredentialCombinerService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/CredentialCombinerService.swift"; sourceTree = "<group>"; };
-		F330CA3F38024BBB88B6296E /* CryptoEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/CryptoEngine.swift"; sourceTree = "<group>"; };
-		D770119960E748EC9B889B83 /* DevModeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/DevModeManager.swift"; sourceTree = "<group>"; };
-		D845CF6F846A445A90332B27 /* DomainIntelService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/DomainIntelService.swift"; sourceTree = "<group>"; };
-		145CF227849C4D2FA1B8498D /* DomainTreeService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/DomainTreeService.swift"; sourceTree = "<group>"; };
-		96DFE84303AD4083AF1BB8F3 /* DuplicateDetectorService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/DuplicateDetectorService.swift"; sourceTree = "<group>"; };
-		94B671E8F65043EB948BAC4D /* HardwareSecurityKeyService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/HardwareSecurityKeyService.swift"; sourceTree = "<group>"; };
-		099E2374DB32413486081BFB /* HelperClient.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/HelperClient.swift"; sourceTree = "<group>"; };
-		44E323FAAA494EDE94CD740F /* HelperInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/HelperInstaller.swift"; sourceTree = "<group>"; };
-		CE0D2BC5A159405EBC45BBEB /* ICloudSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/ICloudSyncService.swift"; sourceTree = "<group>"; };
-		460C8EC8D7C74A49A4B4AD32 /* IPCServer.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/IPCServer.swift"; sourceTree = "<group>"; };
-		464AEA3204714233ACB1CDD1 /* KeychainManager.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/KeychainManager.swift"; sourceTree = "<group>"; };
-		80324694C13542BA95219947 /* LanSyncProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/LanSyncProtocol.swift"; sourceTree = "<group>"; };
-		C8BB0090702A4C64AC10A03D /* LanSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/LanSyncService.swift"; sourceTree = "<group>"; };
-		CB4AE1C4C671491094D8ADA5 /* LogoService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/LogoService.swift"; sourceTree = "<group>"; };
-		895943C1B72841D893D66A0B /* OAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/OAuthManager.swift"; sourceTree = "<group>"; };
-		B4E2C03C013B46AA82AE14DC /* SessionMonitorService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/SessionMonitorService.swift"; sourceTree = "<group>"; };
-		2CFF26ADBBCD4E229C265C0F /* SmartCredentialUnderstander.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/SmartCredentialUnderstander.swift"; sourceTree = "<group>"; };
-		560E8B0A71D4426E9EDA4188 /* TOTPEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/TOTPEngine.swift"; sourceTree = "<group>"; };
-		9D185662FFE14156AD35B078 /* ThreatDetectorService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/ThreatDetectorService.swift"; sourceTree = "<group>"; };
-		D294C58E65B94F48A2D0D7EF /* TwoFADirectoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/TwoFADirectoryService.swift"; sourceTree = "<group>"; };
-		02CC2415770741E9B33EAECA /* UpdaterService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/UpdaterService.swift"; sourceTree = "<group>"; };
-		CA549AAD18B141F0A353B440 /* VaultStore+HelperClient.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/VaultStore+HelperClient.swift"; sourceTree = "<group>"; };
-		435ED933E3984FBF9255BEE0 /* VaultStore.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/VaultStore.swift"; sourceTree = "<group>"; };
-		11F86246566E4A8DA28670A7 /* WindowSizeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/WindowSizeManager.swift"; sourceTree = "<group>"; };
-		AB9F15B7BACD4BFC9BD66769 /* AccessibilityAutofillPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/UI/AccessibilityAutofillPanel.swift"; sourceTree = "<group>"; };
-		D1E85C1CA8F54EDA9A7E3A8B /* FaviconView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/UI/FaviconView.swift"; sourceTree = "<group>"; };
-		843CCE6C5594471494C95FCE /* LiquidGlassTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/UI/LiquidGlassTheme.swift"; sourceTree = "<group>"; };
-		E9F04D3321404E1982C5862A /* CombineCredentialsView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/CombineCredentialsView.swift"; sourceTree = "<group>"; };
-		225878EBEFDB449D833D1999 /* DevModeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/DevModeSheet.swift"; sourceTree = "<group>"; };
-		7DCC92A6E247460F82C9D72E /* DuplicateManagerView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/DuplicateManagerView.swift"; sourceTree = "<group>"; };
-		79D93FE73A924DFCBCD2DC05 /* GeneratorView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/GeneratorView.swift"; sourceTree = "<group>"; };
-		E91E52964C8B45EC8516E709 /* ImportDuplicateResolverSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/ImportDuplicateResolverSheet.swift"; sourceTree = "<group>"; };
-		9D0CE15962E74EA8BDA2533A /* ImportExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/ImportExportView.swift"; sourceTree = "<group>"; };
-		FA22503E34E140358513FDF4 /* ItemDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/ItemDetailView.swift"; sourceTree = "<group>"; };
-		15DD84AD77834AD097410CAB /* ItemListView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/ItemListView.swift"; sourceTree = "<group>"; };
-		B27EAA4328214FE3A4C83446 /* KloakLogoView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/KloakLogoView.swift"; sourceTree = "<group>"; };
-		61E3B8A84052429DB033AED6 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/MenuBarView.swift"; sourceTree = "<group>"; };
-		D4FFF3F9560A43FA9E6C69AA /* MobileSyncSection.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/MobileSyncSection.swift"; sourceTree = "<group>"; };
-		6AE33D565D3447D1811B8CB1 /* OnboardingAccountConnectSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/OnboardingAccountConnectSheet.swift"; sourceTree = "<group>"; };
-		8F93011F6A134FAD8F25E26E /* PasswordHealthView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/PasswordHealthView.swift"; sourceTree = "<group>"; };
-		575C294F12D3486DABAF609C /* SessionMonitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/SessionMonitorView.swift"; sourceTree = "<group>"; };
-		CC7C0E73271741AA842A4968 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/SettingsView.swift"; sourceTree = "<group>"; };
-		A40564D15C42438996B3EA7C /* SetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/SetupView.swift"; sourceTree = "<group>"; };
-		B50DABB6669542DE8B9F646A /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/SidebarView.swift"; sourceTree = "<group>"; };
-		BADD42E6AD654BAF80292171 /* TOTPRingView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/TOTPRingView.swift"; sourceTree = "<group>"; };
-		49B3A1B8B3BA4FF386343561 /* UnlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/UnlockView.swift"; sourceTree = "<group>"; };
-		0C7BCA94972742E781847F54 /* UpdateSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/UpdateSheet.swift"; sourceTree = "<group>"; };
-		5708DF73406241519A8E50CC /* VaultMainView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/VaultMainView.swift"; sourceTree = "<group>"; };
-		F40D78C38DA647E6B6DED32F /* HelperMain.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakHelper/HelperMain.swift"; sourceTree = "<group>"; };
-		2B8B0D849A654BA58555403C /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = "folder"; path = "AppIcon.icon"; sourceTree = "<group>"; };
-		19ABADF2A48E4AEB990EF457 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.xml"; path = "Info.plist"; sourceTree = "<group>"; };
-		FFBEAB52DDF54A469766206D /* Kloak.entitlements */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.entitlements"; path = "Kloak.entitlements"; sourceTree = "<group>"; };
-		06E674095F534F2E9E9CC446 /* HelperInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.xml"; path = "Sources/KloakHelper/HelperInfo.plist"; sourceTree = "<group>"; };
-		38AB2B82DF5A4CC1B9975617 /* KloakHelper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.entitlements"; path = "Sources/KloakHelper/KloakHelper.entitlements"; sourceTree = "<group>"; };
-		26FF35A0439341BEA4EAB7F0 /* Kloak.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Kloak.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		8EDFDA46949A4211ACD0C833 /* KloakHelper.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KloakHelper.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		882CD18604C64C18825651A0 /* KloakApp.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/KloakApp.swift"; sourceTree = "<group>"; };
+		6F1AEACCD3394097ADDE63EE /* OnboardingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Models/OnboardingModels.swift"; sourceTree = "<group>"; };
+		9F39234298434E3FA47CD1B3 /* VaultModels.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Models/VaultModels.swift"; sourceTree = "<group>"; };
+		7874A25F663C4F8584802F72 /* AccessibilityAutofillService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/AccessibilityAutofillService.swift"; sourceTree = "<group>"; };
+		C9DD555384C840EC99FC9677 /* ActiveContextService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/ActiveContextService.swift"; sourceTree = "<group>"; };
+		58CEF4E07B5840B09D80068D /* BiometricAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/BiometricAuth.swift"; sourceTree = "<group>"; };
+		4F73CB3E3414432CA0CA9CB2 /* BrandTitleService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/BrandTitleService.swift"; sourceTree = "<group>"; };
+		91E241B771DE4C8D9AE1DBE6 /* CertificateInspectorService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/CertificateInspectorService.swift"; sourceTree = "<group>"; };
+		CB28AF7780D94C8C95B34ACF /* CredentialCombinerService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/CredentialCombinerService.swift"; sourceTree = "<group>"; };
+		446A874B58624C1B9F906EFA /* CryptoEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/CryptoEngine.swift"; sourceTree = "<group>"; };
+		139018BCDCB948E39CE81B47 /* DevModeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/DevModeManager.swift"; sourceTree = "<group>"; };
+		F6B0D37F124B4A75AF8A0754 /* DomainIntelService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/DomainIntelService.swift"; sourceTree = "<group>"; };
+		47509F2461C44A32B6E34E71 /* DomainTreeService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/DomainTreeService.swift"; sourceTree = "<group>"; };
+		1DF8E01CC4A045B8BE636FD6 /* DuplicateDetectorService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/DuplicateDetectorService.swift"; sourceTree = "<group>"; };
+		F865403EF7C644FB81BFC624 /* HardwareSecurityKeyService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/HardwareSecurityKeyService.swift"; sourceTree = "<group>"; };
+		C4783745FFCB46D38132AD59 /* HelperClient.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/HelperClient.swift"; sourceTree = "<group>"; };
+		370A77AFF865413A8140F406 /* HelperInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/HelperInstaller.swift"; sourceTree = "<group>"; };
+		0458E260E65E409CA98E7B32 /* ICloudSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/ICloudSyncService.swift"; sourceTree = "<group>"; };
+		A05AB64652A14DD1B54A2B3C /* IPCServer.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/IPCServer.swift"; sourceTree = "<group>"; };
+		211D61CA4BAD44BBB4710FB3 /* KeychainManager.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/KeychainManager.swift"; sourceTree = "<group>"; };
+		79EB74FD32C34EC99E6170F6 /* LanSyncProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/LanSyncProtocol.swift"; sourceTree = "<group>"; };
+		9AFFCDF6C32840C6A74F375A /* LanSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/LanSyncService.swift"; sourceTree = "<group>"; };
+		C3A98FB79B654D90B3330D55 /* LogoService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/LogoService.swift"; sourceTree = "<group>"; };
+		49EFF77D4B894FF9846AFAFE /* OAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/OAuthManager.swift"; sourceTree = "<group>"; };
+		EE1490999BC547F0BA77A53E /* SessionMonitorService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/SessionMonitorService.swift"; sourceTree = "<group>"; };
+		9FF4D02B46E64F6E8C8B9EC1 /* SmartCredentialUnderstander.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/SmartCredentialUnderstander.swift"; sourceTree = "<group>"; };
+		7F76457F317A44959BD3B687 /* TOTPEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/TOTPEngine.swift"; sourceTree = "<group>"; };
+		A46068D822C941BCA9F14A2C /* ThreatDetectorService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/ThreatDetectorService.swift"; sourceTree = "<group>"; };
+		C6E52D9C23A8446894C77690 /* TwoFADirectoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/TwoFADirectoryService.swift"; sourceTree = "<group>"; };
+		6AC6EC1850D54E49852781ED /* UpdaterService.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/UpdaterService.swift"; sourceTree = "<group>"; };
+		FFF0DFCA2F9E40B6B59EA58A /* VaultStore+HelperClient.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/VaultStore+HelperClient.swift"; sourceTree = "<group>"; };
+		0291F686BE6946C981C38F8E /* VaultStore.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/VaultStore.swift"; sourceTree = "<group>"; };
+		F0078C7D04404E5C91243A97 /* WindowSizeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Services/WindowSizeManager.swift"; sourceTree = "<group>"; };
+		5A40740517A24D3D8F94B8DA /* AccessibilityAutofillPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/UI/AccessibilityAutofillPanel.swift"; sourceTree = "<group>"; };
+		3BB1B1EEE7C34C5EB6FCAE7B /* FaviconView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/UI/FaviconView.swift"; sourceTree = "<group>"; };
+		91AA59B00BF344A7A636B979 /* LiquidGlassTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/UI/LiquidGlassTheme.swift"; sourceTree = "<group>"; };
+		B33BFA2439444686AF0BEB8D /* CombineCredentialsView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/CombineCredentialsView.swift"; sourceTree = "<group>"; };
+		4AE4BD47060B4A83A8E558AF /* DevModeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/DevModeSheet.swift"; sourceTree = "<group>"; };
+		64B3B198FA904039A38AF30A /* DuplicateManagerView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/DuplicateManagerView.swift"; sourceTree = "<group>"; };
+		71E009AD3169438AAB3B4BCD /* GeneratorView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/GeneratorView.swift"; sourceTree = "<group>"; };
+		FD06F514BD314A85BFD72033 /* ImportDuplicateResolverSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/ImportDuplicateResolverSheet.swift"; sourceTree = "<group>"; };
+		E88FB8395496420A9BD0E34A /* ImportExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/ImportExportView.swift"; sourceTree = "<group>"; };
+		3358077E438946D19187876D /* ItemDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/ItemDetailView.swift"; sourceTree = "<group>"; };
+		BADC8D094E86449E898EEBC9 /* ItemListView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/ItemListView.swift"; sourceTree = "<group>"; };
+		CD0F3506085B4EFEBB0BAC53 /* KloakLogoView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/KloakLogoView.swift"; sourceTree = "<group>"; };
+		D980E5BE70EE41929EAB3B7D /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/MenuBarView.swift"; sourceTree = "<group>"; };
+		0F9194EC724D4495B5789E03 /* MobileSyncSection.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/MobileSyncSection.swift"; sourceTree = "<group>"; };
+		80D7B96BF3734B0BBADD8F9D /* OnboardingAccountConnectSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/OnboardingAccountConnectSheet.swift"; sourceTree = "<group>"; };
+		3EC7AD53F1B04EEEA0A84B8A /* PasswordHealthView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/PasswordHealthView.swift"; sourceTree = "<group>"; };
+		C285D34CD88E4A4F8C743697 /* SessionMonitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/SessionMonitorView.swift"; sourceTree = "<group>"; };
+		76649BE40A6745C69F5F555C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/SettingsView.swift"; sourceTree = "<group>"; };
+		5C8B6A59F5454A7381F6DF38 /* SetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/SetupView.swift"; sourceTree = "<group>"; };
+		8D794B8FEA954A33AA6324F9 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/SidebarView.swift"; sourceTree = "<group>"; };
+		07697109D32C4EEDB77C262D /* TOTPRingView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/TOTPRingView.swift"; sourceTree = "<group>"; };
+		8A0ACD8FB9AC4BCE897BC052 /* UnlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/UnlockView.swift"; sourceTree = "<group>"; };
+		5A7A315DED9D4736B0ECB3BF /* UpdateSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/UpdateSheet.swift"; sourceTree = "<group>"; };
+		91036A0DD06247278DAF7695 /* VaultMainView.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakApp/Views/VaultMainView.swift"; sourceTree = "<group>"; };
+		D9D2BF540B8D4FCDA5C86E4D /* HelperMain.swift */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Sources/KloakHelper/HelperMain.swift"; sourceTree = "<group>"; };
+		096300A0AB494FAE9C790877 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = "folder"; path = "AppIcon.icon"; sourceTree = "<group>"; };
+		9ED6512BFC2C48DB95F70A83 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.xml"; path = "Info.plist"; sourceTree = "<group>"; };
+		545666817FD845E9A85571ED /* Kloak.entitlements */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.entitlements"; path = "Kloak.entitlements"; sourceTree = "<group>"; };
+		1B40DAA0F60C4DA8A348F70E /* HelperInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.xml"; path = "Sources/KloakHelper/HelperInfo.plist"; sourceTree = "<group>"; };
+		F95A0D8DDCA645ACB4BE7951 /* KloakHelper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = "text.plist.entitlements"; path = "Sources/KloakHelper/KloakHelper.entitlements"; sourceTree = "<group>"; };
+		9445092419D94DB79779582C /* Kloak.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Kloak.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A09254615744E1AA57F7D1A /* KloakHelper.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KloakHelper.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		0D046C7ACF6D4F15A8FBBE1F /* Frameworks */ = {
+		FB40AF6A1F30461BBE941CD5 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		0661D017EF5445EEA8994B57 /* Frameworks */ = {
+		9CDE0153D1F74992B5432A76 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -211,81 +211,81 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		C4B7E41C0CD8412E9CE17F91 = {
+		8DE9BC68C41645228AC0A03E = {
 			isa = PBXGroup;
 			children = (
-				166C874EE7154EB2BC694308 /* KloakApp.swift */,
-				03C2224D8E7F44698F6508D3 /* OnboardingModels.swift */,
-				78352EF0C63540B1B9DB30BD /* VaultModels.swift */,
-				708B218347A34CB88BEE7F68 /* AccessibilityAutofillService.swift */,
-				9E33FEC991BA4476BC6AF742 /* ActiveContextService.swift */,
-				F403900D28494A74AF169E68 /* BiometricAuth.swift */,
-				717017F300EB4590A681F250 /* BrandTitleService.swift */,
-				86C78AB2016648D29560F858 /* CertificateInspectorService.swift */,
-				0A0785351D02499882774C08 /* CredentialCombinerService.swift */,
-				F330CA3F38024BBB88B6296E /* CryptoEngine.swift */,
-				D770119960E748EC9B889B83 /* DevModeManager.swift */,
-				D845CF6F846A445A90332B27 /* DomainIntelService.swift */,
-				145CF227849C4D2FA1B8498D /* DomainTreeService.swift */,
-				96DFE84303AD4083AF1BB8F3 /* DuplicateDetectorService.swift */,
-				94B671E8F65043EB948BAC4D /* HardwareSecurityKeyService.swift */,
-				099E2374DB32413486081BFB /* HelperClient.swift */,
-				44E323FAAA494EDE94CD740F /* HelperInstaller.swift */,
-				CE0D2BC5A159405EBC45BBEB /* ICloudSyncService.swift */,
-				460C8EC8D7C74A49A4B4AD32 /* IPCServer.swift */,
-				464AEA3204714233ACB1CDD1 /* KeychainManager.swift */,
-				80324694C13542BA95219947 /* LanSyncProtocol.swift */,
-				C8BB0090702A4C64AC10A03D /* LanSyncService.swift */,
-				CB4AE1C4C671491094D8ADA5 /* LogoService.swift */,
-				895943C1B72841D893D66A0B /* OAuthManager.swift */,
-				B4E2C03C013B46AA82AE14DC /* SessionMonitorService.swift */,
-				2CFF26ADBBCD4E229C265C0F /* SmartCredentialUnderstander.swift */,
-				560E8B0A71D4426E9EDA4188 /* TOTPEngine.swift */,
-				9D185662FFE14156AD35B078 /* ThreatDetectorService.swift */,
-				D294C58E65B94F48A2D0D7EF /* TwoFADirectoryService.swift */,
-				02CC2415770741E9B33EAECA /* UpdaterService.swift */,
-				CA549AAD18B141F0A353B440 /* VaultStore+HelperClient.swift */,
-				435ED933E3984FBF9255BEE0 /* VaultStore.swift */,
-				11F86246566E4A8DA28670A7 /* WindowSizeManager.swift */,
-				AB9F15B7BACD4BFC9BD66769 /* AccessibilityAutofillPanel.swift */,
-				D1E85C1CA8F54EDA9A7E3A8B /* FaviconView.swift */,
-				843CCE6C5594471494C95FCE /* LiquidGlassTheme.swift */,
-				E9F04D3321404E1982C5862A /* CombineCredentialsView.swift */,
-				225878EBEFDB449D833D1999 /* DevModeSheet.swift */,
-				7DCC92A6E247460F82C9D72E /* DuplicateManagerView.swift */,
-				79D93FE73A924DFCBCD2DC05 /* GeneratorView.swift */,
-				E91E52964C8B45EC8516E709 /* ImportDuplicateResolverSheet.swift */,
-				9D0CE15962E74EA8BDA2533A /* ImportExportView.swift */,
-				FA22503E34E140358513FDF4 /* ItemDetailView.swift */,
-				15DD84AD77834AD097410CAB /* ItemListView.swift */,
-				B27EAA4328214FE3A4C83446 /* KloakLogoView.swift */,
-				61E3B8A84052429DB033AED6 /* MenuBarView.swift */,
-				D4FFF3F9560A43FA9E6C69AA /* MobileSyncSection.swift */,
-				6AE33D565D3447D1811B8CB1 /* OnboardingAccountConnectSheet.swift */,
-				8F93011F6A134FAD8F25E26E /* PasswordHealthView.swift */,
-				575C294F12D3486DABAF609C /* SessionMonitorView.swift */,
-				CC7C0E73271741AA842A4968 /* SettingsView.swift */,
-				A40564D15C42438996B3EA7C /* SetupView.swift */,
-				B50DABB6669542DE8B9F646A /* SidebarView.swift */,
-				BADD42E6AD654BAF80292171 /* TOTPRingView.swift */,
-				49B3A1B8B3BA4FF386343561 /* UnlockView.swift */,
-				0C7BCA94972742E781847F54 /* UpdateSheet.swift */,
-				5708DF73406241519A8E50CC /* VaultMainView.swift */,
-				F40D78C38DA647E6B6DED32F /* HelperMain.swift */,
-				2B8B0D849A654BA58555403C /* AppIcon.icon */,
-				19ABADF2A48E4AEB990EF457 /* Info.plist */,
-				FFBEAB52DDF54A469766206D /* Kloak.entitlements */,
-				06E674095F534F2E9E9CC446 /* HelperInfo.plist */,
-				38AB2B82DF5A4CC1B9975617 /* KloakHelper.entitlements */,
-				E1F31841527443EEB862EA6F /* Products */,
+				882CD18604C64C18825651A0 /* KloakApp.swift */,
+				6F1AEACCD3394097ADDE63EE /* OnboardingModels.swift */,
+				9F39234298434E3FA47CD1B3 /* VaultModels.swift */,
+				7874A25F663C4F8584802F72 /* AccessibilityAutofillService.swift */,
+				C9DD555384C840EC99FC9677 /* ActiveContextService.swift */,
+				58CEF4E07B5840B09D80068D /* BiometricAuth.swift */,
+				4F73CB3E3414432CA0CA9CB2 /* BrandTitleService.swift */,
+				91E241B771DE4C8D9AE1DBE6 /* CertificateInspectorService.swift */,
+				CB28AF7780D94C8C95B34ACF /* CredentialCombinerService.swift */,
+				446A874B58624C1B9F906EFA /* CryptoEngine.swift */,
+				139018BCDCB948E39CE81B47 /* DevModeManager.swift */,
+				F6B0D37F124B4A75AF8A0754 /* DomainIntelService.swift */,
+				47509F2461C44A32B6E34E71 /* DomainTreeService.swift */,
+				1DF8E01CC4A045B8BE636FD6 /* DuplicateDetectorService.swift */,
+				F865403EF7C644FB81BFC624 /* HardwareSecurityKeyService.swift */,
+				C4783745FFCB46D38132AD59 /* HelperClient.swift */,
+				370A77AFF865413A8140F406 /* HelperInstaller.swift */,
+				0458E260E65E409CA98E7B32 /* ICloudSyncService.swift */,
+				A05AB64652A14DD1B54A2B3C /* IPCServer.swift */,
+				211D61CA4BAD44BBB4710FB3 /* KeychainManager.swift */,
+				79EB74FD32C34EC99E6170F6 /* LanSyncProtocol.swift */,
+				9AFFCDF6C32840C6A74F375A /* LanSyncService.swift */,
+				C3A98FB79B654D90B3330D55 /* LogoService.swift */,
+				49EFF77D4B894FF9846AFAFE /* OAuthManager.swift */,
+				EE1490999BC547F0BA77A53E /* SessionMonitorService.swift */,
+				9FF4D02B46E64F6E8C8B9EC1 /* SmartCredentialUnderstander.swift */,
+				7F76457F317A44959BD3B687 /* TOTPEngine.swift */,
+				A46068D822C941BCA9F14A2C /* ThreatDetectorService.swift */,
+				C6E52D9C23A8446894C77690 /* TwoFADirectoryService.swift */,
+				6AC6EC1850D54E49852781ED /* UpdaterService.swift */,
+				FFF0DFCA2F9E40B6B59EA58A /* VaultStore+HelperClient.swift */,
+				0291F686BE6946C981C38F8E /* VaultStore.swift */,
+				F0078C7D04404E5C91243A97 /* WindowSizeManager.swift */,
+				5A40740517A24D3D8F94B8DA /* AccessibilityAutofillPanel.swift */,
+				3BB1B1EEE7C34C5EB6FCAE7B /* FaviconView.swift */,
+				91AA59B00BF344A7A636B979 /* LiquidGlassTheme.swift */,
+				B33BFA2439444686AF0BEB8D /* CombineCredentialsView.swift */,
+				4AE4BD47060B4A83A8E558AF /* DevModeSheet.swift */,
+				64B3B198FA904039A38AF30A /* DuplicateManagerView.swift */,
+				71E009AD3169438AAB3B4BCD /* GeneratorView.swift */,
+				FD06F514BD314A85BFD72033 /* ImportDuplicateResolverSheet.swift */,
+				E88FB8395496420A9BD0E34A /* ImportExportView.swift */,
+				3358077E438946D19187876D /* ItemDetailView.swift */,
+				BADC8D094E86449E898EEBC9 /* ItemListView.swift */,
+				CD0F3506085B4EFEBB0BAC53 /* KloakLogoView.swift */,
+				D980E5BE70EE41929EAB3B7D /* MenuBarView.swift */,
+				0F9194EC724D4495B5789E03 /* MobileSyncSection.swift */,
+				80D7B96BF3734B0BBADD8F9D /* OnboardingAccountConnectSheet.swift */,
+				3EC7AD53F1B04EEEA0A84B8A /* PasswordHealthView.swift */,
+				C285D34CD88E4A4F8C743697 /* SessionMonitorView.swift */,
+				76649BE40A6745C69F5F555C /* SettingsView.swift */,
+				5C8B6A59F5454A7381F6DF38 /* SetupView.swift */,
+				8D794B8FEA954A33AA6324F9 /* SidebarView.swift */,
+				07697109D32C4EEDB77C262D /* TOTPRingView.swift */,
+				8A0ACD8FB9AC4BCE897BC052 /* UnlockView.swift */,
+				5A7A315DED9D4736B0ECB3BF /* UpdateSheet.swift */,
+				91036A0DD06247278DAF7695 /* VaultMainView.swift */,
+				D9D2BF540B8D4FCDA5C86E4D /* HelperMain.swift */,
+				096300A0AB494FAE9C790877 /* AppIcon.icon */,
+				9ED6512BFC2C48DB95F70A83 /* Info.plist */,
+				545666817FD845E9A85571ED /* Kloak.entitlements */,
+				1B40DAA0F60C4DA8A348F70E /* HelperInfo.plist */,
+				F95A0D8DDCA645ACB4BE7951 /* KloakHelper.entitlements */,
+				980B40C0F62C443E95598C21 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		E1F31841527443EEB862EA6F /* Products */ = {
+		980B40C0F62C443E95598C21 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				26FF35A0439341BEA4EAB7F0 /* Kloak.app */,
-				8EDFDA46949A4211ACD0C833 /* KloakHelper.app */,
+				9445092419D94DB79779582C /* Kloak.app */,
+				7A09254615744E1AA57F7D1A /* KloakHelper.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -293,13 +293,13 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		17303A9C67CE472FAD1964FD /* KloakHelper */ = {
+		4F7BF1B71DD542B698AB7F72 /* KloakHelper */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = BA8AE46781B042C2BA64C472 /* Build configuration list for PBXNativeTarget "KloakHelper" */;
+			buildConfigurationList = F8BC1DD7986A4E8FB2094EE2 /* Build configuration list for PBXNativeTarget "KloakHelper" */;
 			buildPhases = (
-				CC3171F7FF4E4C249C12078F /* Sources */,
-				0661D017EF5445EEA8994B57 /* Frameworks */,
-				1CA3621212E3460FBE01C802 /* Resources */,
+				C2BC5F37A08D4671864C8D77 /* Sources */,
+				9CDE0153D1F74992B5432A76 /* Frameworks */,
+				CA05A820F8A5417795408F26 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -307,38 +307,38 @@
 			);
 			name = KloakHelper;
 			productName = KloakHelper;
-			productReference = 8EDFDA46949A4211ACD0C833 /* KloakHelper.app */;
+			productReference = 7A09254615744E1AA57F7D1A /* KloakHelper.app */;
 			productType = "com.apple.product-type.application";
 		};
-		430F822C8EAA404EB8D1804C /* Kloak */ = {
+		CC958F970E484203910DA7C5 /* Kloak */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 3232D71177174E67A4F25B87 /* Build configuration list for PBXNativeTarget "Kloak" */;
+			buildConfigurationList = 835303B56E7948DD8EB22A47 /* Build configuration list for PBXNativeTarget "Kloak" */;
 			buildPhases = (
-				2A58D5534685460C87606963 /* Sources */,
-				0D046C7ACF6D4F15A8FBBE1F /* Frameworks */,
-				53FA5A3C1E014417BC8A3DF0 /* Resources */,
-				BCC43B8CB4EE49F8BF50ED05 /* Embed Core Helper */,
+				EA0768CDFDF54714AB88C2F9 /* Sources */,
+				FB40AF6A1F30461BBE941CD5 /* Frameworks */,
+				4E58EDC811074653ABC175B7 /* Resources */,
+				BB3D836CA03849D89BD713E2 /* Embed Core Helper */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				1426ACE8633F429E90D01629 /* PBXTargetDependency */,
+				0B5B573B271042FD81EBFFEE /* PBXTargetDependency */,
 			);
 			name = Kloak;
 			productName = Kloak;
-			productReference = 26FF35A0439341BEA4EAB7F0 /* Kloak.app */;
+			productReference = 9445092419D94DB79779582C /* Kloak.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		055D93C93F31464B862FE5EB /* Project object */ = {
+		2B8A6739A72A40C9868813C1 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastUpgradeCheck = 1600;
 			};
-			buildConfigurationList = 4DE42B1E754847828573B91A /* Build configuration list for PBXProject "Kloak" */;
+			buildConfigurationList = 7904D88980034A7D8AABD3A9 /* Build configuration list for PBXProject "Kloak" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -346,152 +346,152 @@
 				en,
 				Base,
 			);
-			mainGroup = C4B7E41C0CD8412E9CE17F91;
-			productRefGroup = E1F31841527443EEB862EA6F /* Products */;
+			mainGroup = 8DE9BC68C41645228AC0A03E;
+			productRefGroup = 980B40C0F62C443E95598C21 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				430F822C8EAA404EB8D1804C /* Kloak */,
-				17303A9C67CE472FAD1964FD /* KloakHelper */,
+				CC958F970E484203910DA7C5 /* Kloak */,
+				4F7BF1B71DD542B698AB7F72 /* KloakHelper */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		53FA5A3C1E014417BC8A3DF0 /* Resources */ = {
+		4E58EDC811074653ABC175B7 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				846879D4EABA47E6BA05F72D /* AppIcon.icon in Resources */,
+				8B016D8746A6438BB74F2CC6 /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		1CA3621212E3460FBE01C802 /* Resources */ = {
+		CA05A820F8A5417795408F26 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				ABD7EBD01CFF4EBDBACD7117 /* AppIcon.icon in Resources */,
+				D067E4A3956F41A79A655E02 /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		2A58D5534685460C87606963 /* Sources */ = {
+		EA0768CDFDF54714AB88C2F9 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D46E1E14AE7D425EA6DFA165 /* KloakApp.swift in Sources */,
-				BE4B6AE20EE345B58DB7C85E /* OnboardingModels.swift in Sources */,
-				1D75C9605220491F9C69865D /* VaultModels.swift in Sources */,
-				7B9870FA34C947838993A071 /* AccessibilityAutofillService.swift in Sources */,
-				87FAF55356064181961FDFC6 /* ActiveContextService.swift in Sources */,
-				CF10A80A3B6E4E8CAF23B869 /* BiometricAuth.swift in Sources */,
-				073054FB69D04C0EA5A1F983 /* BrandTitleService.swift in Sources */,
-				632A7C4B7822485F92694102 /* CertificateInspectorService.swift in Sources */,
-				4B753EDB61B2407A8BDE3703 /* CredentialCombinerService.swift in Sources */,
-				04BF1571E2AE4EEEBE445908 /* CryptoEngine.swift in Sources */,
-				41E26338AA4347B99CC25148 /* DevModeManager.swift in Sources */,
-				22D067FABA964833891E56DF /* DomainIntelService.swift in Sources */,
-				05C1EF6234FB48B195B4A2E2 /* DomainTreeService.swift in Sources */,
-				D1236944C518464C9F871F27 /* DuplicateDetectorService.swift in Sources */,
-				E9F14C198AF64D3F8F538DA9 /* HardwareSecurityKeyService.swift in Sources */,
-				8F8C50FFE59447349D0D253C /* HelperClient.swift in Sources */,
-				0FFE8EA8EC3C44639AC5B85D /* HelperInstaller.swift in Sources */,
-				DE4E21806B1541989EEB9DCD /* ICloudSyncService.swift in Sources */,
-				240EAAB7CD4B4FB191D90F87 /* IPCServer.swift in Sources */,
-				CF95F2FA5160408B857D69DA /* KeychainManager.swift in Sources */,
-				4008153AD5BC448CA974F4DC /* LanSyncProtocol.swift in Sources */,
-				E5E0759CFAE841939CC916F6 /* LanSyncService.swift in Sources */,
-				78EA7EAE82CB4427A589D3CE /* LogoService.swift in Sources */,
-				9D53597043414E1A851FE73A /* OAuthManager.swift in Sources */,
-				CFB139D5810841DB939F3A3E /* SessionMonitorService.swift in Sources */,
-				2195CD9531AE46EBBCC2764B /* SmartCredentialUnderstander.swift in Sources */,
-				BD0F070F4C9D47CE9B8DF6C6 /* TOTPEngine.swift in Sources */,
-				B77C5B7576BF4936AB7FBD38 /* ThreatDetectorService.swift in Sources */,
-				5EFC1F7685FA45D8932656F1 /* TwoFADirectoryService.swift in Sources */,
-				50A0B9769C5442AAAC20BA5B /* UpdaterService.swift in Sources */,
-				CEEBAE004D5740628448C522 /* VaultStore+HelperClient.swift in Sources */,
-				320300D2FD4F43498A059126 /* VaultStore.swift in Sources */,
-				463C7ACFE6E149399BBC8E78 /* WindowSizeManager.swift in Sources */,
-				91FAF590E4FA49989A9164FB /* AccessibilityAutofillPanel.swift in Sources */,
-				BA627ADF38E74FA189979DBE /* FaviconView.swift in Sources */,
-				DD0F5A6CA2FB434899022D7F /* LiquidGlassTheme.swift in Sources */,
-				EDA757EC31604DB68B85B2AA /* CombineCredentialsView.swift in Sources */,
-				F71E3BB645E54672A64CB3D9 /* DevModeSheet.swift in Sources */,
-				96E3982BC17C4638913874A7 /* DuplicateManagerView.swift in Sources */,
-				E851A540677C41E6AF028003 /* GeneratorView.swift in Sources */,
-				71251846982B4BB7921CE3EE /* ImportDuplicateResolverSheet.swift in Sources */,
-				780592FCF04D4D7F8D5739CF /* ImportExportView.swift in Sources */,
-				236E7A2EC18047B2B420B92C /* ItemDetailView.swift in Sources */,
-				E67BC90B892441579E185899 /* ItemListView.swift in Sources */,
-				899203EFA83B4A039FE65026 /* KloakLogoView.swift in Sources */,
-				1ACF5FD8A1F54A1797E87031 /* MenuBarView.swift in Sources */,
-				B590FA5CD712434F940D8108 /* MobileSyncSection.swift in Sources */,
-				4E6A71363E454ABBA07B3899 /* OnboardingAccountConnectSheet.swift in Sources */,
-				B9F7A5EAF3694B348DF898A7 /* PasswordHealthView.swift in Sources */,
-				C960D1C68FF243029FCDA871 /* SessionMonitorView.swift in Sources */,
-				627A948F91CB4BE6926EB7DD /* SettingsView.swift in Sources */,
-				B8A90B5C73D9449FA927319E /* SetupView.swift in Sources */,
-				57CA9A06651341F4BA168256 /* SidebarView.swift in Sources */,
-				35A8CC70CAE341BF89552235 /* TOTPRingView.swift in Sources */,
-				741BE9B40982464F80E99A4C /* UnlockView.swift in Sources */,
-				CAF3AA79A97F40ABBC33050D /* UpdateSheet.swift in Sources */,
-				582C8A3C97CA43089BCC75B5 /* VaultMainView.swift in Sources */,
+				0BF06B2340A24585BD0E43EE /* KloakApp.swift in Sources */,
+				AF5EDF57503240238059FADD /* OnboardingModels.swift in Sources */,
+				52DD20DC970646E4B6652652 /* VaultModels.swift in Sources */,
+				DA354E890DB14A378CC3A624 /* AccessibilityAutofillService.swift in Sources */,
+				D99C69308D5747C0AF89CAB5 /* ActiveContextService.swift in Sources */,
+				27CBEDF9F5A14147909AED84 /* BiometricAuth.swift in Sources */,
+				2E909FC66CB84EA3AC572B9E /* BrandTitleService.swift in Sources */,
+				7C1A2E2B562C4F44B7EF64BE /* CertificateInspectorService.swift in Sources */,
+				6CC8227BDBBD4B0D988F1920 /* CredentialCombinerService.swift in Sources */,
+				7F88DB4587384DE3A8752E2A /* CryptoEngine.swift in Sources */,
+				15C5554A93F14EE7A2D00DC5 /* DevModeManager.swift in Sources */,
+				E8DDDBF5C49442C3989AF056 /* DomainIntelService.swift in Sources */,
+				4CC287B6F02440818E0379A9 /* DomainTreeService.swift in Sources */,
+				CA7752CFA7244B2EAB8C5022 /* DuplicateDetectorService.swift in Sources */,
+				B7039893FB524F5F9229B1BF /* HardwareSecurityKeyService.swift in Sources */,
+				C85AE6D298614F939B79694A /* HelperClient.swift in Sources */,
+				461A4BF470A84CC684D6DE08 /* HelperInstaller.swift in Sources */,
+				EC969E89A2DF47A6A0F3F09D /* ICloudSyncService.swift in Sources */,
+				735E7EE8483942D8A2895E28 /* IPCServer.swift in Sources */,
+				82F331C7A2B041AF8DB5F178 /* KeychainManager.swift in Sources */,
+				E1687BC0601A4B2D94E39C6A /* LanSyncProtocol.swift in Sources */,
+				AA1ADA22BE8E419D82800133 /* LanSyncService.swift in Sources */,
+				C6CEC909FB374FF6AD36A225 /* LogoService.swift in Sources */,
+				D2BB5AED1F1849C08189BF95 /* OAuthManager.swift in Sources */,
+				B4635430EDDD4FC4904C2603 /* SessionMonitorService.swift in Sources */,
+				FFABC1A1E0A1441C87539DAC /* SmartCredentialUnderstander.swift in Sources */,
+				CAE1A5605C1B4427940CE440 /* TOTPEngine.swift in Sources */,
+				BE06485B17164702BCD1E679 /* ThreatDetectorService.swift in Sources */,
+				08397DA9AB484357A0216BC1 /* TwoFADirectoryService.swift in Sources */,
+				9F930F9030044C91B70A28EF /* UpdaterService.swift in Sources */,
+				360B2D9F1777439E8FDE0517 /* VaultStore+HelperClient.swift in Sources */,
+				5C7922EFC39846C1BD1EA159 /* VaultStore.swift in Sources */,
+				F0C55C772CC549389816AF79 /* WindowSizeManager.swift in Sources */,
+				BF4D394751E54E7F9C0BAFDA /* AccessibilityAutofillPanel.swift in Sources */,
+				F3E0203FE4564D789951EB98 /* FaviconView.swift in Sources */,
+				B2C8DEEEDBD84A5B94E663C2 /* LiquidGlassTheme.swift in Sources */,
+				4BB0D81ABF994DB589A8DDE5 /* CombineCredentialsView.swift in Sources */,
+				59177EF95FC349769E8F3F78 /* DevModeSheet.swift in Sources */,
+				1C2D41CAF4874A0D8CA51F26 /* DuplicateManagerView.swift in Sources */,
+				28EBBA330761456DA4B9BC62 /* GeneratorView.swift in Sources */,
+				20DD1AD171A8456CA72A2D0B /* ImportDuplicateResolverSheet.swift in Sources */,
+				0E0D5AEE69C341159E71D12E /* ImportExportView.swift in Sources */,
+				E3E0B23835DB442DBD434FEE /* ItemDetailView.swift in Sources */,
+				F9D763C2C93445B2B834B8D8 /* ItemListView.swift in Sources */,
+				76827100C4FE40E4A7F6177C /* KloakLogoView.swift in Sources */,
+				9838B0D10293408D9EC70449 /* MenuBarView.swift in Sources */,
+				48CDA586DAED47F8AF0D056A /* MobileSyncSection.swift in Sources */,
+				E3E52512B20E47AF9051DAFC /* OnboardingAccountConnectSheet.swift in Sources */,
+				AA96F361E23E44CC8F017B42 /* PasswordHealthView.swift in Sources */,
+				B357C0303C534EDEBD516695 /* SessionMonitorView.swift in Sources */,
+				9C42EB1EB2904C308C99050E /* SettingsView.swift in Sources */,
+				2B3BB0DDB13F4E069C469FEB /* SetupView.swift in Sources */,
+				1A315FDC66EA48BAA19057A8 /* SidebarView.swift in Sources */,
+				7F8693CC40BF47A8A972D330 /* TOTPRingView.swift in Sources */,
+				AA2E5BF5BA1A41D487A321BA /* UnlockView.swift in Sources */,
+				F71CEA96698A45118CFA334E /* UpdateSheet.swift in Sources */,
+				AAE6C6B4727F4DC1AF33901F /* VaultMainView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		CC3171F7FF4E4C249C12078F /* Sources */ = {
+		C2BC5F37A08D4671864C8D77 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				94824BBF488F48C089FAC5CE /* HelperMain.swift in Sources */,
-				242AD7BAE22744F591CF5493 /* OnboardingModels.swift in Sources */,
-				5C14FE0EBB60494C887BC62C /* VaultModels.swift in Sources */,
-				B00538CFD23142D195D6261D /* ActiveContextService.swift in Sources */,
-				7D65339D6B85415E8D09B5D3 /* BiometricAuth.swift in Sources */,
-				A6BCFF94CE824C0385D3B11A /* BrandTitleService.swift in Sources */,
-				7B647C88506740CEA6BAFD27 /* CertificateInspectorService.swift in Sources */,
-				0EBAE8E2EAFF4052BB68D77B /* CredentialCombinerService.swift in Sources */,
-				20DD635CFBE441E883A7B59D /* CryptoEngine.swift in Sources */,
-				3AC12864D1FB4AED8286B2D7 /* DevModeManager.swift in Sources */,
-				9F67B66EF21C4008B6F63D84 /* DomainIntelService.swift in Sources */,
-				730661C5636043F09631F5C8 /* DomainTreeService.swift in Sources */,
-				6AF64BEAB13C43A6B615BD6B /* DuplicateDetectorService.swift in Sources */,
-				3ECE7D6AE5544A9A9C0B1D59 /* HardwareSecurityKeyService.swift in Sources */,
-				2062A8D724EA41DCB668407C /* HelperClient.swift in Sources */,
-				97330F40D38144B88A56A9CA /* HelperInstaller.swift in Sources */,
-				2691C61F3BB94CBDB30B55AB /* ICloudSyncService.swift in Sources */,
-				B9E6A08FB63041F78DED44D5 /* IPCServer.swift in Sources */,
-				3144C9A085FF4FC3BC40AE89 /* KeychainManager.swift in Sources */,
-				B061D5A4B3844E22A474FA6C /* LanSyncProtocol.swift in Sources */,
-				AEC1D37327AE41648FABF11A /* LanSyncService.swift in Sources */,
-				C517F29DB15F447FA409D18D /* LogoService.swift in Sources */,
-				9D2322D66ECD422EB7AA80C1 /* OAuthManager.swift in Sources */,
-				1F4585D11DC24D4BBE6D5F81 /* SessionMonitorService.swift in Sources */,
-				C09C73D8DC5F427FA01B7153 /* SmartCredentialUnderstander.swift in Sources */,
-				634A028AF7454D9C8801F905 /* TOTPEngine.swift in Sources */,
-				EABA11EE201743A6965A8F1C /* ThreatDetectorService.swift in Sources */,
-				97D06FFA43EF42259D34D08E /* TwoFADirectoryService.swift in Sources */,
-				DABBA8C4824245B09898360C /* UpdaterService.swift in Sources */,
-				3FF8E581F9D3434BA0A6E999 /* VaultStore+HelperClient.swift in Sources */,
-				2935FF16022147688D775ED4 /* VaultStore.swift in Sources */,
-				88120504A6D349F88131ECF4 /* LiquidGlassTheme.swift in Sources */,
+				AAE516400CEF408CB6EA4DEA /* HelperMain.swift in Sources */,
+				58DCCB8F1AA7477FA8AB61EF /* OnboardingModels.swift in Sources */,
+				5F0F176FE47D4D089A0936AD /* VaultModels.swift in Sources */,
+				B8B68EE19B97472D89AF9D3D /* ActiveContextService.swift in Sources */,
+				9B9E07CD805F4B1888E33E1D /* BiometricAuth.swift in Sources */,
+				3086335026F04E858820A7C4 /* BrandTitleService.swift in Sources */,
+				1C50C0AC12304719975EFD8D /* CertificateInspectorService.swift in Sources */,
+				73429D007CE743FAAE9DE406 /* CredentialCombinerService.swift in Sources */,
+				5DCF99388E7C4F83888F1E62 /* CryptoEngine.swift in Sources */,
+				EA7A8A063EEA488695F6F7C9 /* DevModeManager.swift in Sources */,
+				D20F09A8D01A47E4AB8DC9D0 /* DomainIntelService.swift in Sources */,
+				DDFAD7F53B8F40E58C3989FB /* DomainTreeService.swift in Sources */,
+				A31A0A657E8C45B885943731 /* DuplicateDetectorService.swift in Sources */,
+				94B756C9A2D94827BBB6BEC3 /* HardwareSecurityKeyService.swift in Sources */,
+				8DFFED546785496A87DFDA74 /* HelperClient.swift in Sources */,
+				955E31EE9DCC4B458BD84D5E /* HelperInstaller.swift in Sources */,
+				0641076B6BEB49D687863B05 /* ICloudSyncService.swift in Sources */,
+				8B065FECE4B64ED9840F82D6 /* IPCServer.swift in Sources */,
+				A417A92F179642B1AA554441 /* KeychainManager.swift in Sources */,
+				587F70FD0A7D48A7944C2317 /* LanSyncProtocol.swift in Sources */,
+				A107056C8BC847D6B175753C /* LanSyncService.swift in Sources */,
+				2CFC29AFDB1C4C299FBE0762 /* LogoService.swift in Sources */,
+				A6E806B3AF15485CBB8949FF /* OAuthManager.swift in Sources */,
+				0A4920F8D11F453398D83E8D /* SessionMonitorService.swift in Sources */,
+				346415D9C4CC4A6A8C5D4F60 /* SmartCredentialUnderstander.swift in Sources */,
+				540F316263374A918828536D /* TOTPEngine.swift in Sources */,
+				1D6C38DA865848638CC65463 /* ThreatDetectorService.swift in Sources */,
+				0065CEBCEDBC45048C0CA666 /* TwoFADirectoryService.swift in Sources */,
+				8D673566AAD3486CAE9BD67C /* UpdaterService.swift in Sources */,
+				09CF691D5A904FC6AEDFE355 /* VaultStore+HelperClient.swift in Sources */,
+				EC99157FA6C047DEA156FE96 /* VaultStore.swift in Sources */,
+				07CDA4D9069F47C69F2A7121 /* LiquidGlassTheme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		1426ACE8633F429E90D01629 /* PBXTargetDependency */ = {
+		0B5B573B271042FD81EBFFEE /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 17303A9C67CE472FAD1964FD /* KloakHelper */;
-			targetProxy = 5FF0DA00CB9E42BA8944515E /* PBXContainerItemProxy */;
+			target = 4F7BF1B71DD542B698AB7F72 /* KloakHelper */;
+			targetProxy = F647F5D952FD4D92A219D003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		40674F61212B433EB4AB53CC /* Debug */ = {
+		CDEABA388F79462D83C417A3 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -502,7 +502,7 @@
 			};
 			name = Debug;
 		};
-		9EA3F71511DA4DE499381E5A /* Release */ = {
+		023136A6CC294001ACC684D8 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -513,7 +513,7 @@
 			};
 			name = Release;
 		};
-		2D81F9D89AE543C1B5D91098 /* Debug */ = {
+		CE923E6795B941039D284E9B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Kloak.entitlements;
@@ -535,7 +535,7 @@
 			};
 			name = Debug;
 		};
-		91447411C78F47DB895707F5 /* Release */ = {
+		B3AB288B82A345BE86442A12 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Kloak.entitlements;
@@ -557,7 +557,7 @@
 			};
 			name = Release;
 		};
-		A39E11F4923F4A318182250A /* Debug */ = {
+		B4A41A6227A147EB98FE6DD2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Sources/KloakHelper/KloakHelper.entitlements;
@@ -580,7 +580,7 @@
 			};
 			name = Debug;
 		};
-		5316983A245B411BBD89521D /* Release */ = {
+		5AC7626770A64F238E89847E /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Sources/KloakHelper/KloakHelper.entitlements;
@@ -606,29 +606,29 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		4DE42B1E754847828573B91A /* Build configuration list for PBXProject "Kloak" */ = {
+		7904D88980034A7D8AABD3A9 /* Build configuration list for PBXProject "Kloak" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				40674F61212B433EB4AB53CC /* Debug */,
-				9EA3F71511DA4DE499381E5A /* Release */,
+				CDEABA388F79462D83C417A3 /* Debug */,
+				023136A6CC294001ACC684D8 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		3232D71177174E67A4F25B87 /* Build configuration list for PBXNativeTarget "Kloak" */ = {
+		835303B56E7948DD8EB22A47 /* Build configuration list for PBXNativeTarget "Kloak" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				2D81F9D89AE543C1B5D91098 /* Debug */,
-				91447411C78F47DB895707F5 /* Release */,
+				CE923E6795B941039D284E9B /* Debug */,
+				B3AB288B82A345BE86442A12 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		BA8AE46781B042C2BA64C472 /* Build configuration list for PBXNativeTarget "KloakHelper" */ = {
+		F8BC1DD7986A4E8FB2094EE2 /* Build configuration list for PBXNativeTarget "KloakHelper" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				A39E11F4923F4A318182250A /* Debug */,
-				5316983A245B411BBD89521D /* Release */,
+				B4A41A6227A147EB98FE6DD2 /* Debug */,
+				5AC7626770A64F238E89847E /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -636,5 +636,5 @@
 /* End XCConfigurationList section */
 
 	};
-	rootObject = 055D93C93F31464B862FE5EB /* Project object */;
+	rootObject = 2B8A6739A72A40C9868813C1 /* Project object */;
 }

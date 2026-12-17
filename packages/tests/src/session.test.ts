@@ -631,4 +631,144 @@ describe('Session Expiration Notification & Auto-Login Guardrails', () => {
     assert.strictEqual(recovered.session.status, 'active');
     assert.strictEqual(recovered.evaluation.decision, 'HEALTHY');
   });
+
+  it('accurately resolves real cookie timeouts without false alerts on healthy websites', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const vm = await import('node:vm');
+    const ts = await import('typescript');
+
+    const guardianPath = path.resolve(__dirname, '../../browser-extension/src/session-guardian.ts');
+    const guardianSrc = fs.readFileSync(guardianPath, 'utf8');
+    const tsApi = (ts as any).default ?? ts;
+    const transpiled = tsApi.transpileModule(guardianSrc, {
+      compilerOptions: { module: tsApi.ModuleKind.CommonJS, target: tsApi.ScriptTarget.ES2022 },
+    });
+
+    const mod = { exports: {} as any };
+    vm.runInNewContext(transpiled.outputText, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      Date,
+      Math,
+      Number,
+      Boolean,
+      Array,
+      Set,
+      Map,
+      RegExp,
+      Object,
+    });
+
+    const {
+      isAuthSessionCookie,
+      resolveCookieSessionTimeout,
+      evaluateSessionGuardrail,
+      DEFAULT_SESSION_MONITOR_SETTINGS,
+    } = mod.exports;
+
+    const nowMs = Date.now();
+    const nowSec = nowMs / 1000;
+
+    // 1. Handshake/nonce/state/logout noise cookies must never trigger session timers
+    assert.strictEqual(isAuthSessionCookie('oauth_state', 'xyz'), false);
+    assert.strictEqual(isAuthSessionCookie('auth_nonce', 'abc'), false);
+    assert.strictEqual(isAuthSessionCookie('__cf_bm', 'tok'), false);
+    assert.strictEqual(isAuthSessionCookie('logged_in', 'false'), false);
+    assert.strictEqual(isAuthSessionCookie('logged_in', '0'), false);
+    assert.strictEqual(isAuthSessionCookie('logged_in', 'yes'), true);
+
+    // 2. Short 3m access_token alongside a 30d next-auth session cookie -> must use 30d, NOT 3m
+    const nextAuthRes = resolveCookieSessionTimeout(
+      [
+        { name: 'auth_nonce', value: '123', expirationDate: nowSec + 120 },
+        { name: 'access_token', value: 'short', expirationDate: nowSec + 180 },
+        { name: 'next-auth.session-token', value: 'main', expirationDate: nowSec + 30 * 86400 },
+      ],
+      nowMs
+    );
+    assert.strictEqual(nextAuthRes.hasAuthSession, true);
+    assert.strictEqual(nextAuthRes.isBrowserSessionOnly, false);
+    assert.ok(nextAuthRes.expiresAtMs! > nowMs + 29 * 86400 * 1000);
+
+    // 3. Tier 1 user_session (20m) paired with 365d logged_in UI hint -> exact 20m server timeout wins
+    const bankRes = resolveCookieSessionTimeout(
+      [
+        { name: 'logged_in', value: '1', expirationDate: nowSec + 365 * 86400 },
+        { name: 'user_session', value: 'srv', expirationDate: nowSec + 20 * 60 },
+      ],
+      nowMs
+    );
+    assert.strictEqual(bankRes.hasAuthSession, true);
+    assert.ok(
+      bankRes.expiresAtMs! >= nowMs + 19 * 60 * 1000 && bankRes.expiresAtMs! <= nowMs + 21 * 60 * 1000,
+      'Must select exact 20m user_session instead of 365d UI hint'
+    );
+
+    // 4. Browser-session primary cookie (PHPSESSID) alongside short transient cookie -> browser session only (no fake countdown)
+    const phpRes = resolveCookieSessionTimeout(
+      [
+        { name: 'PHPSESSID', value: 'sess', session: true },
+        { name: 'auth_nonce', value: 'short', expirationDate: nowSec + 120 },
+      ],
+      nowMs
+    );
+    assert.strictEqual(phpRes.hasAuthSession, true);
+    assert.strictEqual(phpRes.isBrowserSessionOnly, true);
+    assert.strictEqual(phpRes.expiresAtMs, undefined);
+
+    // 5. Healthy cookie site open > 8 hours without explicit item hardMaxLifetime must remain HEALTHY
+    const longOpenEval = evaluateSessionGuardrail({
+      session: {
+        id: 'github.com:item-1:tab-9',
+        itemId: 'item-1',
+        appTitle: 'GitHub',
+        url: 'https://github.com/pulls',
+        domain: 'github.com',
+        tabId: 9,
+        authMechanism: 'cookie_timer',
+        reauthMode: 'notify_only',
+        status: 'active',
+        source: 'cookie_expiry',
+        startedAt: new Date(nowMs - 10 * 60 * 60 * 1000).toISOString(),
+        lastActivityAt: new Date(nowMs - 60_000).toISOString(),
+        expiresAt: new Date(nowMs + 14 * 86400 * 1000).toISOString(),
+        refreshCount: 0,
+      },
+      settings: DEFAULT_SESSION_MONITOR_SETTINGS,
+      nowMs,
+    });
+    assert.strictEqual(longOpenEval.hardCapReached, false);
+    assert.strictEqual(longOpenEval.decision, 'HEALTHY');
+
+    // 6. Active clearExpiry clears prior short countdown when site switches to session/refresh cookie
+    const coordinator = new SessionCoordinator();
+    coordinator.reportEvent(
+      {
+        sessionId: 'app.example.com:site:tab-50',
+        url: 'https://app.example.com/dashboard',
+        domain: 'app.example.com',
+        source: 'cookie_expiry',
+        status: 'active',
+        ttlSeconds: 120,
+      },
+      undefined,
+      manager.getSettings()
+    );
+    const cleared = coordinator.reportEvent(
+      {
+        sessionId: 'app.example.com:site:tab-50',
+        url: 'https://app.example.com/dashboard',
+        domain: 'app.example.com',
+        source: 'cookie_expiry',
+        status: 'active',
+        clearExpiry: true,
+      },
+      undefined,
+      manager.getSettings()
+    );
+    assert.strictEqual(cleared.session.expiresAt, undefined);
+    assert.strictEqual(cleared.evaluation.decision, 'HEALTHY');
+  });
 });

@@ -169,11 +169,18 @@ public final class SessionMonitorService: ObservableObject {
         let startedDate = iso.date(from: session.startedAt) ?? now
         let lastActiveDate = iso.date(from: session.lastActivityAt) ?? startedDate
 
-        let hardMaxMin = policy?.hardMaxLifetimeMinutes ?? settings.defaultHardMaxLifetimeMinutes
+        let effectiveMode = policy?.reauthMode ?? session.reauthMode
+        let enforceHardLifetime =
+            ((policy?.hardMaxLifetimeMinutes ?? 0) > 0) ||
+            session.source == .oauthToken ||
+            effectiveMode == .autoOAuthRefresh
+
+        let hardMaxMin = enforceHardLifetime ? (policy?.hardMaxLifetimeMinutes ?? settings.defaultHardMaxLifetimeMinutes) : 0
         let idleMaxMin = policy?.idleTimeoutMinutes ?? 0
         let warnMin = policy?.notifyLeadMinutes ?? settings.defaultSessionWarnMinutes
 
         let hardDeadline: Date? = {
+            guard enforceHardLifetime else { return nil }
             if let explicit = session.hardDeadlineAt, let d = iso.date(from: explicit) {
                 return d
             }
@@ -198,7 +205,6 @@ public final class SessionMonitorService: ObservableObject {
             session.source == .loginRedirect ||
             (expiresDate != nil && now >= expiresDate!)
 
-        let effectiveMode = policy?.reauthMode ?? session.reauthMode
         let hasOAuthGrant = !(item?.oauth?.refreshToken ?? "").isEmpty &&
             Self.resolveTokenEndpoint(for: item, policy: policy) != nil
 
@@ -306,6 +312,7 @@ public final class SessionMonitorService: ObservableObject {
         source: SessionSignalSource = .cookieExpiry,
         expiresAt: String? = nil,
         ttlSeconds: Int? = nil,
+        clearExpiry: Bool = false,
         lastActivityAt: String? = nil,
         error: String? = nil
     ) -> (session: TrackedSession, evaluation: SessionEvaluationResult) {
@@ -325,7 +332,8 @@ public final class SessionMonitorService: ObservableObject {
         let policy = matchedItem?.sessionPolicy
 
         let canReuseExistingExpiry: Bool = {
-            guard status != .expired,
+            guard !clearExpiry,
+                  status != .expired,
                   existing?.status != .expired,
                   existing?.status != .revoked,
                   let prevExp = existing?.expiresAt,
@@ -335,22 +343,38 @@ public final class SessionMonitorService: ObservableObject {
             return prevDate > now
         }()
 
-        var effectiveExpires = expiresAt
-        if effectiveExpires == nil, let ttl = ttlSeconds, ttl > 0 {
-            effectiveExpires = iso.string(from: now.addingTimeInterval(Double(ttl)))
-        } else if effectiveExpires == nil, canReuseExistingExpiry {
-            effectiveExpires = existing?.expiresAt
-        } else if effectiveExpires == nil, status != .expired, let pTtl = policy?.sessionTtlMinutes, pTtl > 0 {
-            effectiveExpires = iso.string(from: now.addingTimeInterval(Double(pTtl * 60)))
+        var effectiveExpires = clearExpiry ? nil : expiresAt
+        if !clearExpiry {
+            if effectiveExpires == nil, let ttl = ttlSeconds, ttl > 0 {
+                effectiveExpires = iso.string(from: now.addingTimeInterval(Double(ttl)))
+            } else if effectiveExpires == nil, canReuseExistingExpiry {
+                effectiveExpires = existing?.expiresAt
+            } else if effectiveExpires == nil, status != .expired, let pTtl = policy?.sessionTtlMinutes, pTtl > 0 {
+                effectiveExpires = iso.string(from: now.addingTimeInterval(Double(pTtl * 60)))
+            }
         }
 
-        let startedAt: String = (status == .active && existing?.status == .expired) ? nowIso : (existing?.startedAt ?? nowIso)
-        let hardMax = policy?.hardMaxLifetimeMinutes ?? store.settings.defaultHardMaxLifetimeMinutes
+        let effectiveModePreview = reauthMode ?? policy?.reauthMode ?? existing?.reauthMode ?? .notifyOnly
+        let enforceHardLifetime =
+            ((policy?.hardMaxLifetimeMinutes ?? 0) > 0) ||
+            source == .oauthToken ||
+            effectiveModePreview == .autoOAuthRefresh
+
+        let prevExpDate = existing?.expiresAt.flatMap { iso.date(from: $0) }
+        let nextExpDate = effectiveExpires.flatMap { iso.date(from: $0) }
+        let extendedSession: Bool = clearExpiry || (
+            status == .active &&
+            nextExpDate != nil &&
+            (prevExpDate == nil || nextExpDate!.timeIntervalSince(prevExpDate!) > 5.0)
+        )
+
+        let startedAt: String = (status == .active && (existing?.status == .expired || extendedSession)) ? nowIso : (existing?.startedAt ?? nowIso)
+        let hardMax = enforceHardLifetime ? (policy?.hardMaxLifetimeMinutes ?? store.settings.defaultHardMaxLifetimeMinutes) : 0
         let hardDeadlineAt: String? = {
+            guard enforceHardLifetime, hardMax > 0 else { return nil }
             if let existingHard = existing?.hardDeadlineAt, !(status == .active && existing?.status == .expired) {
                 return existingHard
             }
-            guard hardMax > 0 else { return nil }
             let base = iso.date(from: startedAt) ?? now
             return iso.string(from: base.addingTimeInterval(Double(hardMax * 60)))
         }()

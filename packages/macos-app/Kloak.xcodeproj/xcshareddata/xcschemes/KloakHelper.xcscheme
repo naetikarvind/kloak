@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "17303A9C67CE472FAD1964FD"
+               BlueprintIdentifier = "4F7BF1B71DD542B698AB7F72"
                BuildableName = "KloakHelper.app"
                BlueprintName = "KloakHelper"
                ReferencedContainer = "container:Kloak.xcodeproj">
@@ -36,7 +36,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "17303A9C67CE472FAD1964FD"
+            BlueprintIdentifier = "4F7BF1B71DD542B698AB7F72"
             BuildableName = "KloakHelper.app"
             BlueprintName = "KloakHelper"
             ReferencedContainer = "container:Kloak.xcodeproj">
